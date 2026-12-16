@@ -5,6 +5,7 @@
 # all, as Acorn's ACB-4000 discs: 256-byte sectors, 33 to a track. Files keep
 # their load and execution addresses from ".inf" files beside them.
 # Usage: mkadfstree.py out.hdf cylinders heads folder [boot-option]
+#        mkadfstree.py out.adl L - folder [boot-option]   (a 640K ADFS L floppy)
 import os, sys
 
 def csum(sec):
@@ -63,9 +64,9 @@ class Disc:
         s.img[at * 256:at * 256 + 0x500] = d
 
 def main():
-    out, cyls, heads, folder = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+    out, folder = sys.argv[1], sys.argv[4]
     boot = int(sys.argv[5]) if len(sys.argv) > 5 else 0
-    total = cyls * heads * 33
+    total = 2560 if sys.argv[2] == 'L' else int(sys.argv[2]) * int(sys.argv[3]) * 33
     disc = Disc(total)
     root = disc.alloc(5)
     disc.directory(folder, '$', root, root)
@@ -75,7 +76,16 @@ def main():
     s1[0xFB] = 0x12; s1[0xFC] = 0x34; s1[0xFD] = boot
     s0[0xFF] = csum(s0); s1[0xFF] = csum(s1)
     disc.img[0:256] = s0; disc.img[256:512] = s1
-    open(out, 'wb').write(disc.img)
+    img = disc.img
+    if sys.argv[2] == 'L':
+        # ADFS counts an L floppy's sectors along side 0 (tracks 0-79), then
+        # side 1; an .adl file holds them track by track, both sides.
+        img = bytearray(len(disc.img))
+        for n in range(total):
+            t, side, sec = (n // 16) % 80, n // 1280, n % 16
+            p = ((t * 2 + side) * 16 + sec) * 256
+            img[p:p + 256] = disc.img[n * 256:n * 256 + 256]
+    open(out, 'wb').write(img)
     print(f'{out}: {total} sectors, used {disc.next}')
 
 main()

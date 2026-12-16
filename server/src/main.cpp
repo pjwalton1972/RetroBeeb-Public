@@ -23,6 +23,7 @@
 #include <random>
 #include <sstream>
 #include <sys/stat.h>
+#include <dirent.h>
 #include <thread>
 
 #ifndef SERVER_VERSION
@@ -32,6 +33,8 @@
 extern const char PANEL_HTML[];
 
 static std::string dataDir = "/var/lib/retrobeeb-server";
+// The ROMs and software that come with the server, laid out as in dataDir.
+static std::string bundleDir = "/usr/share/retrobeeb-server/bundled";
 static std::atomic<bool> quitting{false};
 static std::mutex cfgLock;
 static Json cfg;
@@ -224,6 +227,7 @@ static Json statusJson() {
     Json s = Json::object();
     s.set("version", SERVER_VERSION);
     s.set("started", startedAt);
+    s.set("bundled", exists(bundleDir));
     Json l3 = Json::object();
     l3.set("state", level3->stateText());
     l3.set("message", level3->message());
@@ -284,6 +288,21 @@ static Json statusJson() {
     s.set("portErrors", pe);
     s.set("hasHat", exists("/dev/econet-gpio"));
     return s;
+}
+
+// A server that was waiting for files tries again, so its list of what's
+// still needed is up to date (and it starts once it has them).
+static void retryWaiting() {
+    bool l3On, mdOn, enOn; int mdStn, enStn;
+    {
+        std::lock_guard<std::mutex> g(cfgLock);
+        l3On = cfg["level3"]["enabled"].boolean();
+        mdOn = cfg["mdfs"]["enabled"].boolean(); mdStn = clampStation(cfg["mdfs"]["station"].integer(252));
+        enOn = cfg["enet"]["enabled"].boolean(); enStn = clampStation(cfg["enet"]["station"].integer(251));
+    }
+    if (l3On && level3->state() == Level3::NeedsFiles) apply(true);
+    if (mdOn && mdfs->state() == MdfsBox::NeedsFiles) mdfs->start(mdStn, false);
+    if (enOn && enet->state() == EnetServer::NeedsFiles) enet->start(enStn);
 }
 
 static bool safeName(const std::string& n) {
@@ -484,6 +503,41 @@ static void handle(const HttpRequest& rq, HttpResponse& rs) {
         rs.body = "{\"ok\":true}";
         return;
     }
+    if (rq.path == "/api/setup" && rq.method == "POST") {
+        // One click: the files that came with the server, for one server
+        // ("level3", "mdfs", "enet") or all of them, switched on.
+        std::string which = Json::parse(rq.body)["server"].str("all");
+        if (!exists(bundleDir)) { error(404, "This server came without its files"); return; }
+        int n = 0;
+        auto take = [&](const std::string& folder) {
+            mkdir((dataDir + "/" + folder).c_str(), 0755);
+            DIR* d = opendir((bundleDir + "/" + folder).c_str());
+            if (!d) return;
+            while (dirent* e = readdir(d)) {
+                std::string name = e->d_name;
+                if (!safeName(name) || exists(dataDir + "/" + folder + "/" + name)) continue;   // (the user's own copies stay)
+                std::string body = readText(bundleDir + "/" + folder + "/" + name);
+                if (!body.empty() && writeText(dataDir + "/" + folder + "/" + name, body)) n++;
+            }
+            closedir(d);
+        };
+        bool all = which == "all";
+        if (all || which == "level3" || which == "enet") take("roms");
+        if (all || which == "level3") take("level3");
+        if (all || which == "mdfs") take("mdfs");
+        if (all || which == "enet") take("enet");
+        {
+            std::lock_guard<std::mutex> g(cfgLock);
+            for (const char* k : {"level3", "mdfs", "enet"})
+                if (all || which == k) { Json o = cfg[k]; o.set("enabled", true); cfg.set(k, o); }
+            saveConfig();
+        }
+        apply(true);
+        retryWaiting();
+        Json r = Json::object(); r.set("ok", true); r.set("added", n);
+        rs.body = r.dump();
+        return;
+    }
     if (rq.path == "/api/upload" && rq.method == "POST") {
         // roms/NAME, level3/NAME, or level3.hdf (a disc to use)
         std::string to = rq.param("to");
@@ -498,18 +552,7 @@ static void handle(const HttpRequest& rq, HttpResponse& rs) {
         } else if ((folder == "roms" || folder == "level3" || folder == "mdfs" || folder == "enet") && safeName(name)) {
             mkdir((dataDir + "/" + folder).c_str(), 0755);
             if (!writeText(dataDir + "/" + folder + "/" + name, rq.body)) { error(500, "Couldn't save it"); return; }
-            // A server that was waiting for files tries again, so its list of
-            // what's still needed is up to date (and it starts once it has them).
-            bool l3On, mdOn, enOn; int mdStn, enStn;
-            {
-                std::lock_guard<std::mutex> g(cfgLock);
-                l3On = cfg["level3"]["enabled"].boolean();
-                mdOn = cfg["mdfs"]["enabled"].boolean(); mdStn = clampStation(cfg["mdfs"]["station"].integer(252));
-                enOn = cfg["enet"]["enabled"].boolean(); enStn = clampStation(cfg["enet"]["station"].integer(251));
-            }
-            if (l3On && level3->state() == Level3::NeedsFiles) apply(true);
-            if (mdOn && mdfs->state() == MdfsBox::NeedsFiles) mdfs->start(mdStn, false);
-            if (enOn && enet->state() == EnetServer::NeedsFiles) enet->start(enStn);
+            retryWaiting();
         } else { error(400, "Can't save a file there"); return; }
         rs.body = "{\"ok\":true}";
         return;
@@ -524,9 +567,10 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
         if (a == "--data" && i + 1 < argc) dataDir = argv[++i];
+        else if (a == "--bundled" && i + 1 < argc) bundleDir = argv[++i];
         else if (a == "--web" && i + 1 < argc) webPort = atoi(argv[++i]);
         else if (a == "--version") { printf("RetroBeeb Server %s\n", SERVER_VERSION); return 0; }
-        else { fprintf(stderr, "usage: retrobeeb-server [--data DIR] [--web PORT]\n"); return 2; }
+        else { fprintf(stderr, "usage: retrobeeb-server [--data DIR] [--web PORT] [--bundled DIR]\n"); return 2; }
     }
     signal(SIGPIPE, SIG_IGN);
     signal(SIGINT, [](int) { quitting = true; });

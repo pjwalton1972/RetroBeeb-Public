@@ -7,7 +7,7 @@ name: Server
 on:
   push:
     branches: [main]
-    paths: ["server/**", "app/src/main/cpp/core/**", "app/src/main/cpp/machines/bbc/**", "app/src/main/cpp/machines/mdfs/**", ".github/workflows/server.yml"]
+    paths: ["server/**", "app/src/main/assets/roms/**", "app/src/main/cpp/core/**", "app/src/main/cpp/machines/bbc/**", "app/src/main/cpp/machines/mdfs/**", ".github/workflows/server.yml"]
   workflow_dispatch:
 permissions:
   contents: write

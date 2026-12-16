@@ -176,6 +176,10 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("bbcTube", v).apply()
     /** BBC: the second processor on the Tube: 0 none, 1 the 6502, 2 the 32016 (from the old on/off switch). */
     /** BBC Model A, B and B+: a sideways RAM board, 64K in banks 4-7. */
+    /** The version whose included discs were last put in the games folder. */
+    var includedDiscs: String
+        get() = sp.getString("includedDiscs", "") ?: ""
+        set(v) = sp.edit().putString("includedDiscs", v).apply()
     var bbcMusic5000: Boolean
         get() = sp.getBoolean("bbcMusic5000", false)
         set(v) = sp.edit().putBoolean("bbcMusic5000", v).apply()

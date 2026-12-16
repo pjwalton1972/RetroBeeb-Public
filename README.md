@@ -18,10 +18,15 @@ BBC-only app in BBC colours:
 The App workflow builds them all and publishes them as the `app-v…` release:
 download RetroBeeb for your system from the latest one.
 
-The BBC's ROMs aren't included. Add your own copies from RetroBeeb's ROM files
-settings: the MOS (`bbc-os12.rom`), BASIC (`bbc-basic2.rom`) and a filing
-system such as DFS (`bbc-dfs226.rom`), and for the other models and
-expansions the ROMs they ask for.
+RetroBeeb comes with the ROMs every model and expansion needs, as other BBC
+emulators do (your own copies, from its ROM files settings, are used in their
+place). It also comes with discs, put in an "Included discs" folder in its BBC
+games folder the first time it starts: Acorn's Welcome disc, the ARM
+Evaluation System's six discs (ARM BASIC, the assemblers, C, Lisp, Prolog,
+Fortran 77), the Z80 Second Processor's CP/M discs, the Torch's utilities,
+the Master 512's DOS Plus, the Cambridge Workstation's Panos on a Winchester,
+a teletext capture, and Hybrid's AMPLE Nucleus ROM for the Music 5000 (add
+it as a sideways ROM).
 
 ## RetroBeeb Server
 
@@ -62,20 +67,21 @@ Then open `http://<the machine's address>:8080/` in a web browser.
 
 ### Level 3
 
-The BBC's ROMs and Acorn's Level 3 software aren't included. Add your own
-copies on the Level 3 page: the ROMs (`bbc-os12.rom`, `bbc-basic2.rom`,
-`bbc-dfs226.rom`, `bbc-adfs130.rom`, `bbc-dnfs.rom`, `bbc-tube6502.rom`) and
-Level 3's files (`FS3-092`, `WFSInit` and the rest). The first time it
+The server comes with what each file server needs: "Set up all the file
+servers" on the Overview page puts it in place and switches them on (or add
+your own copies on the Level 3 page: the ROMs `bbc-os12.rom`, `bbc-basic2.rom`,
+`bbc-dfs226.rom`, `bbc-adfs130.rom`, `bbc-dnfs.rom`, `bbc-tube6502.rom`, and
+Level 3's files, `FS3-092`, `WFSInit` and the rest). The first time it
 starts, the server sets up a new 10 MB hard disc for it with WFSInit and
 starts the file server; after that it starts straight away. BBCs log in with
 `*I AM SYST` (station 254 unless you choose another).
 
 ### MDFS and E-Net
 
-Switch them on in Settings and add your own files on their pages: for the
-MDFS, SJ's MDFS 1.03 boot ROM and the 800K system floppy (users log on with
-`*I AM 252 SYST SYST` on the MASTER disc); for E-Net, Amcom's WFS 6.34B ROM,
-then make a Winchester with the manager's password. The MDFS page has the
+The one-click set-up gives the MDFS SJ's MDFS 1.03 boot ROM and its 800K
+MASTER system floppy (users log on with `*I AM 252 SYST SYST`), and E-Net
+Amcom's WFS 6.34B ROM; E-Net then needs a Winchester, made on its page with
+the manager's password. Your own copies can be added on their pages instead. The MDFS page has the
 box's serial terminal (SJ's monitor and utility program, in utility mode);
 the E-Net page has the server's `*REPORT` console.
 

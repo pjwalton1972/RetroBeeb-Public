@@ -133,6 +133,10 @@ dialog::backdrop { background: rgba(20, 28, 36, .35); }
   <div id="flash" class="msg" hidden></div>
 
   <section id="overview">
+    <div id="setupAll" class="msg" hidden>
+      <p>The server came with the ROMs and software each file server needs. One click sets up Level 3, MDFS and E-Net with them and switches them on (any files of your own are kept).</p>
+      <div class="row"><button class="act" id="setupAllBtn">Set up all the file servers</button></div>
+    </div>
     <div class="grid">
       <div class="card"><h3>Level 3 file server</h3><div class="big"><span id="ovL3" class="state">…</span></div><div class="hint" id="ovL3msg"></div></div>
       <div class="card"><h3>SJ Research MDFS</h3><div class="big"><span id="ovMdfs" class="state">…</span></div><div class="hint" id="ovMdfsmsg"></div></div>
@@ -165,7 +169,8 @@ dialog::backdrop { background: rgba(20, 28, 36, .35); }
           <a class="act" href="/api/level3/disc">Download the disc</a>
         </div>
         <h2>Files it needs</h2>
-        <p class="note">The BBC's ROMs and Acorn's Level 3 software aren't included. Add your own copies here: the ROMs as <code>bbc-os12.rom</code>, <code>bbc-basic2.rom</code>, <code>bbc-dfs226.rom</code>, <code>bbc-adfs130.rom</code>, <code>bbc-dnfs.rom</code> and <code>bbc-tube6502.rom</code>; Level 3 as its files (<code>FS3-092</code>, <code>WFSInit</code> and the rest).</p>
+        <div class="row" data-bundled hidden><button class="act" data-setup="level3">Use the files that came with the server</button></div>
+        <p class="note">Or add your own copies: the ROMs as <code>bbc-os12.rom</code>, <code>bbc-basic2.rom</code>, <code>bbc-dfs226.rom</code>, <code>bbc-adfs130.rom</code>, <code>bbc-dnfs.rom</code> and <code>bbc-tube6502.rom</code>; Level 3 as its files (<code>FS3-092</code>, <code>WFSInit</code> and the rest).</p>
         <div class="row">
           <label class="act">Add ROMs… <input type="file" id="upRoms" multiple hidden></label>
           <label class="act">Add Level 3 files… <input type="file" id="upL3" multiple hidden></label>
@@ -202,7 +207,8 @@ dialog::backdrop { background: rgba(20, 28, 36, .35); }
           <a class="act" href="/api/mdfs/printout">Download the printout</a>
         </div>
         <h2>Files it needs</h2>
-        <p class="note">Your copies of SJ's MDFS boot ROM (1.03, from the MDFS64 or MDFS128 archive, or 1.05) and the 800K MDFS system floppy (such as MASTER). The floppy is written back as the server changes it. Users log on with <code>*I AM &lt;station&gt; SYST SYST</code> on the MASTER disc.</p>
+        <div class="row" data-bundled hidden><button class="act" data-setup="mdfs">Use the files that came with the server</button></div>
+        <p class="note">Or your own copies of SJ's MDFS boot ROM (1.03, from the MDFS64 or MDFS128 archive, or 1.05) and the 800K MDFS system floppy (such as MASTER). The floppy is written back as the server changes it. Users log on with <code>*I AM &lt;station&gt; SYST SYST</code> on the MASTER disc.</p>
         <div class="row">
           <label class="act">Add the boot ROM… <input type="file" id="upMdfsRom" hidden></label>
           <label class="act">Add the system floppy… <input type="file" id="upMdfsDisc" hidden></label>
@@ -238,7 +244,8 @@ dialog::backdrop { background: rgba(20, 28, 36, .35); }
           <a class="act" href="/api/enet/printout">Download the printout</a>
         </div>
         <h2>Files it needs</h2>
-        <p class="note">Your copy of Amcom's WFS 6.34B ROM. E-Net doesn't use Econet's addressing, so over AUN it reaches only Kilobyte and RetroBeeb, which carry its frames whole; BBCs use Amcom's E-Net client ROM, then <code>*NET</code>, a user number and a password.</p>
+        <div class="row" data-bundled hidden><button class="act" data-setup="enet">Use the files that came with the server</button></div>
+        <p class="note">Or your own copy of Amcom's WFS 6.34B ROM. E-Net doesn't use Econet's addressing, so over AUN it reaches only Kilobyte and RetroBeeb, which carry its frames whole; BBCs use Amcom's E-Net client ROM, then <code>*NET</code>, a user number and a password.</p>
         <p class="note">It runs on an emulated BBC Model B, which uses the same ROMs as Level 3's (one copy serves both): <code>bbc-os12.rom</code>, <code>bbc-basic2.rom</code>, <code>bbc-dfs226.rom</code> and <code>bbc-dnfs.rom</code>.</p>
         <div class="row">
           <label class="act">Add the WFS ROM… <input type="file" id="upWfs" hidden></label>
@@ -435,6 +442,9 @@ function whatIs(n) {
 }
 
 function drawStatus() {
+  const needs = status.level3.missing.length || status.mdfs.missing.length || status.enet.missing.some(m => m.indexOf("enet/") == 0 || m.indexOf("roms/") == 0);
+  $("#setupAll").hidden = !(status.bundled && needs);
+  document.querySelectorAll("[data-bundled]").forEach(e => e.hidden = !status.bundled);
   if (!status) return;
   const l3 = status.level3;
   $("#version").textContent = "Version " + status.version + " · running since " + status.started;
@@ -723,6 +733,16 @@ function showUserJob(en) {
   if (usersBusy && !en.userBusy) loadUsers();
   usersBusy = en.userBusy;
 }
+async function setup(which) {
+  try {
+    const r = await api("/api/setup", { method: "POST", json: { server: which } });
+    flash(r.added ? "Set up with " + r.added + " file" + (r.added == 1 ? "" : "s") + " that came with the server" : "Already set up: nothing more to add");
+    poll();
+  } catch (e) { flash(e.message, true); }
+}
+$("#setupAllBtn").onclick = () => setup("all");
+document.querySelectorAll("[data-setup]").forEach(b => b.onclick = () => setup(b.dataset.setup));
+
 async function uploadAs(f, to) {
   if (!f) return;
   const r = await fetch("/api/upload?to=" + encodeURIComponent(to), { method: "POST", body: f, headers: { "X-RetroBeeb": "1" } });

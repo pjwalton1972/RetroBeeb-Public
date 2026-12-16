@@ -98,7 +98,7 @@ jobs:
           cmake --build build -j "$(nproc)"
           x86_64-w64-mingw32-strip build/RetroBeeb.exe
           mkdir -p out/RetroBeeb
-          cp -R build/RetroBeeb.exe build/roms build/fonts build/licenses out/RetroBeeb/
+          cp -R build/RetroBeeb.exe build/roms build/fonts build/licenses $([ -d build/discs ] && echo build/discs) out/RetroBeeb/
           (cd out && zip -qr ../RetroBeeb-Windows-x64.zip RetroBeeb)
       - name: Onto the release
         env:
@@ -167,7 +167,7 @@ jobs:
           cmake --build build
           strip build/RetroBeeb
           mkdir -p out/RetroBeeb
-          cp -R build/RetroBeeb build/roms build/fonts build/licenses out/RetroBeeb/
+          cp -R build/RetroBeeb build/roms build/fonts build/licenses $([ -d build/discs ] && echo build/discs) out/RetroBeeb/
           tar -C out -czf RetroBeeb-Linux-${{ matrix.arch }}.tar.gz RetroBeeb
       - name: Start it
         run: python3 tools/smoketest.py out/RetroBeeb/RetroBeeb linux-${{ matrix.arch }}.bmp

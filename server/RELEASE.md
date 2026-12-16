@@ -1,3 +1,7 @@
+RetroBeeb Server 0.3.0
+
+- The server now comes with what its file servers need: the BBC's ROMs, Acorn's Level 3 software, SJ Research's MDFS boot ROM and Amcom's WFS ROM. "Set up all the file servers" on the Overview page (or "Use the files that came with the server" on each server's page) puts them in place and switches the servers on; files of your own are kept. MDFS still needs its system floppy, and E-Net its Winchester (made on the E-Net page).
+
 RetroBeeb Server 0.2.10
 
 - E-Net's printer: what the server BBC prints goes to enet/printer.txt, with a "Download the printout" button on the E-Net page (and the same for the MDFS's printer port). Printing from a station isn't working yet.

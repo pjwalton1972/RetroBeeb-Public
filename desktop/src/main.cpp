@@ -362,6 +362,7 @@ private:
     void switchTo(const GenProfile* p, int mdl);
     void restart() { if (prof) { const GenProfile* p = prof; prof = nullptr; switchTo(p, model); } }
     void applyOptions();
+    void installIncludedDiscs();
     void openData(const std::string& name, const Bytes& data, const std::string& sourcePath);
     void writeBackDisk(bool force);
     void flushHardDisk();
@@ -909,6 +910,33 @@ void App::flushHardDisk() {
 }
 
 // Kilobyte's own folder in Documents, for new disk images.
+// The discs (and the odd ROM) that come with the app, in its discs folder:
+// copied once into "Included discs" in the BBC's games folder, where the
+// library shows them; files already there are left alone (a disc written
+// to keeps its changes).
+void App::installIncludedDiscs() {
+    if (settings.get("includedDiscs") == KILOBYTE_VERSION) return;
+    std::vector<std::string> names;
+    std::string src = bundleDir + "discs/";
+    SDL_EnumerateDirectory(src.c_str(), [](void* ud, const char*, const char* name) -> SDL_EnumerationResult {
+        if (name[0] != '.') static_cast<std::vector<std::string>*>(ud)->push_back(name);
+        return SDL_ENUM_CONTINUE;
+    }, &names);
+    if (names.empty()) return;
+    std::string dir = library.folderFor("bbc");
+    if (!dir.empty() && dir.back() != '/' && dir.back() != '\\') dir += "/";
+    dir += "Included discs/";
+    SDL_CreateDirectory(dir.c_str());
+    int n = 0;
+    for (auto& name : names) {
+        Bytes b;
+        if (SDL_GetPathInfo((dir + name).c_str(), nullptr)) continue;
+        if (readFile(src + name, b) && writeFileAtomic(dir + name, b)) n++;
+    }
+    settings.set("includedDiscs", KILOBYTE_VERSION);
+    if (n) toast(std::to_string(n) + " included disc" + (n == 1 ? "" : "s") + " put in " + dir);
+}
+
 std::string App::documentsDir(const std::string& sub) {
     const char* d = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
 #ifdef KB_IOS
@@ -3233,6 +3261,7 @@ bool App::init() {
 #endif
     };
     library.setFolder = [this](const std::string& fam, const std::string& f) { settings.set("games_" + fam, f); };
+    installIncludedDiscs();
     library.geti = [this](const std::string& k, int d) { return settings.geti(k, d); };
     library.seti = [this](const std::string& k, int v) { settings.seti(k, v); };
     ImGui_ImplSDL3_InitForSDLRenderer(win, ren);

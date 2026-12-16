@@ -113,6 +113,10 @@ set(ROM_DIRS ${ROOT}/app/src/main/assets/roms)
 if(KILOBYTE_DEV_ROMS AND EXISTS ${ROOT}/app/src/personal/assets/roms)
     list(APPEND ROM_DIRS ${ROOT}/app/src/personal/assets/roms)
 endif()
+# The BBC's further ROMs: in RetroBeeb, and in Kilobyte's developer builds
+if(RETROBEEB OR KILOBYTE_DEV_ROMS)
+    list(APPEND ROM_DIRS ${ROOT}/app/src/retrobeeb/assets/roms)
+endif()
 set(RESOURCES)
 foreach(d ${ROM_DIRS})
     file(GLOB f ${d}/*)
@@ -144,6 +148,8 @@ if(RETROBEEB)
     list(FILTER ROM_FILES INCLUDE REGEX "/(bbc[^/]*|amcom-[^/]*)$")
     list(FILTER LICENCE_FILES EXCLUDE REGEX "/(emutos\\.txt|minerva-[^/]*|open-roms-[^/]*|seabios[^/]*)$")
     set(DISK_FILES)
+    # the discs that come with RetroBeeb, put in its games folder on first run
+    file(GLOB INCLUDED_DISCS ${ROOT}/app/src/retrobeeb/assets/discs/*)
 endif()
 if(KILOBYTE_IOS)
     set(APP_ICON ${PRODUCT_IOS_ICONS})
@@ -152,7 +158,7 @@ else()
 endif()
 add_executable(Kilobyte MACOSX_BUNDLE
     src/main.cpp src/detect.cpp src/harddisk.cpp src/keymap.cpp src/modem.cpp src/zipread.cpp src/platform.cpp src/boxart.cpp src/library.cpp
-    ${IMGUI_SOURCES} ${ROM_FILES} ${DISK_FILES} ${LICENCE_FILES} ${FONT_FILES} ${APP_ICON})
+    ${IMGUI_SOURCES} ${ROM_FILES} ${DISK_FILES} ${INCLUDED_DISCS} ${LICENCE_FILES} ${FONT_FILES} ${APP_ICON})
 target_include_directories(Kilobyte PRIVATE src ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends ${stb_SOURCE_DIR})
 target_link_libraries(Kilobyte PRIVATE Threads::Threads)
 if(WIN32)
@@ -194,6 +200,9 @@ if(KILOBYTE_IOS)
     if(DISK_FILES)
         set_source_files_properties(${DISK_FILES} PROPERTIES MACOSX_PACKAGE_LOCATION disks)
     endif()
+    if(INCLUDED_DISCS)
+        set_source_files_properties(${INCLUDED_DISCS} PROPERTIES MACOSX_PACKAGE_LOCATION discs)
+    endif()
     # Apple's privacy manifest, at the top of the bundle
     target_sources(Kilobyte PRIVATE ios/PrivacyInfo.xcprivacy)
     set_property(TARGET Kilobyte APPEND PROPERTY RESOURCE ios/PrivacyInfo.xcprivacy)
@@ -230,6 +239,9 @@ elseif(APPLE)
     if(DISK_FILES)
         set_source_files_properties(${DISK_FILES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/disks)
     endif()
+    if(INCLUDED_DISCS)
+        set_source_files_properties(${INCLUDED_DISCS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/discs)
+    endif()
     set_target_properties(Kilobyte PROPERTIES
         MACOSX_BUNDLE_BUNDLE_NAME ${PRODUCT_NAME}
         MACOSX_BUNDLE_ICON_FILE ${PRODUCT_NAME}.icns
@@ -256,5 +268,10 @@ else()
         add_custom_command(TARGET Kilobyte POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:Kilobyte>/disks
             COMMAND ${CMAKE_COMMAND} -E copy ${DISK_FILES} $<TARGET_FILE_DIR:Kilobyte>/disks)
+    endif()
+    if(INCLUDED_DISCS)
+        add_custom_command(TARGET Kilobyte POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:Kilobyte>/discs
+            COMMAND ${CMAKE_COMMAND} -E copy ${INCLUDED_DISCS} $<TARGET_FILE_DIR:Kilobyte>/discs)
     endif()
 endif()

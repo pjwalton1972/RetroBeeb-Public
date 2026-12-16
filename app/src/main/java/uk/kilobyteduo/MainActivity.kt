@@ -2755,6 +2755,7 @@ class MainActivity : Activity() {
         settingsPanel?.let { it.dismiss(); ui.post { openFile() }; return }
         if (openDialogs > 0) return
         withStorageAccess {
+            installIncludedDiscs()
             FileBrowser(this, prefs, profile, present = { b -> show(b) },
                 onLoad = { f, fam ->
                     currentGameFile = null
@@ -2773,6 +2774,39 @@ class MainActivity : Activity() {
                     FileBrowser.markPlayed(this, f)
                 }).show()
         }
+    }
+
+    /**
+     * The discs (and the odd ROM) that come with the app, in assets/discs:
+     * copied once into an "Included discs" folder in the BBC's games folder
+     * (made, and set as its games folder, when there isn't one), where the
+     * browser shows them with the rest. Files already there are left alone,
+     * so a disc that's been written to keeps its changes.
+     */
+    private fun installIncludedDiscs() {
+        val names = try { assets.list("discs").orEmpty() } catch (e: java.io.IOException) { emptyArray() }
+        if (names.isEmpty() || !Storage.ready()) return
+        if (prefs.includedDiscs == BuildConfig.VERSION_NAME) return
+        val bbc = Machines.forFamily("bbc")
+        var home = prefs.folder(bbc)
+        if (home.isEmpty() || !File(home).isDirectory) {
+            home = Storage.gamesFolder(bbc.familyName).absolutePath
+            prefs.setFolder(bbc, home)
+        }
+        val dir = File(home, "Included discs").apply { mkdirs() }
+        Thread {
+            var n = 0
+            for (name in names) {
+                val f = File(dir, name)
+                if (f.exists()) continue
+                try {
+                    assets.open("discs/$name").use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+                    n++
+                } catch (e: java.io.IOException) { f.delete() }
+            }
+            prefs.includedDiscs = BuildConfig.VERSION_NAME
+            if (n > 0) ui.post { toast("$n included disc${if (n == 1) "" else "s"} put in ${dir.name}") }
+        }.start()
     }
 
     /** The computer whose tab a game was picked from (decides shared formats). */

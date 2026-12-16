@@ -107,7 +107,7 @@ public:
     void write8(uint32_t a, uint8_t v) override;
 
     // test access
-    uint8_t peek(uint32_t a) const { return kind == CPU32016 ? (a < nsRam.size() ? nsRam[a] : 0) : ram[a & 0xFFFF]; }
+    uint8_t peek(uint32_t a) const { return kind == CPUARM ? (a < armRam.size() ? armRam[a] : 0) : kind == CPU32016 ? (a < nsRam.size() ? nsRam[a] : 0) : ram[a & 0xFFFF]; }
     const Z80& z80ForTest() const { return z80; }
     bool romInForTest() const { return romIn; }
     uint32_t pcForTest() const { return kind == CPUARM ? arm.pc : kind == CPU32016 ? ns.pc : kind == CPUZ80 ? z80.PC : kind == CPU80186 ? x86.linear(I8088::CS, x86.ip) : cpu.PC; }
