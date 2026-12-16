@@ -1246,10 +1246,26 @@ class MainActivity : Activity() {
         else -> RomSource.MISSING
     }
 
+    /** Whether a model needs a ROM to start: the Pentagon's only on the Pentagon; on
+     *  the BBC each model's own (Teletext, ADFS, networks and second processors
+     *  only once they're chosen). The desktop's romUsedBy says the same. */
+    private fun romUsedBy(p: MachineProfile, model: Int, name: String): Boolean = when {
+        p === SpectrumProfile && name in setOf("spectrum-pentagon.rom", "spectrum-trdos.rom") -> model == 5
+        p === BbcProfile -> name in when (model) {
+            3, 4 -> setOf("bbcbplus-mos200.rom", "bbc-basic2.rom", "bbc-dfs226.rom")
+            128 -> setOf("bbcmaster-mos320.rom")
+            129 -> setOf("bbcmc-mos510.rom")
+            6 -> setOf("bbc-os12.rom", "bbc-basic2.rom", "bbc-dfs226.rom", "bbctorch-cccp102.rom", "bbctorch-mcp121abw.rom")
+            5 -> setOf("bbc-pandora200.rom", "bbcabc-mos200.rom")
+            else -> setOf("bbc-os12.rom", "bbc-basic2.rom", "bbc-dfs226.rom")
+        }
+        else -> true
+    }
+
     /** After a machine starts: say which ROM files it still needs. */
     private fun reportMissingRoms(p: MachineProfile, model: Int) {
         // ROMs only some models use (the Pentagon's) matter only on those models
-        val needed = missingRoms.filter { p !== SpectrumProfile || model == 5 || it !in setOf("spectrum-pentagon.rom", "spectrum-trdos.rom") }
+        val needed = missingRoms.filter { romUsedBy(p, model, it) }
         missingRoms.clear()
         if (needed.isEmpty()) return
         val names = needed.joinToString("\n") { "• $it" }

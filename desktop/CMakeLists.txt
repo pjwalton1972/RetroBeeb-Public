@@ -139,8 +139,11 @@ set(FONT_FILES ${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts/DejaVuSans.ttf ${CMAK
 list(APPEND LICENCE_FILES ${ROOT}/LICENSE)
 
 if(RETROBEEB)
-    # the BBC family's ROMs (and its network and second processor ROMs) only
+    # the BBC family's ROMs (and its network and second processor ROMs) only,
+    # without the other computers' free ROMs' notices or template disks
     list(FILTER ROM_FILES INCLUDE REGEX "/(bbc[^/]*|amcom-[^/]*)$")
+    list(FILTER LICENCE_FILES EXCLUDE REGEX "/(emutos\\.txt|minerva-[^/]*|open-roms-[^/]*|seabios[^/]*)$")
+    set(DISK_FILES)
 endif()
 if(KILOBYTE_IOS)
     set(APP_ICON ${PRODUCT_IOS_ICONS})
@@ -239,9 +242,16 @@ else()
     # beside the program: roms/ and licenses/
     add_custom_command(TARGET Kilobyte POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:Kilobyte>/roms $<TARGET_FILE_DIR:Kilobyte>/licenses $<TARGET_FILE_DIR:Kilobyte>/fonts
-        COMMAND ${CMAKE_COMMAND} -E copy ${FONT_FILES} $<TARGET_FILE_DIR:Kilobyte>/fonts
-        COMMAND ${CMAKE_COMMAND} -E copy ${ROM_FILES} $<TARGET_FILE_DIR:Kilobyte>/roms
-        COMMAND ${CMAKE_COMMAND} -E copy ${LICENCE_FILES} $<TARGET_FILE_DIR:Kilobyte>/licenses)
+        COMMAND ${CMAKE_COMMAND} -E copy ${FONT_FILES} $<TARGET_FILE_DIR:Kilobyte>/fonts)
+    # (either list can be empty: RetroBeeb without the BBC's ROMs, say)
+    if(ROM_FILES)
+        add_custom_command(TARGET Kilobyte POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy ${ROM_FILES} $<TARGET_FILE_DIR:Kilobyte>/roms)
+    endif()
+    if(LICENCE_FILES)
+        add_custom_command(TARGET Kilobyte POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy ${LICENCE_FILES} $<TARGET_FILE_DIR:Kilobyte>/licenses)
+    endif()
     if(DISK_FILES)
         add_custom_command(TARGET Kilobyte POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:Kilobyte>/disks

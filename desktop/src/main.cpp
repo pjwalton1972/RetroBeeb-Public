@@ -492,6 +492,19 @@ void App::downloadFree(std::vector<std::string> files, bool useOpenRoms) {
 // ROMs only some models use: missing ones matter only on those models.
 static bool romUsedBy(const std::string& fam, int mdl, const std::string& name) {
     if (fam == "spectrum" && (name == "spectrum-pentagon.rom" || name == "spectrum-trdos.rom")) return mdl == 5;   // Pentagon 128
+    if (fam == "bbc") {
+        // what each model needs to start; the rest (Teletext, ADFS, networks,
+        // second processors, other models') only once that's chosen
+        static const char* modelB[] = {"bbc-os12.rom", "bbc-basic2.rom", "bbc-dfs226.rom", nullptr};
+        static const char* bplus[] = {"bbcbplus-mos200.rom", "bbc-basic2.rom", "bbc-dfs226.rom", nullptr};
+        static const char* master[] = {"bbcmaster-mos320.rom", nullptr};
+        static const char* compact[] = {"bbcmc-mos510.rom", nullptr};
+        static const char* torch[] = {"bbc-os12.rom", "bbc-basic2.rom", "bbc-dfs226.rom", "bbctorch-cccp102.rom", "bbctorch-mcp121abw.rom", nullptr};
+        static const char* acw[] = {"bbc-pandora200.rom", "bbcabc-mos200.rom", nullptr};
+        const char** need = mdl == 3 || mdl == 4 ? bplus : mdl == 128 ? master : mdl == 129 ? compact : mdl == 6 ? torch : mdl == 5 ? acw : modelB;
+        for (const char** n = need; *n; n++) if (name == *n) return true;
+        return false;
+    }
     return true;
 }
 
@@ -2199,7 +2212,11 @@ void App::drawWindows() {
             if (ImGui::Button(downloading ? "Downloading..." : "Download them")) { downloadFree(free, c64); ImGui::CloseCurrentPopup(); }
             ImGui::Spacing();
         }
+#ifdef KB_RETROBEEB
+        ImGui::Text("Add your own copies under Help > ROM Files.");
+#else
         ImGui::Text("Add your own copies under Computer > ROM files.");
+#endif
         if (ImGui::Button("ROM files...")) { showRoms = true; ImGui::CloseCurrentPopup(); }
         ImGui::SameLine();
         if (ImGui::Button("Later")) ImGui::CloseCurrentPopup();
