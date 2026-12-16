@@ -1,0 +1,3366 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Pete Walton
+// Kilobyte for desktop computers: the same emulated machines as the Android
+// app, in an SDL3 window with a Dear ImGui menu bar.
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#include "platform.h"
+#include "library.h"
+#include "imgui.h"
+#include "imgui_impl_sdl3.h"
+#include "imgui_impl_sdlrenderer3.h"
+
+#include "core/factory.h"
+#include "core/machine.h"
+#include "core/media.h"
+#include "core/netservices.h"
+#include "core/teletext.h"
+#include "machines/max80/max80.h"
+#include "machines/pet/pet.h"
+#include "detect.h"
+#ifdef KB_RETROBEEB
+#include "../products/retrobeeb/icon_gen.h"
+#else
+#include "gen/icon_gen.h"
+#endif
+#include "harddisk.h"
+#include "keymap.h"
+#include "menu.h"
+#include "modem.h"
+#include "profiles.h"
+#include "zipread.h"
+
+#include <algorithm>
+#include <cmath>
+#include <atomic>
+#include <deque>
+#include <functional>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <map>
+#include <mutex>
+#include <set>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#ifndef KILOBYTE_VERSION
+#define KILOBYTE_VERSION "dev"
+#endif
+
+namespace {
+
+using Bytes = std::vector<uint8_t>;
+
+const std::set<std::string> WRITABLE_DISKS = {"adl", "dsk", "vdk", "d64", "d80", "d82", "40t", "atd", "ssd", "dsd", "do", "po", "woz",
+    "atr", "img", "ima", "vfd", "flp", "st", "image", "dc42", "diskcopy", "dc", "adf", "imd", "2mg", "2img", "trd", "mdv", "mdr"};
+const std::set<std::string> TAPE_TYPES = {"tap", "tzx", "pzx", "csw", "cdt", "cas", "uef", "atm", "p", "81", "p81", "t64"};
+// What a ZIP can hold to swap between (disks, tapes, cartridges)
+const std::set<std::string> MEDIA = {"adl", "tap", "tzx", "cdt", "dsk", "prg", "t64", "d64", "nib", "g64", "ssd", "dsd", "uef", "atm", "40t",
+    "atd", "do", "po", "woz", "atr", "cas", "img", "ima", "vfd", "flp", "st", "msa", "image", "dc42", "diskcopy", "dc", "adf", "adz", "dms",
+    "imd", "dmk", "2mg", "2img", "hdv", "d80", "d82", "td0", "pzx", "csw", "trd", "scl", "mdv", "mdr"};
+// The monitor colours (Android's Monitor in Looks.kt): each pixel's brightness
+// in the phosphor's colour, lifted a little so dim mono colours reach full.
+const struct MonitorColour { const char* key; const char* label; float r, g, b; } MONITORS[] = {
+    {"ORIGINAL", "As the Computer Makes It", 0, 0, 0},
+    {"GREEN", "Green Phosphor", 0.30f, 1.00f, 0.42f},
+    {"AMBER", "Amber Phosphor", 1.00f, 0.66f, 0.05f},
+    {"WHITE", "White", 0.95f, 0.97f, 1.00f},
+    {"PAPER", "Paper White (Warm)", 1.00f, 0.95f, 0.84f},
+    {"BLUE", "Blue-White", 0.72f, 0.86f, 1.00f},
+};
+
+const std::set<std::string> HARD_DISKS = {"hdd", "vhd", "hdf", "hda", "hd"};
+
+// The app's own shortcuts: Cmd on a Mac, Ctrl+Shift elsewhere (plain Ctrl
+// belongs to the emulated keyboard).
+#ifdef KB_MACOS
+[[maybe_unused]] bool isAccel(SDL_Keymod mod) { return (mod & SDL_KMOD_GUI) != 0; }
+const char* ACCEL_NAME = "Cmd+";
+#else
+bool isAccel(SDL_Keymod mod) { return (mod & SDL_KMOD_CTRL) && (mod & SDL_KMOD_SHIFT); }
+const char* ACCEL_NAME = "Ctrl+Shift+";
+#endif
+
+std::string lower(std::string s) { for (auto& c : s) c = char(tolower(uint8_t(c))); return s; }
+std::string extOf(const std::string& name) {
+    size_t dot = name.find_last_of('.'), slash = name.find_last_of("/\\");
+    if (dot == std::string::npos || (slash != std::string::npos && dot < slash)) return "";
+    return lower(name.substr(dot + 1));
+}
+std::string baseName(const std::string& p) { size_t s = p.find_last_of("/\\"); return s == std::string::npos ? p : p.substr(s + 1); }
+
+bool readFile(const std::string& path, Bytes& out) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) return false;
+    out.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    return true;
+}
+bool writeFileAtomic(const std::string& path, const Bytes& data) {
+    std::string tmp = path + ".writing";
+    {
+        std::ofstream f(tmp, std::ios::binary);
+        if (!f) return false;
+        f.write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()));
+        if (!f) return false;
+    }
+    if (!SDL_RenamePath(tmp.c_str(), path.c_str())) { SDL_RemovePath(tmp.c_str()); return false; }
+    return true;
+}
+
+// key=value settings kept in the user's preferences folder.
+struct Settings {
+    std::string path;
+    std::map<std::string, std::string> v;
+    void load() {
+        std::ifstream f(path);
+        std::string line;
+        while (std::getline(f, line)) { size_t e = line.find('='); if (e != std::string::npos) v[line.substr(0, e)] = line.substr(e + 1); }
+    }
+    void save() const {
+        std::ofstream f(path);
+        for (auto& [k, x] : v) f << k << '=' << x << '\n';
+    }
+    std::string get(const std::string& k, const std::string& d = "") const { auto i = v.find(k); return i == v.end() ? d : i->second; }
+    int geti(const std::string& k, int d) const { auto i = v.find(k); return i == v.end() ? d : atoi(i->second.c_str()); }
+    void set(const std::string& k, const std::string& x) { v[k] = x; save(); }
+    void seti(const std::string& k, int x) { set(k, std::to_string(x)); }
+};
+
+// A file dialog's answer arrives on another thread: hand it to the main loop.
+struct DialogResult {
+    std::mutex lock;
+    std::vector<std::pair<int, std::string>> ready;   // (purpose, path)
+    void put(int purpose, const char* path) { std::lock_guard<std::mutex> g(lock); ready.emplace_back(purpose, path); }
+    std::vector<std::pair<int, std::string>> take() { std::lock_guard<std::mutex> g(lock); auto r = std::move(ready); ready.clear(); return r; }
+};
+// How the app's own parts look (Android's AppLook): menus, windows, the games library.
+struct AppLook { const char* label; bool light; unsigned bg, accent, text, dim, panel, button; };
+static const AppLook LOOKS[] = {
+    {"Dark", false, 0},
+    {"Light", true, 0xF4F2EE, 0x1F5FCC, 0x1D1C1A, 0x5A5751, 0xE4E1DA, 0xFFFFFF},
+    {"Midnight Blue", false, 0x101A33, 0x7FB2FF, 0xE3EAFF, 0x9CAAD0, 0x0B1226, 0x22386A},
+    {"Home Computer Beige", true, 0xE6DCC6, 0x8A4B14, 0x2B2118, 0x5E4E3C, 0xD3C7AC, 0xEFE7D4},
+    {"Green Screen", false, 0x071207, 0x57FF7A, 0x57FF7A, 0x2FB04A, 0x040A04, 0x0E2A12},
+    {"Amber Screen", false, 0x140C02, 0xFFB000, 0xFFB000, 0xB87C00, 0x0C0701, 0x2E1D04},
+    {"BBC Micro", true, 0xECE4D2, 0xC23B22, 0x1E1A16, 0x5E554A, 0xD9CFB8, 0xF6F1E6},
+};
+
+static void applyLook(int i) {
+    ImGuiStyle& st = ImGui::GetStyle();
+    const AppLook& L = LOOKS[(i >= 0 && i < int(sizeof LOOKS / sizeof *LOOKS)) ? i : 0];
+    if (L.light) ImGui::StyleColorsLight(); else ImGui::StyleColorsDark();
+    if (!L.bg) return;   // ImGui's own dark style
+    auto c = [](unsigned rgb, float a = 1) { return ImVec4(((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f, a); };
+    auto mix = [](ImVec4 a, ImVec4 b, float t) { return ImVec4(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, 1); };
+    ImVec4 bg = c(L.bg), ac = c(L.accent), tx = c(L.text), pn = c(L.panel), bt = c(L.button);
+    ImVec4* k = st.Colors;
+    k[ImGuiCol_Text] = tx;
+    k[ImGuiCol_TextDisabled] = c(L.dim);
+    k[ImGuiCol_WindowBg] = k[ImGuiCol_PopupBg] = bg;
+    k[ImGuiCol_ChildBg] = ImVec4(0, 0, 0, 0);
+    k[ImGuiCol_MenuBarBg] = pn;
+    k[ImGuiCol_Border] = k[ImGuiCol_Separator] = mix(bg, tx, 0.22f);
+    k[ImGuiCol_FrameBg] = mix(bg, tx, 0.08f);
+    k[ImGuiCol_FrameBgHovered] = mix(bg, tx, 0.16f);
+    k[ImGuiCol_FrameBgActive] = mix(bg, ac, 0.3f);
+    k[ImGuiCol_TitleBg] = k[ImGuiCol_TitleBgCollapsed] = pn;
+    k[ImGuiCol_TitleBgActive] = mix(pn, ac, 0.3f);
+    k[ImGuiCol_Button] = bt;
+    k[ImGuiCol_ButtonHovered] = mix(bt, ac, 0.45f);
+    k[ImGuiCol_ButtonActive] = ac;
+    k[ImGuiCol_Header] = c(L.accent, 0.30f);
+    k[ImGuiCol_HeaderHovered] = c(L.accent, 0.50f);
+    k[ImGuiCol_HeaderActive] = c(L.accent, 0.70f);
+    k[ImGuiCol_CheckMark] = k[ImGuiCol_SliderGrab] = k[ImGuiCol_SliderGrabActive] = ac;
+    k[ImGuiCol_ScrollbarBg] = bg;
+    k[ImGuiCol_ScrollbarGrab] = mix(bg, tx, 0.25f);
+    k[ImGuiCol_ScrollbarGrabHovered] = mix(bg, tx, 0.35f);
+    k[ImGuiCol_ScrollbarGrabActive] = ac;
+    k[ImGuiCol_TextSelectedBg] = c(L.accent, 0.35f);
+    k[ImGuiCol_Tab] = mix(pn, bt, 0.5f);
+    k[ImGuiCol_TabHovered] = mix(bt, ac, 0.45f);
+    k[ImGuiCol_TabSelected] = bt;
+    k[ImGuiCol_ResizeGrip] = c(L.accent, 0.25f);
+    k[ImGuiCol_ResizeGripHovered] = c(L.accent, 0.6f);
+    k[ImGuiCol_ResizeGripActive] = ac;
+    k[ImGuiCol_NavCursor] = ac;
+}
+
+// The on-screen keyboard's colours (Android's KeyStyle): each computer's own, or one style for all.
+struct KeyStyle { const char* label; unsigned caseColor, key, label_, special, specialLabel, function, functionLabel, keyword, symbol, brand, brandAccent; };
+static const KeyStyle KEY_STYLES[] = {
+    {"The Computer's Own"},
+    {"Dark", 0xFF151518, 0xFF2C2C33, 0xFFFFFFFF, 0xFF40404A, 0xFFFFFFFF, 0xFF2E4672, 0xFFFFFFFF, 0xFFB9BDC7, 0xFFFF9A6C, 0xFFE6E6EA, 0xFF9DA3B0},
+    {"Light", 0xFFD9DBDF, 0xFFFFFFFF, 0xFF202124, 0xFFC2C5CB, 0xFF202124, 0xFFB7CBEA, 0xFF13233F, 0xFF5F6368, 0xFFC5221F, 0xFF202124, 0xFF5F6368},
+    {"Green Screen", 0xFF020702, 0xFF0A1A0C, 0xFF57FF7A, 0xFF10301A, 0xFF57FF7A, 0xFF164524, 0xFFA8FFB8, 0xFF2FB04A, 0xFF9CFFB0, 0xFF57FF7A, 0xFF2FB04A},
+    {"Amber Screen", 0xFF080400, 0xFF1C1103, 0xFFFFB000, 0xFF332006, 0xFFFFB000, 0xFF4A2E08, 0xFFFFD27A, 0xFFB87C00, 0xFFFFD27A, 0xFFFFB000, 0xFFB87C00},
+};
+
+enum { DLG_OPEN = 1, DLG_ROM = 2, DLG_HD = 3, DLG_CD = 4, DLG_MDFS_ROM = 5, DLG_MDFS_DISC = 6, DLG_MDFS_HD = 7, DLG_ENET_HD = 8, DLG_DRIVE = 20 /* + drive number */, DLG_SIDEWAYS = 30, DLG_ECONET_ZIP = 31 };
+
+class App {
+public:
+    bool init();
+    void run();
+    void shutdown();
+    void openPath(const std::string& path);
+
+private:
+    SDL_Window* win = nullptr;
+    SDL_Renderer* ren = nullptr;
+    SDL_Texture* tex = nullptr;
+    SDL_Texture *glowTex = nullptr, *scanTex = nullptr, *maskTex = nullptr;
+    std::vector<uint32_t> shown, previous, glowPixels;     // the frame after the effects; the last one; the glow
+    int monitorIndex();
+    // BBC sideways ROMs: the user's own, in sockets 13 down (Master: 3 down)
+    std::string sidewaysDir() { std::string d = prefDir + "sideways/"; SDL_CreateDirectory(d.c_str()); return d; }
+    std::vector<std::string> sidewaysRoms();
+    void applySidewaysRoms();
+    void addSidewaysRom(const std::string& path);
+    void installEconetZip(const std::string& path);
+    // resuming the last game: its file and the computer's state when the app closed
+    std::string gamePath;
+    int playFrames = 0;                 // frames since the game was loaded
+    bool saveScreen(const std::string& path);
+    void saveSession();
+    // Battery-backed settings (the PC1512's NVR), kept per computer between runs.
+    std::string nonVolatilePath() { std::string d = prefDir + "nvram/"; SDL_CreateDirectory(d.c_str()); return d + prof->family + ".bin"; }
+    void saveNonVolatile() { if (m && prof) { Bytes d = m->nonVolatile(); if (!d.empty()) writeFileAtomic(nonVolatilePath(), d); } }
+    void loadNonVolatile() { Bytes d; if (m && prof && readFile(nonVolatilePath(), d)) m->setNonVolatile(d.data(), d.size()); }
+    void resumeSession();
+    // the PC's turbo switch: the processor's speed for each model (0 = its own)
+    int turboKhz() { return settings.geti("cpuKhz_pc_" + std::to_string(model), 0); }
+    void applyTurbo() { int k = turboKhz(); if (m->getOption(OPT_CPU_KHZ) != (k ? k : 4772)) m->setOption(OPT_CPU_KHZ, k); }
+    int texW = 0, texH = 0;
+    SDL_AudioStream* audio = nullptr;
+    SDL_Gamepad* pad = nullptr;
+    Settings settings;
+    std::string prefDir, userRomDir, bundleDir;
+
+    Machine* m = nullptr;
+    const GenProfile* prof = nullptr;
+    int model = 0;
+    std::vector<uint32_t> pixels;
+    int16_t samples[8192];
+    bool paused = false, fastForward = false, quit = false;
+    uint64_t lastTick = 0;
+    double frameDebt = 0;
+
+    // media
+    std::string diskPath, diskExt, hardDiskPath;
+    Bytes lastDisk;
+    uint64_t lastWriteCheck = 0;
+    std::vector<std::string> recent;
+    std::string tapePath;               // the tape file SAVEs go into (empty: a new one)
+    Bytes lastTape;
+    uint64_t lastTapeCheck = 0;
+    Bytes loadedDisk;                   // the disk as it was opened (for its directory)
+    std::vector<std::pair<std::string, Bytes>> mediaSet;    // everything in the ZIP last opened
+    bool showCatalog = false;
+    media::Catalog catalog;
+    void writeBackTape(bool force);
+    std::pair<DialogResult*, int> driveDialog[4] = {{&dialogs, 0}, {&dialogs, 1}, {&dialogs, 2}, {&dialogs, 3}};
+    std::string drivePath[4];           // drives B, C... (index 1 up): their files, written back as they change
+    Bytes driveLast[4];
+    void insertInDrive(int d, const std::string& path);
+    void putInDrive(int d, const std::string& name, const Bytes& data, const std::string& path);
+    // choosing one of several disks in a ZIP: for opening (drive -1) or for drive B / DF1:
+    struct ZipChoice { std::string title, zipPath; int drive = -1; std::vector<std::pair<std::string, Bytes>> files; };
+    ZipChoice zipChoice;
+    bool showZipChoice = false;
+    void newDiskInDrive(int d);
+    std::string driveName(int d);
+    void ejectDrive(int d);
+    void newBlankTape();
+    void insertNewDisk(const std::string& ext, const std::function<Bytes(int)>& make, const std::string& message, bool eject = true);
+    void showDiskContents();
+    void swapMedia(size_t i);
+
+    // input
+    std::map<SDL_Scancode, std::vector<int>> held;
+    uint8_t joyBits = 0;
+    std::vector<int> joyKeysDown;
+    bool mouseCaptured = false;
+    float mouseDx = 0, mouseDy = 0;
+    int mouseButtons = 0;
+    // controller buttons (A B X Y L1 R1 L2 R2 L3 R3 Start Select), each with an action
+    int padMouseButtons = 0;            // mouse buttons held on the controller
+    bool padHeld[12] = {};
+    int stickMouse = -1;                // the stick moves the mouse (-1: the computer's default)
+    bool showButtons = false;
+    std::string padAction(int b);
+    void padButton(int b, bool down);
+    std::string actionLabel(const std::string& a);
+    std::vector<std::string> allActions();
+
+    // typing text into the machine, as a person would (Typist on Android)
+    struct TypeStep { std::vector<int> keys; int gap = 0; };
+    std::deque<TypeStep> typeQueue;
+    TypeStep typeNow;
+    bool typeActive = false;
+    int typeFrame = 0;
+    bool showType = false;
+    char typeBuf[8192] = "";
+    void startTyping(const std::string& text);
+    void stopTyping();
+    void typeStep();
+
+    // the WiFi modem on the serial port
+    Modem modem;
+    bool modemOn = false;
+    bool showModemHelp = false, showAddEntry = false;
+    char entryName[64] = "", entryHost[128] = "";
+    int entryPort = 23;
+    void loadPhonebook();
+    void savePhonebook();
+    void serialExchange();
+
+    // Econet: the module, the built-in file server, AUN, the E-Net and MDFS servers
+    bool mdfsUtility = false;
+    std::string enetRunning, mdfsRunningKey;
+    bool showTtx = false;
+    char ttxServer[256] = "";
+    bool showAun = false, showMdfsTerm = false, showEnetNew = false;
+    char aunHosts[2048] = "";
+    int aunPort = 32768;
+    char enetPass[8] = "PASS";
+    int enetNewMb = 20;
+    std::string mdfsTermText;
+    bool hasEconet() const { std::string f = prof ? prof->family : ""; return f == "bbc" || f == "atom" || f == "archimedes"; }
+    int station() { return hasEconet() ? settings.geti("econet_" + std::string(prof->family), 0) : 0; }
+    bool enetOn();
+    bool mdfsOn();
+    void applyEconet();
+    void applyTeletext();
+    void startMdfs(bool utility);
+    void newEnetDisk(int mb, const std::string& pass);
+    void newMdfsHd(int mb);
+    void pickFile(int purpose, const char* title = nullptr);
+    std::vector<MenuNode> econetMenu();
+
+    // UI
+    bool showRoms = false, showAbout = false, showLicences = false, showMissing = false, showMenu = true;
+    bool showGames = false;
+    GameLibrary library;
+    std::vector<std::string> missing;
+    int downloading = 0;                // free ROM downloads still going
+    std::string downloadFailed;
+    std::vector<std::string> freeDownloads(const std::vector<std::string>& names);
+    void downloadFree(std::vector<std::string> files, bool useOpenRoms);
+    std::string licenceText, toastText;
+    uint64_t toastUntil = 0;
+    std::string pendingRomName;
+    DialogResult dialogs;
+
+    void toast(const std::string& s) { toastText = s; toastUntil = SDL_GetTicks() + 3500; }
+    Bytes romFile(const std::string& name, bool& found);
+    Bytes romsFor(const GenProfile* p);
+    std::vector<std::string> missingNow();      // the missing ROMs this model uses
+    void switchTo(const GenProfile* p, int mdl);
+    void restart() { if (prof) { const GenProfile* p = prof; prof = nullptr; switchTo(p, model); } }
+    void applyOptions();
+    void openData(const std::string& name, const Bytes& data, const std::string& sourcePath);
+    void writeBackDisk(bool force);
+    void flushHardDisk();
+    bool hdWhole = false;               // the machine holds the whole disk (written back with takeHardDisk)
+    uint64_t lastHdFlush = 0;
+    std::string documentsDir(const std::string& sub);
+    bool attachHardDisk(const std::string& path, bool reset);
+    void attachRememberedMedia();
+    void removeHardDisk();
+    void newHardDisk(const HardDiskNew& n);
+    bool insertCd(const std::string& path);
+    Bytes asset(const std::string& name) { bool f; Bytes b = romFile(name, f); return f ? b : Bytes(); }
+    void runFrames();
+    void runOne(bool withAudio);
+    void handleEvent(const SDL_Event& e);
+    void keyEvent(const SDL_KeyboardEvent& k, bool down);
+    void releaseKeys();
+    void updateJoystick();
+    void setMouseCapture(bool on);
+    bool shortcut(const SDL_KeyboardEvent& k);
+    void drawMenu();
+    std::vector<MenuNode> buildMenus();
+    void openLicences();
+    void drawWindows();
+    void drawScreen(float top);
+
+    // on-screen keyboard
+    float kbHeight = 0;                 // height it takes at the bottom of the window
+    // the toolbar above the keyboard (Android's control panel), and the trackpad for mouse computers
+    void drawToolbar();
+    void drawTrackpad(float y0, float h);
+    bool toolbarShown() { return prof && settings.geti("toolbar", KB_TOUCH) != 0; }
+    bool trackpadWanted() { return prof && prof->hasMouse && settings.geti("trackpad_" + std::string(prof->family), 0); }
+    bool trackpadShown = false;
+    int trackButtons = 0, trackClick = 0;
+    bool trackTouch = false;
+    float trackMoved = 0;
+    uint64_t trackStart = 0;
+    float insetL = 0, insetT = 0, insetR = 0, insetB = 0;  // the window's unsafe edges (iPhone notch, home indicator)
+    void updateInsets() {
+        SDL_Rect sa;
+        int ww, wh;
+        SDL_GetWindowSize(win, &ww, &wh);
+        if (!SDL_GetWindowSafeArea(win, &sa) || sa.w <= 0) { insetL = insetT = insetR = insetB = 0; return; }
+        insetL = float(sa.x); insetT = float(sa.y);
+        insetR = float(ww - sa.x - sa.w); insetB = float(wh - sa.y - sa.h);
+    }
+    // touch as the mouse (iPad, iPhone): drag to move it, tap to click
+    bool touching = false;
+    uint64_t touchStart = 0;
+    float touchMoved = 0;
+    int clickFrames = 0;
+    bool backgrounded = false;
+    int kbPressed = -1;                 // key index held by the mouse / a finger
+    std::vector<int> kbHeldCodes;
+    std::set<int> kbLatched, kbLocked;  // modifier keys tapped (latched) or tapped twice (locked)
+    bool keyboardShown();
+    const GenLayout* keyboardLayout();
+    void drawKeyboard(float top);
+    void kbRelease();
+    void showOpenDialog();
+    void saveState(), loadState();
+    int joystickType() const { return settings.geti("joy_" + std::string(prof->family), 0); }
+    std::string stateFile() const { return prefDir + "states/" + prof->family + ".state"; }
+    void addRecent(const std::string& path);
+};
+
+// ------------------------------------------------------------------ ROMs
+
+// The user's own copy, else the one built into the app, else a free
+// replacement; a missing ROM becomes zeros of its usual size.
+Bytes App::romFile(const std::string& name, bool& found) {
+    Bytes b;
+    found = true;
+    if (readFile(userRomDir + name, b)) return b;
+    // the C64's free Open ROMs, when chosen over the built-in Commodore ones
+    bool openRoms = settings.geti("c64FreeRoms", 0) && (name == "c64-basic.rom" || name == "c64-kernal.rom" || name == "c64-chargen.rom");
+    if (openRoms && freeRom(name) && (readFile(userRomDir + freeRom(name), b) || readFile(bundleDir + "roms/" + freeRom(name), b))) return b;
+    if (readFile(bundleDir + "roms/" + name, b)) return b;
+    if (const char* f = freeRom(name)) {
+        if (readFile(userRomDir + f, b) || readFile(bundleDir + "roms/" + f, b)) return b;
+    }
+    found = false;
+    return Bytes(size_t(romSize(name)), 0);
+}
+
+// The free ROMs the iPad and iPhone app leaves out (GPL and LGPL), fetched
+// from the public repository into the ROMs folder when wanted.
+static const char* const DOWNLOADABLE[] = {"emutos-192uk.img", "ql-minerva.rom", "openroms-basic.rom", "openroms-kernal.rom",
+                                           "openroms-chargen.rom", "seabios.bin", "vgabios-stdvga.bin", "pc-freedos.img", nullptr};
+static const char* const DOWNLOAD_BASE = "https://github.com/pjwalton1972/Kilobyte/raw/main/app/src/main/assets/roms/";
+static bool downloadable(const std::string& name) {
+    if (!KB_TOUCH) return false;
+    for (const char* const* d = DOWNLOADABLE; *d; d++) if (name == *d) return true;
+    return false;
+}
+
+// The free files that would stand in for these missing ROMs.
+std::vector<std::string> App::freeDownloads(const std::vector<std::string>& names) {
+    std::vector<std::string> out;
+    auto add = [&](const std::string& f) {
+        if (downloadable(f) && std::find(out.begin(), out.end(), f) == out.end() && !SDL_GetPathInfo((userRomDir + f).c_str(), nullptr)) out.push_back(f);
+    };
+    for (auto& n : names) {
+        add(n);
+        if (const char* f = freeRom(n)) add(f);
+        if (n.rfind("c64-", 0) == 0 && n != "c64-1541.rom") { add("openroms-basic.rom"); add("openroms-kernal.rom"); add("openroms-chargen.rom"); }
+    }
+    return out;
+}
+
+void App::downloadFree(std::vector<std::string> files, bool useOpenRoms) {
+    if (files.empty() || downloading) return;
+    downloading = int(files.size());
+    downloadFailed.clear();
+    toast("Downloading " + std::to_string(files.size()) + " free ROM file" + (files.size() == 1 ? "" : "s") + "...");
+    for (auto& f : files) {
+        kbDownload(DOWNLOAD_BASE + f, userRomDir + f, [this, f, useOpenRoms](bool ok, const std::string& err) {
+            if (!ok) downloadFailed = f + ": " + err;
+            if (--downloading > 0) return;
+            if (!downloadFailed.empty()) { toast("Couldn't download " + downloadFailed); return; }
+            if (useOpenRoms) settings.seti("c64FreeRoms", 1);
+            toast("Free ROMs downloaded");
+            restart();
+        });
+    }
+}
+
+// ROMs only some models use: missing ones matter only on those models.
+static bool romUsedBy(const std::string& fam, int mdl, const std::string& name) {
+    if (fam == "spectrum" && (name == "spectrum-pentagon.rom" || name == "spectrum-trdos.rom")) return mdl == 5;   // Pentagon 128
+    return true;
+}
+
+std::vector<std::string> App::missingNow() {
+    std::vector<std::string> out;
+    if (prof) for (auto& r : missing) if (romUsedBy(prof->family, model, r)) out.push_back(r);
+    return out;
+}
+
+Bytes App::romsFor(const GenProfile* p) {
+    Bytes all;
+    missing.clear();
+    for (const char* const* r = p->roms; *r; r++) {
+        bool found;
+        Bytes b = romFile(*r, found);
+        if (!found && !optionalRom(*r)) missing.push_back(*r);
+        all.insert(all.end(), b.begin(), b.end());
+    }
+    if (std::string(p->family) == "apple2") {         // the //c ROM, when the user has one
+        Bytes c;
+        if (readFile(userRomDir + "apple2c.rom", c)) all.insert(all.end(), c.begin(), c.end());
+    }
+    return all;
+}
+
+// ------------------------------------------------------------------ machines
+
+void App::applyOptions() {
+    std::string fam = prof->family;
+    if (prof->hasTvStandard) m->setOption(OPT_VIDEO, settings.geti("ntsc_" + fam, 0));
+    m->setOption(OPT_FAST_LOAD, settings.geti("fastLoad", 1));
+    m->setOption(OPT_AUTO_TAPE, 1);
+    m->setOption(OPT_JOY_PORT, settings.geti("joyPort", 2));
+    m->setOption(OPT_TRUE_DRIVE, settings.geti("trueDrive", 1));
+    if (fam == "amiga") m->setOption(OPT_SECOND_DRIVE, settings.geti("amigaDf1", 1));
+    if (fam == "bbc") m->setOption(OPT_SECOND_PROCESSOR, settings.geti("bbcCopro", settings.geti("bbcTube", 0)));
+    if (fam == "bbc") { m->setOption(OPT_TELETEXT, settings.geti("bbcTeletext", 0)); applyTeletext(); }
+}
+
+// The Teletext Adapter's live source: a packet server, channel n on port+n.
+void App::applyTeletext() {
+    std::string s = settings.get("teletextServer");
+    if (!settings.geti("bbcTeletext", 0) || s.empty()) { teletext::setServer("", 0); return; }
+    size_t c = s.rfind(':');
+    int port = c != std::string::npos ? atoi(s.c_str() + c + 1) : 19761;
+    teletext::setServer(c != std::string::npos ? s.substr(0, c) : s, port > 0 ? port : 19761);
+}
+
+void App::switchTo(const GenProfile* p, int mdl) {
+    if (!findModel(p, mdl)) mdl = defaultModel(p);
+    bool changed = p != prof || mdl != model;
+    stopTyping();
+    kbRelease();
+    releaseKeys();
+    writeBackDisk(true);
+    for (int d = 1; d < 4; d++) { drivePath[d].clear(); driveLast[d].clear(); }
+    writeBackTape(true);
+    tapePath.clear();
+    lastTape.clear();
+    loadedDisk.clear();
+    if (p != prof) {
+        mediaSet.clear();
+        gamePath.clear();
+        stickMouse = -1;
+        for (bool& h : padHeld) h = false;
+        padMouseButtons = 0;
+        flushHardDisk();
+        saveNonVolatile();
+        delete m;
+        m = createMachine(p->nativeId, romsFor(p));
+        prof = p;
+        loadNonVolatile();
+        hardDiskPath.clear();
+        hdWhole = false;
+        settings.set("family", p->family);
+        applyOptions();
+        applySidewaysRoms();
+        { std::vector<std::string> keep = missing; applyEconet(); missing = keep; }
+        setMouseCapture(false);
+    } else {
+        m->tapeEject();
+        m->diskEject();
+    }
+    diskPath.clear();
+    lastDisk.clear();
+    bool hdBefore = hardDiskKind(p->family, model) != nullptr && prof == p;
+    if (hdBefore && model != mdl) { flushHardDisk(); hardDiskPath.clear(); }
+    bool fresh = hardDiskPath.empty();
+    model = mdl;
+    if (changed && !missingNow().empty()) showMissing = true;
+    m->setOption(OPT_MODEL, mdl);
+    if (std::string(p->family) == "pc") applyTurbo();
+    if (fresh) attachRememberedMedia();
+    if (std::string(p->family) == "max80" && !m->getOption(OPT_DISK_LOADED)) {
+        // its boot ROM has no font of its own: the screen stays blank until a disk boots
+        toast("The MAX-80 starts from a floppy: File > Open... an .IMD or .DMK disk (LDOS, CP/M...)");
+        toastUntil = SDL_GetTicks() + 10000;
+    }
+    settings.seti("model_" + std::string(p->family), mdl);
+    std::string title = std::string(APP_NAME " - ") + findModel(p, mdl)->name;
+    SDL_SetWindowTitle(win, title.c_str());
+    frameDebt = 0;
+    if (audio) SDL_ClearAudioStream(audio);
+}
+
+// Write a changed disk back into the file it came from, as a real drive would.
+void App::writeBackDisk(bool force) {
+    if (!m) return;
+    uint64_t now = SDL_GetTicks();
+    if (!force && now - lastWriteCheck < 3000) return;
+    lastWriteCheck = now;
+    for (int d = 1; d < std::min(4, m->floppyDrives()); d++) {
+        if (drivePath[d].empty() || !m->driveModified(d)) continue;
+        Bytes img = m->driveImage(d);
+        if (img.empty() || img == driveLast[d]) continue;
+        if (writeFileAtomic(drivePath[d], img)) driveLast[d] = std::move(img);
+        else { toast("Couldn't save to " + baseName(drivePath[d])); drivePath[d].clear(); }
+    }
+    if (diskPath.empty()) return;
+    if (!m->getOption(OPT_DISK_MODIFIED)) return;
+    Bytes img = m->diskImage();
+    if (img.empty() || img == lastDisk) return;
+    if (writeFileAtomic(diskPath, img)) lastDisk = std::move(img);
+    else { toast("Couldn't save to " + baseName(diskPath)); diskPath.clear(); }
+}
+
+// What's SAVEd to tape goes into the tape file that's in, or a new one in
+// this computer's Documents folder, as on Android.
+void App::writeBackTape(bool force) {
+    if (!m) return;
+    uint64_t now = SDL_GetTicks();
+    if (!force && now - lastTapeCheck < 3000) return;
+    lastTapeCheck = now;
+    if (!m->getOption(OPT_TAPE_MODIFIED)) return;
+    Bytes img = m->tapeImage();
+    std::string ext = m->tapeImageExt();
+    if (img.empty() || ext.empty() || img == lastTape) return;
+    if (tapePath.size() <= ext.size() || extOf(tapePath) != ext) {
+        std::string dir = documentsDir(prof->familyName), path;
+        int n = 1;
+        do path = dir + "Saved tape " + std::to_string(n++) + "." + ext; while (SDL_GetPathInfo(path.c_str(), nullptr));
+        tapePath = path;
+        toast("Saving to " + baseName(path));
+    }
+    if (writeFileAtomic(tapePath, img)) lastTape = std::move(img);
+    else { toast("Couldn't save the tape to " + baseName(tapePath)); tapePath.clear(); }
+}
+
+// Take the tape out: the next SAVE starts a new tape file.
+void App::newBlankTape() {
+    writeBackTape(true);
+    m->tapeEject();
+    tapePath.clear();
+    lastTape.clear();
+    toast("Blank tape in: SAVE now makes a new tape file");
+}
+
+// A new disk (or cartridge) file, BlankN.ext in this computer's Documents
+// folder, put in the drive and written back as it's used.
+void App::insertNewDisk(const std::string& ext, const std::function<Bytes(int)>& make, const std::string& message, bool eject) {
+    std::string dir = documentsDir(prof->familyName), path;
+    int n = 1;
+    for (;; n++) { path = dir + "Blank" + std::to_string(n) + "." + ext; if (!SDL_GetPathInfo(path.c_str(), nullptr)) break; }
+    Bytes bytes = make(n);
+    if (bytes.empty() || !writeFileAtomic(path, bytes)) { toast("Couldn't make " + baseName(path)); return; }
+    writeBackDisk(true);
+    writeBackTape(true);
+    if (eject) m->diskEject();
+    std::string err;
+    if (!m->load(bytes.data(), bytes.size(), ext, false, err)) { toast(err.empty() ? "Couldn't use " + baseName(path) : err); return; }
+    diskPath = path;
+    diskExt = ext;
+    lastDisk = bytes;
+    loadedDisk = std::move(bytes);
+    toast(baseName(path) + (message.empty() ? " is in the drive" : ": " + message));
+}
+
+// The files go into the file server's folder; Acorn file types and addresses,
+// which SparkFS and the like keep in each entry's "ARC0" extra field, go into
+// .inf files beside them, as on Android.
+void App::installEconetZip(const std::string& path) {
+    Bytes zip;
+    std::vector<ZipEntry> files;
+    if (!readFile(path, zip) || !readZip(zip, files)) { toast("Couldn't unpack " + baseName(path)); return; }
+    std::string dest = documentsDir("Econet");
+    int count = 0;
+    for (auto& e : files) {
+        std::string name = e.name;
+        while (!name.empty() && name.back() == '/') name.pop_back();
+        if (name.empty() || name.rfind("__MACOSX", 0) == 0 || ("/" + name + "/").find("/../") != std::string::npos) continue;
+        std::string out = dest + name;
+        size_t slash = out.find_last_of('/');
+        SDL_CreateDirectory(out.substr(0, slash).c_str());
+        if (!writeFileAtomic(out, e.data)) continue;
+        count++;
+        const Bytes& x = e.extra;
+        for (size_t i = 0; i + 4 <= x.size();) {
+            unsigned id = x[i] | x[i + 1] << 8, len = x[i + 2] | x[i + 3] << 8;
+            if (id == 0x4341 && len >= 12 && i + 16 <= x.size() && memcmp(&x[i + 4], "ARC0", 4) == 0) {
+                auto w = [&](size_t at) { return unsigned(x[at] | x[at + 1] << 8 | x[at + 2] << 16 | unsigned(x[at + 3]) << 24); };
+                std::string acorn = out.substr(slash + 1);
+                for (auto& c : acorn) if (c == '.') c = '/';
+                char inf[160];
+                snprintf(inf, sizeof inf, "%s %08X %08X %08X\n", acorn.c_str(), w(i + 8), w(i + 12), unsigned(e.data.size()));
+                writeFileAtomic(out + ".inf", Bytes(inf, inf + strlen(inf)));
+            }
+            i += 4 + len;
+        }
+    }
+    toast("Copied " + std::to_string(count) + " files into the file server");
+}
+
+// When the app closes with a game in, its state is kept, and File > Resume
+// puts the computer back exactly where it was.
+void App::saveSession() {
+    saveNonVolatile();
+    if (!m || gamePath.empty()) return;
+    Bytes s = m->saveState();
+    if (s.empty()) return;
+    s.insert(s.begin(), uint8_t(model >> 8));
+    s.insert(s.begin(), uint8_t(model));
+    if (!writeFileAtomic(prefDir + "session.state", s)) return;
+    settings.set("sessionFamily", prof->family);
+    settings.set("sessionPath", gamePath);
+}
+
+void App::resumeSession() {
+    Bytes s;
+    const GenProfile* p = findProfile(settings.get("sessionFamily").c_str());
+    std::string path = settings.get("sessionPath");
+    if (!p || path.empty() || !readFile(prefDir + "session.state", s) || s.size() < 2) { toast("Nothing to resume"); return; }
+    switchTo(p, s[0] | s[1] << 8);
+    openPath(path);
+    if (prof == p && m->loadState(s.data() + 2, s.size() - 2)) toast("Resumed " + baseName(path));
+    else toast("Couldn't resume " + baseName(path));
+}
+
+std::vector<std::string> App::sidewaysRoms() {
+    std::vector<std::string> out;
+    std::string dir = sidewaysDir();
+    SDL_EnumerateDirectory(dir.c_str(), [](void* ud, const char*, const char* name) -> SDL_EnumerationResult {
+        if (name[0] != '.') static_cast<std::vector<std::string>*>(ud)->push_back(name);
+        return SDL_ENUM_CONTINUE;
+    }, &out);
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+// Fit them into the free sockets (highest first), then start again so the OS finds them.
+void App::applySidewaysRoms() {
+    if (std::string(prof->family) != "bbc") return;
+    auto roms = sidewaysRoms();
+    if (roms.empty()) return;
+    for (auto& r : roms) {
+        Bytes b;
+        std::string err;
+        if (readFile(sidewaysDir() + r, b) && !m->load(b.data(), b.size(), "rom", false, err)) toast(r.substr(4) + ": " + err);
+    }
+    m->reset();
+}
+
+void App::addSidewaysRom(const std::string& path) {
+    Bytes b;
+    if (!readFile(path, b)) { toast("Couldn't read " + baseName(path)); return; }
+    if (b.size() != 8192 && b.size() != 16384) { toast(baseName(path) + " isn't an 8K or 16K ROM"); return; }
+    char pre[8];
+    snprintf(pre, sizeof pre, "%03d-", int(sidewaysRoms().size()));
+    if (!writeFileAtomic(sidewaysDir() + pre + baseName(path), b)) { toast("Couldn't keep " + baseName(path)); return; }
+    restart();
+    toast("The BBC restarted with " + std::to_string(sidewaysRoms().size()) + " sideways ROM(s)");
+}
+
+// Drive B and on: a disk file put in, written back where it came from.
+void App::insertInDrive(int d, const std::string& path) {
+    Bytes data;
+    if (!readFile(path, data)) { toast("Couldn't read " + baseName(path)); return; }
+    if (extOf(path) != "zip") { putInDrive(d, baseName(path), data, path); return; }
+    std::vector<ZipEntry> files;
+    if (!readZip(data, files)) { toast(baseName(path) + " isn't a ZIP this can read"); return; }
+    std::vector<std::pair<std::string, Bytes>> disks;      // this computer's disks in it
+    for (auto& e : files) {
+        std::string x = extOf(e.name);
+        const char* fam = MEDIA.count(x) && !TAPE_TYPES.count(x) ? detectFamily(x, e.data, prof->family) : nullptr;
+        if (fam && std::string(fam) == prof->family) disks.push_back({baseName(e.name), e.data});
+    }
+    std::sort(disks.begin(), disks.end(), [](auto& a, auto& b) { return a.first < b.first; });
+    if (disks.empty()) { toast("No " + std::string(prof->familyName) + " disk in " + baseName(path)); return; }
+    if (disks.size() == 1) { putInDrive(d, disks[0].first, disks[0].second, ""); return; }
+    zipChoice = {"Put in " + driveName(d) + " from " + baseName(path) + ":", path, d, std::move(disks)};
+    showZipChoice = true;
+}
+
+// path: the file it's written back to ("" for a disk from a ZIP)
+void App::putInDrive(int d, const std::string& name, const Bytes& data, const std::string& path) {
+    writeBackDisk(true);
+    std::string err, ext = extOf(name);
+    if (!m->driveLoad(d, data.data(), data.size(), ext, err)) { toast(err.empty() ? "Couldn't use " + name : err); return; }
+    drivePath[d] = !path.empty() && WRITABLE_DISKS.count(ext) ? path : "";
+    driveLast[d] = data;
+    toast(name + " is in " + driveName(d));
+}
+
+std::string App::driveName(int d) {
+    if (std::string(prof->family) == "amiga") return "DF" + std::to_string(d) + ":";
+    return std::string("drive ") + char('A' + d);
+}
+
+void App::newDiskInDrive(int d) {
+    bool amiga = std::string(prof->family) == "amiga";
+    std::string dir = documentsDir(prof->familyName), path, ext = amiga ? "adf" : "imd";
+    int n = 1;
+    do path = dir + "Blank" + std::to_string(n++) + "." + ext; while (SDL_GetPathInfo(path.c_str(), nullptr));
+    Bytes b = amiga ? Bytes(901120) : Max80::blankImd();
+    if (!writeFileAtomic(path, b)) { toast("Couldn't make " + baseName(path)); return; }
+    insertInDrive(d, path);
+    toast(baseName(path) + " is in " + driveName(d) + (amiga ? ". Format it from the Workbench" : ": format it (LDOS: FORMAT :" + std::to_string(d) + ")"));
+}
+
+void App::ejectDrive(int d) {
+    writeBackDisk(true);
+    m->driveEject(d);
+    drivePath[d].clear();
+    driveLast[d].clear();
+}
+
+// The disk's directory (as it is now, else as it was opened); picking a
+// program types what loads and runs it.
+void App::showDiskContents() {
+    Bytes now = m->diskImage();
+    media::Catalog c;
+    bool ok = !now.empty() && media::readCatalog(prof->family, model, now, c);
+    if (!ok && !loadedDisk.empty()) ok = media::readCatalog(prof->family, model, loadedDisk, c);
+    if (!ok) { toast(APP_NAME " can't read the directory of this kind of disk"); return; }
+    if (c.entries.empty()) { toast("The disk " + c.title + (c.title.empty() ? "" : " ") + "is empty"); return; }
+    catalog = std::move(c);
+    showCatalog = true;
+}
+
+// Put another disk or tape from the same ZIP in.
+void App::swapMedia(size_t i) {
+    if (i >= mediaSet.size()) return;
+    auto& [name, data] = mediaSet[i];
+    std::string ext = extOf(name);
+    const char* fam = detectFamily(ext, data, prof->family);
+    if (!fam || std::string(fam) != prof->family) { toast(name + " is for a different computer"); return; }
+    writeBackDisk(true);
+    writeBackTape(true);
+    diskPath.clear();
+    std::string err;
+    if (!m->load(data.data(), data.size(), ext, false, err)) { toast(err.empty() ? "Couldn't load " + name : err); return; }
+    if (TAPE_TYPES.count(ext)) { tapePath.clear(); lastTape.clear(); }
+    else loadedDisk = data;
+    toast("Inserted " + name);
+}
+
+// Write the hard disk's changes back to its file.
+void App::flushHardDisk() {
+    if (!m || hardDiskPath.empty()) return;
+    if (!hdWhole) { if (m->flushHardDiskFile(hardDiskPath) > 0) toast("Couldn't save the hard disk"); return; }
+    if (!m->getOption(OPT_HD_MODIFIED)) return;
+    Bytes img = m->takeHardDisk();
+    if (!img.empty() && !writeFileAtomic(hardDiskPath, img)) toast("Couldn't save the hard disk");
+}
+
+// Kilobyte's own folder in Documents, for new disk images.
+std::string App::documentsDir(const std::string& sub) {
+    const char* d = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
+#ifdef KB_IOS
+    std::string dir = std::string(d ? d : prefDir.c_str()) + sub + "/";
+#else
+    std::string dir = std::string(d ? d : prefDir.c_str()) + APP_NAME "/" + sub + "/";
+#endif
+    SDL_CreateDirectory(dir.c_str());
+    return dir;
+}
+
+// Put a hard disk image in this computer's drive: read and written in place
+// where the machine can, else held whole and written back as it changes.
+bool App::attachHardDisk(const std::string& path, bool reset) {
+    flushHardDisk();
+    hardDiskPath.clear();
+    hdWhole = false;
+    int r = m->attachHardDiskFile(path);
+    if (r < 0) {
+        Bytes d;
+        std::string err;
+        if (!readFile(path, d) || !m->load(d.data(), d.size(), "hdd", false, err)) { toast("Couldn't use " + baseName(path)); return false; }
+        hdWhole = true;
+        reset = true;
+    } else if (r != 0) { toast("Couldn't open " + baseName(path)); return false; }
+    hardDiskPath = path;
+    settings.set("hd_" + std::string(prof->family), path);
+    if (reset) m->reset();
+    return true;
+}
+
+void App::removeHardDisk() {
+    flushHardDisk();
+    m->removeHardDisk();
+    hardDiskPath.clear();
+    hdWhole = false;
+    settings.set("hd_" + std::string(prof->family), "-");
+    m->reset();
+    toast("Hard disk removed");
+}
+
+void App::newHardDisk(const HardDiskNew& n) {
+    std::string dir = documentsDir(prof->familyName);
+    std::string base = std::string(prof->family) == "bbc" ? "Winchester" : "Hard disk", path;
+    int i = 1;
+    do path = dir + base + " " + std::to_string(i++) + "." + n.ext; while (SDL_GetPathInfo(path.c_str(), nullptr));
+    std::string err, name = "HardDisk" + std::to_string(i - 1);
+    if (!n.make(path, name, [this](const std::string& a) { return asset(a); }, err)) {
+        SDL_RemovePath(path.c_str());
+        toast(err.empty() ? "Couldn't make the disk (is there room?)" : err);
+        return;
+    }
+    if (std::string(prof->family) == "pc486") m->setOption(OPT_BOOT_CD, n.bootsFromCd ? 1 : 0);
+    if (attachHardDisk(path, true)) {
+        const HardDiskKind* k = hardDiskKind(prof->family, model);
+        toast("Made " + baseName(path) + (k && !k->hint.empty() ? ": " + k->hint : ""));
+    }
+}
+
+bool App::insertCd(const std::string& path) {
+    std::string err;
+    if (m->attachCdFile(path, err) != 0) { toast("Couldn't use the CD: " + err); return false; }
+    settings.set("cd_pc486", path);
+    if (hardDiskPath.empty()) {        // nothing to start from but the CD
+        m->setOption(OPT_BOOT_CD, 1);
+        m->reset();
+        toast(baseName(path) + " is in: starting from it");
+    } else toast(baseName(path) + " is in the CD-ROM drive");
+    return true;
+}
+
+// After starting a computer: the hard disk and CD it had last time. The
+// Lisa's first start gets a copy of the Office System's ProFile.
+void App::attachRememberedMedia() {
+    std::string fam = prof->family;
+    if (!hardDiskKind(fam, model)) return;
+    std::string hd = settings.get("hd_" + fam);
+    if (fam == "lisa" && hd.empty()) {
+        Bytes office = asset("lisa-office.dc42");
+        if (!office.empty()) {
+            std::string p = documentsDir("Lisa") + "LisaOffice.dc42";
+            if (SDL_GetPathInfo(p.c_str(), nullptr) || writeFileAtomic(p, office)) hd = p;
+        }
+    }
+    if (!hd.empty() && hd != "-" && SDL_GetPathInfo(hd.c_str(), nullptr)) attachHardDisk(hd, false);
+    if (fam == "pc486") {
+        std::string cd = settings.get("cd_pc486");
+        std::string err;
+        if (!cd.empty() && SDL_GetPathInfo(cd.c_str(), nullptr)) m->attachCdFile(cd, err);
+    }
+}
+
+// The computer's picture as a BMP (border trimmed as the View setting has it).
+bool App::saveScreen(const std::string& path) {
+    if (!m || pixels.empty()) return false;
+    int area[4] = {0, 0, m->width(), m->height()};
+    if (!settings.geti("border", 1)) m->displayArea(area);
+    if (area[2] <= 0 || area[3] <= 0) { area[0] = area[1] = 0; area[2] = m->width(); area[3] = m->height(); }
+    bool ok = false;
+    if (SDL_Surface* sfc = SDL_CreateSurfaceFrom(m->width(), m->height(), SDL_PIXELFORMAT_ARGB8888, pixels.data(), m->width() * 4)) {
+        SDL_Surface* part = SDL_CreateSurface(area[2], area[3], SDL_PIXELFORMAT_RGB24);
+        SDL_Rect r = {area[0], area[1], area[2], area[3]};
+        SDL_BlitSurface(sfc, &r, part, nullptr);
+        ok = SDL_SaveBMP(part, path.c_str());
+        SDL_DestroySurface(part);
+        SDL_DestroySurface(sfc);
+    }
+    library.picturesChanged();
+    return ok;
+}
+
+void App::addRecent(const std::string& path) {
+    library.markPlayed(path);
+    playFrames = 0;
+    recent.erase(std::remove(recent.begin(), recent.end(), path), recent.end());
+    recent.insert(recent.begin(), path);
+    if (recent.size() > 10) recent.resize(10);
+    std::string all;
+    for (auto& r : recent) all += r + "\x1f";
+    settings.set("recent", all);
+}
+
+void App::openPath(const std::string& path) {
+    std::string ext = extOf(path);
+    // CDs and hard disks are used where they are.
+    if (ext == "iso" || ext == "cue") {
+        const GenProfile* pc = findProfile("pc486");
+        if (prof != pc) switchTo(pc, settings.geti("model_pc486", defaultModel(pc)));
+        if (insertCd(path)) addRecent(path);
+        return;
+    }
+    {
+        Bytes head;
+        std::ifstream f(path, std::ios::binary | std::ios::ate);
+        uint64_t size = f ? uint64_t(f.tellg()) : 0;
+        static const std::set<std::string> alwaysHd = {"hdd", "vhd", "hdf", "hda", "hd", "dat", "hdv"};
+        if (f && (alwaysHd.count(ext) || size > 2949120)) {
+            f.seekg(0);
+            head.resize(size_t(std::min<uint64_t>(size, 1 << 20)));
+            f.read(reinterpret_cast<char*>(head.data()), std::streamsize(head.size()));
+            const char* fam = detectFamily(ext, head, prof ? prof->family : "");
+            if (ext == "dat") fam = "bbc";
+            const GenProfile* p = fam ? findProfile(fam) : nullptr;
+            int mdl = p ? (p == prof ? model : settings.geti("model_" + std::string(fam), defaultModel(p))) : 0;
+            if (p && std::string(fam) == "amiga") mdl = 1200;
+            const HardDiskKind* k = p ? hardDiskKind(fam, mdl) : nullptr;
+            if (k && std::find(k->exts.begin(), k->exts.end(), ext) != k->exts.end()) {
+                if (p != prof || mdl != model) switchTo(p, mdl);
+                if (attachHardDisk(path, std::string(fam) != "bbc" && std::string(fam) != "archimedes")) {
+                    toast(baseName(path) + " is the hard disk" + (k->hint.empty() ? "" : ": " + k->hint));
+                    addRecent(path);
+                }
+                return;
+            }
+        }
+    }
+    Bytes data;
+    if (!readFile(path, data)) { toast("Couldn't read " + baseName(path)); return; }
+    if (ext == "zip") {
+        std::vector<ZipEntry> files;
+        if (!readZip(data, files)) { toast(baseName(path) + " isn't a ZIP this can read"); return; }
+        // a NewBrain tape kept as its files and their order (_dir.txt): the computer takes the whole ZIP
+        bool nbDir = false, nbFiles = false;
+        for (auto& e : files) { std::string n = baseName(e.name); for (auto& ch : n) ch = char(tolower(uint8_t(ch))); if (n == "_dir.txt") nbDir = true; else if (extOf(n) == "bas" || extOf(n) == "dat") nbFiles = true; }
+        if (nbDir && nbFiles) {
+            std::string stem = baseName(path); size_t dot = stem.rfind('.'); if (dot != std::string::npos) stem.erase(dot);
+            openData(stem + ".nbt", data, path);
+            mediaSet.clear();
+            return;
+        }
+        std::vector<std::pair<std::string, Bytes>> set;
+        for (auto& e : files) {
+            std::string n = baseName(e.name);
+            if (!n.empty() && n[0] != '.' && MEDIA.count(extOf(n))) set.push_back({n, e.data});
+        }
+        std::sort(set.begin(), set.end(), [](auto& a, auto& b) {
+            std::string x = a.first, y = b.first;
+            for (auto& ch : x) ch = char(tolower(uint8_t(ch)));
+            for (auto& ch : y) ch = char(tolower(uint8_t(ch)));
+            return x < y;
+        });
+        // several disks or tapes: ask which to start with, as on Android
+        std::vector<std::pair<std::string, Bytes>> usable;
+        for (auto& [n, d] : set) if (detectFamily(extOf(n), d, prof ? prof->family : "")) usable.push_back({n, d});
+        if (usable.size() > 1) {
+            mediaSet = std::move(set);
+            zipChoice = {baseName(path) + " has " + std::to_string(usable.size()) + " disks and tapes. Start with:", path, -1, std::move(usable)};
+            showZipChoice = true;
+            return;
+        }
+        for (auto& e : files) {
+            std::string x = extOf(e.name);
+            if (x.empty() || x == "txt" || x == "nfo" || x == "diz") continue;
+            if (detectFamily(x, e.data, prof ? prof->family : "")) { openData(e.name, e.data, ""); mediaSet = std::move(set); gamePath = path; addRecent(path); return; }
+        }
+        toast("Nothing in " + baseName(path) + " that a computer here can use");
+        return;
+    }
+    openData(baseName(path), data, path);
+    mediaSet.clear();
+    gamePath = path;
+    addRecent(path);
+}
+
+void App::openData(const std::string& name, const Bytes& data, const std::string& sourcePath) {
+    std::string ext = extOf(name);
+    const char* fam = detectFamily(ext, data, prof ? prof->family : "");
+    if (!fam) { toast("Unsupported file type: ." + ext); return; }
+    const GenProfile* p = findProfile(fam);
+    if (!p) { toast("Unsupported file type: ." + ext); return; }
+    if (p != prof) switchTo(p, settings.geti("model_" + std::string(fam), defaultModel(p)));
+    else writeBackDisk(true);
+    std::string err;
+    if (!m->load(data.data(), data.size(), ext, true, err)) { toast(err.empty() ? "Couldn't load " + name : err); return; }
+    if (ext == "t42") { settings.seti("bbcTeletext", 1); toast(name + " is on the Teletext Adapter's channels: *TELETEXT"); return; }
+    if (WRITABLE_DISKS.count(ext) && !sourcePath.empty()) { diskPath = sourcePath; diskExt = ext; lastDisk.clear(); }
+    if (TAPE_TYPES.count(ext)) { tapePath = sourcePath; lastTape.clear(); }
+    else loadedDisk = data;
+    toast(name);
+}
+
+void App::saveState() {
+    if (!m) return;
+    SDL_CreateDirectory((prefDir + "states").c_str());
+    Bytes s = m->saveState();
+    s.insert(s.begin(), uint8_t(model >> 8));
+    s.insert(s.begin(), uint8_t(model));
+    toast(writeFileAtomic(stateFile(), s) ? "State saved" : "Couldn't save the state");
+}
+
+void App::loadState() {
+    Bytes s;
+    if (!readFile(stateFile(), s) || s.size() < 2) { toast("No saved state for this computer"); return; }
+    int mdl = s[0] | s[1] << 8;
+    if (mdl != model) switchTo(prof, mdl);
+    toast(m->loadState(s.data() + 2, s.size() - 2) ? "State loaded" : "That state couldn't be loaded");
+}
+
+// ------------------------------------------------------------------ running
+
+// Plan the keys for each character from the machine's keyboard (the
+// generated table, made by the Android app's Typist). Characters it has no
+// key for are left out.
+void App::startTyping(const std::string& text) {
+    stopTyping();
+    int missingChars = 0;
+    for (size_t i = 0; i < text.size(); i++) {
+        unsigned char c = uint8_t(text[i]);
+        if (c == '\r') { if (i + 1 < text.size() && text[i + 1] == '\n') continue; c = '\n'; }
+        if (c >= 0x80) { missingChars++; while (i + 1 < text.size() && (uint8_t(text[i + 1]) & 0xC0) == 0x80) i++; continue; }
+        const GenTypeKey* k = findTypeKey(prof, model, c);
+        if (!k) { missingChars++; continue; }
+        typeQueue.push_back({std::vector<int>(k->codes, k->codes + k->count), k->gap});
+    }
+    if (missingChars) toast(std::to_string(missingChars) + " character" + (missingChars == 1 ? "" : "s") + " this keyboard can't type left out");
+}
+
+void App::stopTyping() {
+    if (typeActive && m) for (int k : typeNow.keys) netsvc::setKey(m, k, false);
+    typeActive = false;
+    typeQueue.clear();
+}
+
+// One frame of typing: keys down one a frame (shift first), held, released
+// together, then the pause.
+void App::typeStep() {
+    const int HOLD = 2;
+    if (!typeActive) {
+        if (typeQueue.empty()) return;
+        typeNow = std::move(typeQueue.front());
+        typeQueue.pop_front();
+        typeActive = true;
+        typeFrame = 0;
+    }
+    int n = int(typeNow.keys.size()), hold = n + HOLD;
+    if (typeFrame < n) netsvc::setKey(m, typeNow.keys[size_t(typeFrame)], true);
+    else if (typeFrame == hold) for (int i = n - 1; i >= 0; i--) netsvc::setKey(m, typeNow.keys[size_t(i)], false);
+    else if (typeFrame >= hold + typeNow.gap) { typeActive = false; return; }
+    typeFrame++;
+}
+
+void App::runOne(bool withAudio) {
+    typeStep();
+    int w = m->width(), h = m->height();
+    if (size_t(w) * size_t(h) != pixels.size()) pixels.assign(size_t(w) * size_t(h), 0xFF000000u);
+#ifdef KB_IOS
+    if (touching && !(mouseButtons & 1) && touchMoved < 10 && SDL_GetTicks() - touchStart > 450) mouseButtons |= 1;
+    if (clickFrames > 0 && --clickFrames == 0) mouseButtons &= ~1;
+    if (prof->hasMouse && (mouseDx != 0 || mouseDy != 0 || touching || clickFrames >= 0 || padMouseButtons || stickMouse > 0 || trackpadShown)) {
+        if (clickFrames == 0 && !touching) clickFrames = -1;  // send the button's release once
+#else
+    if (prof->hasMouse && (mouseDx != 0 || mouseDy != 0 || mouseCaptured || padMouseButtons || stickMouse > 0 || trackpadShown)) {
+#endif
+        m->setMouse(int(mouseDx), int(mouseDy), mouseButtons | padMouseButtons | trackButtons);
+        mouseDx -= int(mouseDx); mouseDy -= int(mouseDy);
+    }
+    int n = netsvc::runFrame(m, pixels.data(), pixels.size(), samples, int(sizeof samples / sizeof samples[0]));
+    serialExchange();
+    // twenty minutes into a game, its screen becomes its picture (if it has none yet), as on Android
+    if (++playFrames == 60000 && !gamePath.empty() && !SDL_GetPathInfo(library.shotPath(gamePath).c_str(), nullptr)) saveScreen(library.shotPath(gamePath));
+    if (withAudio && audio && n > 0) SDL_PutAudioStreamData(audio, samples, n * int(sizeof(int16_t)));
+    // the picture can change size with the video mode (486 PC)
+    if (m->width() != w || m->height() != h) pixels.assign(size_t(m->width()) * size_t(m->height()), 0xFF000000u);
+}
+
+// Swap the serial port's bytes with the modem, once a frame.
+void App::serialExchange() {
+    SerialLink& sl = m->serial;
+    sl.enabled = modemOn;
+    sl.carrier = modemOn && modem.carrier();
+    if (!modemOn) { sl.toHost.clear(); sl.toMachine.clear(); return; }
+    std::vector<uint8_t> out(sl.toHost.begin(), sl.toHost.end());
+    sl.toHost.clear();
+    std::vector<uint8_t> in = modem.exchange(out);
+    sl.toMachine.insert(sl.toMachine.end(), in.begin(), in.end());
+}
+
+void App::loadPhonebook() {
+    static const char* DEFAULT = "Particles! BBS (Commodore)|particlesbbs.dyndns.org|6400\x1f"
+        "Cottonwood BBS (C64)|cottonwoodbbs.dyndns.org|6502\x1f"
+        "The Oasis BBS (C64)|oasisbbs.hopto.org|6400\x1f"
+        "Taco Pronto (PETSCII 40 columns)|tacopronto.bbs.io|2064\x1f"
+        "Beebs (BBC Micro)|beebs.ddns.net|6502\x1f"
+        "Dark Realms (vintage, ANSI)|bbs.darkrealms.ca|23\x1f"
+        "Magnum BBS (UK)|magnumbbs.net|23";
+    modem.phonebook.clear();
+    std::stringstream ss(settings.get("phonebook", DEFAULT));
+    for (std::string e; std::getline(ss, e, '\x1f');) {
+        size_t a = e.find('|'), b = e.rfind('|');
+        if (a == std::string::npos || a == b) continue;
+        modem.phonebook.push_back({e.substr(0, a), e.substr(a + 1, b - a - 1), atoi(e.c_str() + b + 1)});
+    }
+}
+
+void App::savePhonebook() {
+    std::string all;
+    for (auto& e : modem.phonebook) all += (all.empty() ? "" : "\x1f") + e.name + "|" + e.host + "|" + std::to_string(e.port);
+    settings.set("phonebook", all);
+}
+
+// ------------------------------------------------------------------ Econet
+
+bool App::enetOn() {
+    std::string d = settings.get("enetDisk");
+    return prof && std::string(prof->family) == "bbc" && station() && settings.geti("enetServer", 0) &&
+        !d.empty() && SDL_GetPathInfo(d.c_str(), nullptr);
+}
+
+bool App::mdfsOn() {
+    std::string d = settings.get("mdfsDisc");
+    return settings.geti("mdfsServer", 0) && SDL_GetPathInfo((userRomDir + "sj-mdfs103.rom").c_str(), nullptr) &&
+        !d.empty() && SDL_GetPathInfo(d.c_str(), nullptr);
+}
+
+// Start, keep or stop everything on the network to match the settings (as the
+// Android app's applyEconet).
+void App::applyEconet() {
+    int st = station();
+    // The file servers (the built-in one, E-Net, MDFS) are the RetroBeeb Server
+    // app's job now: stations reach one over AUN.
+    netsvc::enetStop();
+    netsvc::mdfsStop();
+    netsvc::econetServe("");
+    enetRunning.clear();
+    mdfsRunningKey.clear();
+    if (st && settings.geti("aunOn", 0)) {
+        if (!netsvc::aun(settings.geti("aunPort", 32768), st, 0, settings.get("aunHosts")))
+            toast("Couldn't open UDP port " + std::to_string(settings.geti("aunPort", 32768)) + " for AUN");
+    } else netsvc::aun(0, 0, 0, "");
+    if (!hasEconet() || !m) return;
+    if (std::string(prof->family) == "bbc") m->setOption(OPT_ECONET_ROM, settings.geti("bbcEconetRom", 0));
+    m->setOption(OPT_ECONET, st);
+}
+
+void App::startMdfs(bool utility) {
+    mdfsUtility = utility;
+    mdfsRunningKey = "-";          // start it again
+    settings.seti("mdfsServer", 1);
+    settings.seti("enetServer", 0);
+    if (prof && std::string(prof->family) == "bbc") settings.seti("bbcEconetRom", 0);
+    if (hasEconet() && !station()) settings.seti("econet_" + std::string(prof->family), 1);
+    applyEconet();
+    if (!mdfsRunningKey.empty() && !utility) toast("MDFS server starting (about 20 seconds): then *NET and *I AM <user> <password>");
+}
+
+// A blank E-Net server Winchester with the manager (user 00) and a password.
+void App::newEnetDisk(int mb, const std::string& passIn) {
+    std::string pass = passIn;
+    for (auto& c : pass) c = char(toupper(uint8_t(c)));
+    pass = (pass + "    ").substr(0, 4);
+    std::string dir = documentsDir("BBC Micro"), path;
+    int n = 1;
+    do path = dir + "E-Net server " + std::to_string(n++) + ".dat"; while (SDL_GetPathInfo(path.c_str(), nullptr));
+    auto hex = [](const char* h) { Bytes b; for (size_t i = 0; h[i] && h[i + 1]; i += 2) b.push_back(uint8_t(std::stoi(std::string(h + i, 2), nullptr, 16))); return b; };
+    Bytes root = hex("09000000000000085553455253202020202020202020200000400000000000ff");
+    Bytes users = hex("2020202000204000555345525320202000000000080000200920202020202020");
+    memcpy(users.data(), pass.data(), 4);
+    users[0x0B] |= 0x80;                                  // the manager's privilege
+    int secs = mb * 4096 / 132 * 132;
+    Bytes head(9 * 256);
+    memcpy(&head[0x20], root.data(), root.size());
+    memcpy(&head[8 * 256], users.data(), users.size());
+    FILE* f = fopen(path.c_str(), "wb");
+    bool ok = f && fwrite(head.data(), 1, head.size(), f) == head.size() && fseek(f, long(secs) * 256 - 1, SEEK_SET) == 0 && fputc(0, f) != EOF;
+    if (f && fclose(f) != 0) ok = false;
+    if (!ok) { SDL_RemovePath(path.c_str()); toast("Couldn't make the disc"); return; }
+    settings.set("enetDisk", path);
+    settings.seti("enetServer", 1);
+    settings.seti("mdfsServer", 0);
+    if (!settings.geti("bbcEconetRom", 0)) settings.seti("bbcEconetRom", 1);
+    if (!station()) settings.seti("econet_bbc", 1);
+    applyEconet();
+    toast("E-Net server running (station 254): *NET, then *I AM 00 " + pass);
+}
+
+void App::newMdfsHd(int mb) {
+    std::string disc = settings.get("mdfsDisc");
+    std::string dir = disc.substr(0, disc.find_last_of("/\\") + 1), path = dir + "MDFS hard disc " + std::to_string(mb) + " MB.img";
+    for (int n = 2; SDL_GetPathInfo(path.c_str(), nullptr); n++) path = dir + "MDFS hard disc " + std::to_string(mb) + " MB (" + std::to_string(n) + ").img";
+    FILE* f = fopen(path.c_str(), "wb");
+    bool ok = f && fseek(f, long(mb) * 1048576 - 1, SEEK_SET) == 0 && fputc(0, f) != EOF;
+    if (f && fclose(f) != 0) ok = false;
+    if (!ok) { SDL_RemovePath(path.c_str()); toast("Couldn't make the hard disc"); return; }
+    settings.set("mdfsHd", path);
+    startMdfs(true);
+    mdfsTermText = "To format it: F, then E (the hard disc), Y, Y (another SCSI disc), interleave 1, space, then a name. Then B boots the file server.\n\n";
+    showMdfsTerm = true;
+}
+
+void App::pickFile(int purpose, const char*) {
+    struct Ctx { DialogResult* d; int purpose; };
+    auto* c = new Ctx{&dialogs, purpose};
+    kbShowOpenFileDialog([](void* ud, const char* const* list, int) {
+        auto* c = static_cast<Ctx*>(ud);
+        if (list && list[0]) c->d->put(c->purpose, list[0]);
+        delete c;
+    }, c, win, nullptr, 0, nullptr, false);
+}
+
+std::vector<MenuNode> App::econetMenu() {
+    using N = MenuNode;
+    std::vector<N> e;
+    std::string fam = prof->family;
+    int st = station();
+    std::string how = fam == "archimedes" ? "type *Net then *I am <name>" : fam == "atom" ? "it needs the Atom NFS ROM (ROM files: atom-nfs.rom)" : "type *NET then *I AM <name>";
+    e.push_back(N::item("Econet Module Fitted", [this, fam, st, how] {
+        settings.seti("econet_" + fam, st ? 0 : 1);
+        applyEconet();
+        toast(st ? "Econet module taken out" : "Econet station 1: " + how);
+    }, 0, st != 0));
+    std::vector<N> nums;
+    for (int n : {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20, 32, 50, 100, 101, 127, 200, 253})
+        nums.push_back(N::item("Station " + std::to_string(n), [this, fam, n] { settings.seti("econet_" + fam, n); applyEconet(); }, 0, st == n));
+    e.push_back(N::sub("Station Number", nums));
+    e.push_back(N::sep());
+    bool aun = settings.geti("aunOn", 0);
+    e.push_back(N::item("Connect over the Internet (AUN, UDP port " + std::to_string(settings.geti("aunPort", 32768)) + ")", [this, aun] { settings.seti("aunOn", !aun); applyEconet(); }, 0, aun));
+    e.push_back(N::item("File Server and Other Stations (AUN)...", [this] {
+        std::string h = settings.get("aunHosts");
+        for (auto& c : h) if (c == ';') c = '\n';
+        snprintf(aunHosts, sizeof aunHosts, "%s", h.c_str());
+        aunPort = settings.geti("aunPort", 32768);
+        showAun = true;
+    }));
+    if (fam == "bbc") {
+        e.push_back(N::sep());
+        int rom = settings.geti("bbcEconetRom", 0);
+        e.push_back(N::sub("Network ROM", {
+            N::item("Acorn NFS / ANFS", [this] { settings.seti("bbcEconetRom", 0); applyEconet(); }, 0, rom == 0),
+            N::item("Amcom E-Net Client", [this] { settings.seti("bbcEconetRom", 1); applyEconet(); }, 0, rom == 1)}));
+    }
+    // (File servers are the RetroBeeb Server's job now: connect to one over AUN.)
+    return e;
+}
+
+void App::runFrames() {
+    uint64_t now = SDL_GetTicksNS();
+    double elapsed = lastTick ? double(now - lastTick) / 1e9 : 0;
+    lastTick = now;
+    if (!m || paused) return;
+    updateJoystick();
+    double fps = m->frameRate();
+    bool turbo = fastForward || typeActive || !typeQueue.empty() || (settings.geti("fastLoad", 1) && m->tapePlaying());
+    if (turbo) {
+        // flat out for most of a display frame, without sound
+        if (audio) SDL_ClearAudioStream(audio);
+        uint64_t until = now + 12000000;
+        do runOne(false); while (SDL_GetTicksNS() < until);
+        frameDebt = 0;
+        return;
+    }
+    if (audio) {
+        // keep about three frames of sound queued: the sound card sets the pace
+        int perFrame = int(Machine::SAMPLE_RATE / fps) * 2;
+        int guard = 0;
+        while (SDL_GetAudioStreamQueued(audio) < perFrame * 3 && guard++ < 6) runOne(true);
+    } else {
+        frameDebt = std::min(frameDebt + elapsed * fps, 4.0);
+        while (frameDebt >= 1) { runOne(false); frameDebt -= 1; }
+    }
+}
+
+// ------------------------------------------------------------------ input
+
+void App::releaseKeys() {
+    if (m) {
+        for (auto& [sc, codes] : held) for (int c : codes) netsvc::setKey(m, c, false);
+        for (int c : joyKeysDown) netsvc::setKey(m, c, false);
+        m->setJoystick(0);
+    }
+    held.clear();
+    joyKeysDown.clear();
+    joyBits = 0;
+}
+
+void App::keyEvent(const SDL_KeyboardEvent& k, bool down) {
+    if (!m) return;
+    if (!down) {
+        auto it = held.find(k.scancode);
+        if (it != held.end()) { for (int c : it->second) netsvc::setKey(m, c, false); held.erase(it); }
+        return;
+    }
+    if (k.repeat || held.count(k.scancode)) return;
+#ifdef KB_MACOS
+    // Cmd with a key is the Mac's (menu shortcuts), not the emulated keyboard's
+    // (unless the mouse is captured: then the game gets them, Apple key combinations and all)
+    if ((k.mod & SDL_KMOD_GUI) && k.key != SDLK_LGUI && k.key != SDLK_RGUI && !mouseCaptured) return;
+#endif
+    int ak = androidKeyFor(k.key, k.scancode);
+    if (ak < 0) return;
+    const GenKey* g = findKey(prof, model, ak);
+    if (!g) return;
+    std::vector<int> codes(g->codes, g->codes + g->count);
+    for (int c : codes) netsvc::setKey(m, c, true);
+    held[k.scancode] = codes;
+}
+
+const char* const PAD_NAMES[12] = {"A", "B", "X", "Y", "L1", "R1", "L2", "R2", "L3 (Stick Click)", "R3 (Stick Click)", "Start", "Select"};
+const char* const FIXED_ACTIONS[][2] = {
+    {"fire", "Joystick Fire"}, {"menu", "Pause"}, {"save", "Save State"}, {"load", "Load State"}, {"ff", "Fast Forward (Hold)"},
+    {"mouseL", "Mouse Left Button"}, {"mouseR", "Mouse Right Button"}, {"mouseM", "Mouse Middle Button"},
+    {"mouse", "Stick Moves Mouse / Joystick"}, {"kbd", "Show/Hide Keyboard"}, {"layout", "Switch Keyboard Layout"},
+    {"tape", "Play/Stop Tape"}, {"none", "Nothing"}};
+
+// Each computer's own choice for a button, else the Android app's default.
+std::string App::padAction(int b) {
+    std::string k = "btn_" + std::string(prof->family) + "_" + std::to_string(b);
+    std::string v = settings.get(k);
+    return v.empty() ? prof->padDefaults[b] : v;
+}
+
+std::vector<std::string> App::allActions() {
+    std::vector<std::string> out;
+    for (auto& f : FIXED_ACTIONS) out.push_back(f[0]);
+    if (const GenLayout* l = keyboardLayout())
+        for (const GenKeyDef* k = l->keys; k->row >= 0; k++)
+            if (k->code > -1000) {
+                std::string a = "key:" + std::to_string(k->code);
+                if (std::find(out.begin(), out.end(), a) == out.end()) out.push_back(a);
+            }
+    return out;
+}
+
+std::string App::actionLabel(const std::string& a) {
+    for (auto& f : FIXED_ACTIONS) if (a == f[0]) return f[1];
+    if (a.rfind("key:", 0) == 0) {
+        int code = atoi(a.c_str() + 4);
+        if (const GenLayout* l = keyboardLayout())
+            for (const GenKeyDef* k = l->keys; k->row >= 0; k++)
+                if (k->code == code) {
+                    std::string lab = k->label;
+                    for (auto& c : lab) if (c == '\n') c = ' ';
+                    return "Key " + (lab.empty() ? std::string("SPACE") : lab);
+                }
+        for (const GenKeyName* n = prof->keyNames; n && n->code >= 0; n++) if (n->code == code) return std::string("Key ") + n->name;
+    }
+    return "Nothing";
+}
+
+void App::padButton(int b, bool down) {
+    if (!m || b < 0 || b >= 12 || padHeld[b] == down) return;
+    padHeld[b] = down;
+    std::string a = padAction(b);
+    if (a.rfind("key:", 0) == 0) { netsvc::setKey(m, atoi(a.c_str() + 4), down); return; }
+    if (a == "ff") { fastForward = down; return; }
+    int mb = a == "mouseL" ? 1 : a == "mouseR" ? 2 : a == "mouseM" ? 4 : 0;
+    if (mb) { padMouseButtons = down ? padMouseButtons | mb : padMouseButtons & ~mb; return; }
+    if (!down) return;
+    if (a == "menu") { paused = !paused; toast(paused ? "Paused" : "Running"); }
+    else if (a == "save") saveState();
+    else if (a == "load") loadState();
+    else if (a == "mouse") {
+        bool now = stickMouse < 0 ? prof->stickMouseByDefault : stickMouse > 0;
+        stickMouse = now ? 0 : 1;
+        toast(stickMouse ? "The stick moves the mouse" : "The stick is the joystick");
+    } else if (a == "kbd") settings.seti("osk", keyboardShown() ? 0 : 1);
+    else if (a == "layout") { kbRelease(); std::string k = "oskFull_" + std::string(prof->family); settings.seti(k, !settings.geti(k, 1)); }
+    else if (a == "tape" && m->tapeLoaded()) m->tapePlay(!m->tapePlaying());
+}
+
+// The gamepad: d-pad or left stick and A/B as the joystick, through the
+// machine's own port or the keys of the chosen joystick interface.
+void App::updateJoystick() {
+    uint8_t bits = 0;
+    if (pad) {
+        const int dz = 12000;
+        int x = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX), y = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
+        if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > dz) bits |= JOY_RIGHT;
+        if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -dz) bits |= JOY_LEFT;
+        if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > dz) bits |= JOY_DOWN;
+        if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -dz) bits |= JOY_UP;
+        for (int b = 0; b < 12; b++) if (padHeld[b] && padAction(b) == "fire") bits |= JOY_FIRE;
+        bool asMouse = prof->hasMouse && (stickMouse < 0 ? prof->stickMouseByDefault : stickMouse > 0);
+        if (asMouse) {
+            // the stick (or d-pad) moves the pointer, faster the further it's pushed
+            float fx = std::abs(x) > dz ? float(x) / 32767.0f : 0, fy = std::abs(y) > dz ? float(y) / 32767.0f : 0;
+            if (bits & JOY_RIGHT && !fx) fx = 0.6f;
+            if (bits & JOY_LEFT && !fx) fx = -0.6f;
+            if (bits & JOY_DOWN && !fy) fy = 0.6f;
+            if (bits & JOY_UP && !fy) fy = -0.6f;
+            mouseDx += fx * 6; mouseDy += fy * 6;
+            bits &= JOY_FIRE;
+        }
+    }
+    if (bits == joyBits) return;
+    joyBits = bits;
+    const GenJoy* types = prof->joysticks;
+    int n = 0;
+    while (types[n].label) n++;
+    int t = std::min(joystickType(), n - 1);
+    std::vector<int> want;
+    if (n > 0 && t >= 0) for (int b = 0; b < 5; b++) if (bits & (1 << b))
+        for (int i = 0; i < types[t].bits[b].count; i++) want.push_back(types[t].bits[b].codes[i]);
+    bool keyBased = false;
+    if (n > 0 && t >= 0) for (int b = 0; b < 5; b++) if (types[t].bits[b].count) keyBased = true;
+    if (keyBased) {
+        for (int c : joyKeysDown) if (std::find(want.begin(), want.end(), c) == want.end()) netsvc::setKey(m, c, false);
+        for (int c : want) if (std::find(joyKeysDown.begin(), joyKeysDown.end(), c) == joyKeysDown.end()) netsvc::setKey(m, c, true);
+        joyKeysDown = want;
+        m->setJoystick(0);
+    } else m->setJoystick(bits);
+}
+
+void App::setMouseCapture(bool on) {
+    if (on && (!prof || !prof->hasMouse)) return;
+    mouseCaptured = on;
+    SDL_SetWindowRelativeMouseMode(win, on);
+#ifdef KB_MACOS
+    macMenuShortcuts(!on);      // while playing, Cmd combinations go to the computer
+    if (on) toast("Mouse captured: press Ctrl+Option to release it");
+#else
+    if (on) toast("Mouse captured: press Ctrl+Alt to release it");
+#endif
+    mouseButtons = 0;
+}
+
+void App::handleEvent(const SDL_Event& e) {
+    ImGuiIO& io = ImGui::GetIO();
+    switch (e.type) {
+        case SDL_EVENT_QUIT: quit = true; break;
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED: quit = true; break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST: releaseKeys(); break;
+        case SDL_EVENT_WILL_ENTER_BACKGROUND:
+        case SDL_EVENT_TERMINATING:
+            releaseKeys();
+            if (m) { writeBackDisk(true); writeBackTape(true); flushHardDisk(); saveSession(); }
+            settings.save();
+            break;
+        case SDL_EVENT_DID_ENTER_BACKGROUND: paused = true; backgrounded = true; break;
+        case SDL_EVENT_DID_ENTER_FOREGROUND: if (backgrounded) { paused = false; backgrounded = false; } break;
+        case SDL_EVENT_DROP_FILE: if (e.drop.data) openPath(e.drop.data); break;
+        case SDL_EVENT_KEY_DOWN:
+            // Ctrl and Option (Alt) together let go of a captured mouse, as in
+            // virtual machine apps: neither key is taken from the computer.
+            if (mouseCaptured && (e.key.mod & SDL_KMOD_CTRL) && (e.key.mod & SDL_KMOD_ALT) &&
+                (e.key.key == SDLK_LCTRL || e.key.key == SDLK_RCTRL || e.key.key == SDLK_LALT || e.key.key == SDLK_RALT)) {
+                keyEvent(e.key, true);
+                setMouseCapture(false);
+                break;
+            }
+            if (shortcut(e.key)) break;
+            if (!io.WantCaptureKeyboard || mouseCaptured) keyEvent(e.key, true);
+            break;
+        case SDL_EVENT_KEY_UP: keyEvent(e.key, false); break;
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        case SDL_EVENT_GAMEPAD_BUTTON_UP: {
+            static const int order[] = {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH,
+                SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, -1, -1,
+                SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_BACK};
+            for (int b = 0; b < 12; b++) if (order[b] == e.gbutton.button) padButton(b, e.gbutton.down);
+            break;
+        }
+        case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+            if (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER) padButton(6, e.gaxis.value > 16000);
+            if (e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) padButton(7, e.gaxis.value > 16000);
+            break;
+        case SDL_EVENT_GAMEPAD_ADDED: if (!pad) pad = SDL_OpenGamepad(e.gdevice.which); break;
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            if (pad && SDL_GetGamepadID(pad) == e.gdevice.which) { SDL_CloseGamepad(pad); pad = nullptr; }
+            break;
+        case SDL_EVENT_MOUSE_MOTION:
+            if (mouseCaptured) { mouseDx += e.motion.xrel; mouseDy += e.motion.yrel; }
+#ifdef KB_IOS
+            if (touching) {
+                mouseDx += e.motion.xrel; mouseDy += e.motion.yrel;
+                touchMoved += std::fabs(e.motion.xrel) + std::fabs(e.motion.yrel);
+            }
+#endif
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP: {
+            bool down = e.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+#ifdef KB_IOS
+            // a finger on the picture: drag moves the pointer, a tap clicks,
+            // and a press held still holds the button down (to drag things)
+            if (down && !io.WantCaptureMouse && prof && prof->hasMouse && e.button.y < io.DisplaySize.y - kbHeight) {
+                touching = true; touchStart = SDL_GetTicks(); touchMoved = 0;
+                break;
+            }
+            if (!down && touching) {
+                touching = false;
+                if (mouseButtons & 1) { mouseButtons &= ~1; clickFrames = 0; }
+                else if (touchMoved < 10 && SDL_GetTicks() - touchStart < 300) { mouseButtons |= 1; clickFrames = 4; }
+                break;
+            }
+            break;
+#endif
+            if (mouseCaptured) {
+                int bit = e.button.button == SDL_BUTTON_LEFT ? 1 : e.button.button == SDL_BUTTON_RIGHT ? 2 : 0;
+                mouseButtons = down ? mouseButtons | bit : mouseButtons & ~bit;
+            } else if (down && !io.WantCaptureMouse && prof && prof->hasMouse && e.button.button == SDL_BUTTON_LEFT &&
+                       e.button.y < io.DisplaySize.y - kbHeight) setMouseCapture(true);
+            break;
+        }
+        default: break;
+    }
+}
+
+// ------------------------------------------------------------------ UI
+
+void App::showOpenDialog() {
+    static std::string pattern;
+    if (pattern.empty()) {
+        std::set<std::string> all = {"zip"};
+        for (const GenProfile* p = GEN_PROFILES; p->family; p++) for (const char* const* t = p->fileTypes; *t; t++) all.insert(*t);
+        for (auto& t : all) pattern += (pattern.empty() ? "" : ";") + t;
+    }
+    static SDL_DialogFileFilter filters[2];
+    filters[0] = {"Tapes, disks, cartridges and snapshots", pattern.c_str()};
+    filters[1] = {"All files", "*"};
+    std::string dir = settings.get("openDir");
+    kbShowOpenFileDialog([](void* ud, const char* const* list, int) {
+        if (list && list[0]) static_cast<DialogResult*>(ud)->put(DLG_OPEN, list[0]);
+    }, &dialogs, win, filters, 2, dir.empty() ? nullptr : dir.c_str(), false);
+}
+
+void App::openLicences() {
+    Bytes t;
+    readFile(bundleDir + "licenses/NOTICES.txt", t);
+    licenceText.assign(t.begin(), t.end());
+    for (const char* f : {"GPL-3.0.txt", "GPL-2.0.txt", "LGPL-3.0.txt"}) {
+        Bytes x;
+        if (readFile(bundleDir + "licenses/" + f, x)) licenceText += "\n\n============================================================\n" + std::string(x.begin(), x.end());
+    }
+    showLicences = true;
+}
+
+// Everything in the menus, built from the current state each time.
+#ifdef KB_RETROBEEB
+// RetroBeeb's menu bar: the same items as Kilobyte's, grouped for the one family.
+// File keeps opening and states; the drives, tapes and hard disc go to Media;
+// the computer and its running to Machine; the add-ons (Econet among them) to
+// Expansions; the ROM files to Help.
+static std::vector<MenuNode> retrobeebMenus(std::vector<MenuNode> in) {
+    using N = MenuNode;
+    auto starts = [](const std::string& l, std::initializer_list<const char*> ps) {
+        for (const char* p : ps) if (l.rfind(p, 0) == 0) return true;
+        return false;
+    };
+    // (no separators at either end or two together)
+    auto tidy = [](std::vector<N> v) {
+        std::vector<N> o;
+        for (auto& n : v) {
+            if (n.separator && (o.empty() || o.back().separator)) continue;
+            o.push_back(std::move(n));
+        }
+        while (!o.empty() && o.back().separator) o.pop_back();
+        return o;
+    };
+    std::vector<N> file, media, machine, exp, help, others;
+    for (auto& top : in) {
+        if (top.label == "File") {
+            for (auto& n : top.children) {
+                if (n.separator) { file.push_back(n); media.push_back(n); continue; }
+                if (starts(n.label, {"Open", "Use This Screen", "Resume", "Save State", "Load State"})) file.push_back(n);
+                else media.push_back(n);
+            }
+        } else if (top.label == "Computer") {
+            for (auto& n : top.children) {
+                if (n.separator) { machine.push_back(n); continue; }
+                if (starts(n.label, {"Second Processor", "Sideways ROMs", "Teletext Adapter", "WiFi Modem", "Econet"})) exp.push_back(n);
+                else if (starts(n.label, {"ROM Files"})) help.push_back(n);
+                else machine.push_back(n);
+            }
+        } else others.push_back(top);
+    }
+    std::vector<N> out;
+    out.push_back(N::sub("File", tidy(file)));
+    for (auto& o : others) if (o.label == "Edit") out.push_back(o);
+    if (!tidy(media).empty()) out.push_back(N::sub("Media", tidy(media)));
+    out.push_back(N::sub("Machine", tidy(machine)));
+    if (!exp.empty()) out.push_back(N::sub("Expansions", tidy(exp)));
+    for (auto& o : others) if (o.label != "Edit") out.push_back(o);
+    if (!help.empty()) out.push_back(N::sub("Help", tidy(help)));
+    return out;
+}
+#endif
+
+std::vector<MenuNode> App::buildMenus() {
+    using N = MenuNode;
+    std::vector<N> menus;
+
+    std::vector<N> file;
+    // as on Android, Open is the games library (with "Other File..." in it for files anywhere)
+    file.push_back(N::item("Open...", [this] { showGames = true; }, 'o'));
+    file.push_back(N::item("Use This Screen as the Game's Picture", [this] {
+        if (saveScreen(library.shotPath(gamePath))) toast("Picture saved for " + baseName(gamePath));
+    }, 0, false, !gamePath.empty()));
+    std::vector<N> rec;
+    for (auto& r : recent) rec.push_back(N::item(baseName(r), [this, r] { openPath(r); }));
+    file.push_back(N::sub("Open Recent", rec, !rec.empty()));
+    {
+        std::string sp = settings.get("sessionPath");
+        if (!sp.empty() && sp != gamePath && SDL_GetPathInfo((prefDir + "session.state").c_str(), nullptr))
+            file.push_back(N::item("Resume " + baseName(sp), [this] { resumeSession(); }));
+    }
+    file.push_back(N::sep());
+    bool tape = m && m->tapeLoaded();
+    file.push_back(N::item(m && m->tapePlaying() ? "Stop Tape" : "Play Tape", [this] { m->tapePlay(!m->tapePlaying()); }, 0, false, tape));
+    file.push_back(N::item("Rewind Tape", [this] { m->tapeRewind(); }, 0, false, tape));
+    file.push_back(N::item("Eject Tape", [this] { writeBackTape(true); m->tapeEject(); tapePath.clear(); lastTape.clear(); }, 0, false, tape));
+    bool disk = m && m->getOption(OPT_DISK_LOADED);
+    file.push_back(N::item("What's on the Disk...", [this] { showDiskContents(); }, 0, false, disk));
+    file.push_back(N::item("Eject Disk", [this] { writeBackDisk(true); m->diskEject(); diskPath.clear(); loadedDisk.clear(); }, 0, false, disk));
+    if (mediaSet.size() > 1) {
+        std::vector<N> sw;
+        for (size_t i = 0; i < mediaSet.size(); i++) sw.push_back(N::item(mediaSet[i].first, [this, i] { swapMedia(i); }));
+        file.push_back(N::sub("Swap Disk / Tape", sw));
+    }
+    if (prof && m) {
+        std::string fam = prof->family;
+        std::vector<N> nd;
+        if (fam == "pet") {
+            static const char* labels[] = {"8050 (.D80, 500K)", "8250 (.D82, 1 MB)", "4040 / 2031 (.D64, 170K)"};
+            static const int kinds[] = {1, 2, 0};
+            for (int i = 0; i < 3; i++) {
+                int kind = kinds[i];
+                nd.push_back(N::item(labels[i], [this, kind] {
+                    static const char* exts[] = {"d64", "d80", "d82"};
+                    insertNewDisk(exts[kind], [kind](int n) { return Pet::makeDisk(kind, "BLANK" + std::to_string(n)); }, "");
+                }));
+            }
+        }
+        for (const media::BlankKind& k : media::blankKinds(fam)) {
+            if (!k.asset.empty()) { Bytes b; if (!readFile(bundleDir + k.asset, b)) continue; }
+            nd.push_back(N::item(k.label, [this, k] {
+                insertNewDisk(k.ext, [this, k](int n) {
+                    if (k.asset.empty()) return media::makeBlank(k.id, "BLANK" + std::to_string(n));
+                    Bytes b;
+                    readFile(bundleDir + k.asset, b);
+                    return b;
+                }, k.hint);
+            }));
+        }
+        if (fam == "max80")
+            nd.push_back(N::item("Unformatted (.IMD)", [this] {
+                insertNewDisk("imd", [](int) { return Max80::blankImd(); }, "in drive A: format it from the other drive");
+            }));
+        if (fam == "rainbow")
+            nd.push_back(N::item("RX50 (.IMG, 400K)", [this] {
+                insertNewDisk("img", [](int) { return Bytes(409600, 0xE5); }, "in drive A: format it with FORMAT A:");
+            }));
+        if (!nd.empty()) file.push_back(N::sub("New Blank Disk", nd));
+        for (int d = 1; d < std::min(4, m->floppyDrives()); d++) {
+            std::vector<N> dm;
+            bool in = m->driveLoaded(d);
+            dm.push_back(N::item(in ? (drivePath[d].empty() ? std::string("A disk") : baseName(drivePath[d])) : "Empty", nullptr, 0, false, false));
+            dm.push_back(N::sep());
+            dm.push_back(N::item("Insert Disk...", [this, d] {
+                std::string dir = settings.get("openDir");
+                kbShowOpenFileDialog([](void* ud, const char* const* list, int) {
+                    auto* r = static_cast<std::pair<DialogResult*, int>*>(ud);
+                    if (list && list[0]) r->first->put(DLG_DRIVE + r->second, list[0]);
+                }, &driveDialog[d], win, nullptr, 0, dir.empty() ? nullptr : dir.c_str(), false);
+            }));
+            if (fam == "max80" || fam == "amiga") dm.push_back(N::item("New Blank Disk", [this, d] { newDiskInDrive(d); }));
+            bool zipSep = false;
+            for (size_t i = 0; i < mediaSet.size(); i++) {
+                std::string x = extOf(mediaSet[i].first);
+                if (TAPE_TYPES.count(x)) continue;
+                const char* f = detectFamily(x, mediaSet[i].second, prof->family);
+                if (!f || std::string(f) != fam) continue;
+                if (!zipSep) { dm.push_back(N::sep()); zipSep = true; }
+                dm.push_back(N::item(mediaSet[i].first, [this, d, i] { if (i < mediaSet.size()) putInDrive(d, mediaSet[i].first, mediaSet[i].second, ""); }));
+            }
+            dm.push_back(N::item("Eject", [this, d] { ejectDrive(d); }, 0, false, in));
+            std::string label = driveName(d);
+            label[0] = char(toupper(uint8_t(label[0])));
+            file.push_back(N::sub(fam == "amiga" ? "Drive " + label : label, dm));
+        }
+        if (fam == "ql")
+            file.push_back(N::item("New Blank Cartridge", [this] {
+                insertNewDisk("mdv", [](int) { return Bytes(174930, 0); }, "in MDV1: format it with FORMAT mdv1_name");
+            }));
+        if (fam == "spectrum")
+            file.push_back(N::item("New Blank Microdrive Cartridge", [this] {
+                if (model != 16 && model != 48 && model != 128 && model != 2) switchTo(prof, 48);
+                insertNewDisk("mdr", [](int) {
+                    Bytes b(180 * 543 + 1, 0xFF);      // 180 unformatted blocks, then the write-protect flag
+                    b.back() = 0;
+                    return b;
+                }, "in Microdrive 1. In 48K BASIC: FORMAT \"m\";1;\"name\"", false);
+            }));
+        bool tapes = false;
+        for (const char* const* t = prof->fileTypes; t && *t; t++) if (TAPE_TYPES.count(*t)) tapes = true;
+        if (tapes) file.push_back(N::item("New Blank Tape", [this] { newBlankTape(); }));
+    }
+    if (prof && m) {
+        if (const HardDiskKind* k = hardDiskKind(prof->family, model)) {
+            std::vector<N> hd;
+            hd.push_back(N::item(hardDiskPath.empty() ? "No disk" : baseName(hardDiskPath), nullptr, 0, false, false));
+            hd.push_back(N::sep());
+            std::vector<N> made;
+            for (auto& n : k->news) made.push_back(N::item(n.label, [this, &n] { newHardDisk(n); }));
+            if (!made.empty()) hd.push_back(N::sub("New Hard Disk", made));
+            hd.push_back(N::item("Use a Disk Image...", [this] {
+                kbShowOpenFileDialog([](void* ud, const char* const* list, int) {
+                    if (list && list[0]) static_cast<DialogResult*>(ud)->put(DLG_HD, list[0]);
+                }, &dialogs, win, nullptr, 0, nullptr, false);
+            }));
+            hd.push_back(N::item("Remove Hard Disk", [this] { removeHardDisk(); }, 0, false, !hardDiskPath.empty()));
+            file.push_back(N::sep());
+            file.push_back(N::sub(k->drive, hd));
+        }
+        if (std::string(prof->family) == "pc486") {
+            std::vector<N> cd;
+            std::string cur = settings.get("cd_pc486");
+            cd.push_back(N::item(cur.empty() ? "Empty" : baseName(cur), nullptr, 0, false, false));
+            cd.push_back(N::sep());
+            cd.push_back(N::item("Insert CD...", [this] {
+                static SDL_DialogFileFilter f[] = {{"CD images", "iso;cue"}};
+                kbShowOpenFileDialog([](void* ud, const char* const* list, int) {
+                    if (list && list[0]) static_cast<DialogResult*>(ud)->put(DLG_CD, list[0]);
+                }, &dialogs, win, f, 1, nullptr, false);
+            }));
+            cd.push_back(N::item("Eject CD", [this] { m->ejectCd(); settings.set("cd_pc486", ""); }, 0, false, !cur.empty()));
+            bool boot = m->getOption(OPT_BOOT_CD);
+            cd.push_back(N::item("Start from the CD", [this, boot] { m->setOption(OPT_BOOT_CD, !boot); m->reset(); }, 0, boot));
+            file.push_back(N::sub("CD-ROM Drive", cd));
+        }
+    }
+    file.push_back(N::sep());
+    file.push_back(N::item("Save State", [this] { saveState(); }, 's'));
+    file.push_back(N::item("Load State", [this] { loadState(); }, 'l'));
+    menus.push_back(N::sub("File", file));
+
+    std::vector<N> edit;
+    edit.push_back(N::item("Paste", [this] {
+        if (char* t = SDL_GetClipboardText()) { if (*t) startTyping(t); SDL_free(t); }
+    }, 'v', false, m && SDL_HasClipboardText()));
+    edit.push_back(N::item("Type Text...", [this] { showType = true; }));
+    edit.push_back(N::item("Stop Typing", [this] { stopTyping(); }, 0, false, typeActive || !typeQueue.empty()));
+    menus.push_back(N::sub("Edit", edit));
+
+    std::vector<N> comp;
+    for (const GenMaker* mk = GEN_MAKERS; mk->name; mk++) {
+        std::vector<N> models;
+        for (const GenMakerEntry* e = mk->machines; e->family; e++) {
+            const GenProfile* p = findProfile(e->family);
+            const GenModel* md = p ? findModel(p, e->model) : nullptr;
+            if (!md) continue;
+            if (std::string(e->family) == "bbc" && e->model == 6) {     // the Torch: only with its ROMs
+                bool a = false, b = false;
+                romFile("bbctorch-cccp102.rom", a);
+                romFile("bbctorch-mcp121abw.rom", b);
+                if (!a || !b) continue;
+            }
+            bool again = false;          // each computer once
+            for (auto& x : models) if (x.label == md->name) again = true;
+            if (again) continue;
+            int id = e->model;
+            N n = N::item(md->name, [this, p, id] { switchTo(p, id); }, 0, p == prof && id == model);
+            n.tooltip = md->description;
+            models.push_back(n);
+        }
+        if (!models.empty()) comp.push_back(N::sub(mk->name, models));
+    }
+    comp.push_back(N::sep());
+    comp.push_back(N::item("Reset", [this] { if (m) { m->reset(); toast("Reset"); } }, 'r'));
+    comp.push_back(N::item("Pause", [this] { paused = !paused; }, 'p', paused));
+    comp.push_back(N::item("Fast Forward", [this] { fastForward = !fastForward; }, 0, fastForward));
+    comp.push_back(N::sep());
+    if (prof) {
+        std::vector<N> joys;
+        for (int i = 0; prof->joysticks[i].label; i++)
+            joys.push_back(N::item(prof->joysticks[i].label, [this, i] { releaseKeys(); settings.seti("joy_" + std::string(prof->family), i); }, 0, joystickType() == i));
+        if (!joys.empty()) comp.push_back(N::sub("Joystick", joys));
+        comp.push_back(N::item("Controller Buttons...", [this] { showButtons = true; }));
+        if (std::string(prof->family) == "c64") {
+            bool freeRoms = settings.geti("c64FreeRoms", 0);
+            comp.push_back(N::sub("C64 ROMs", {
+                N::item("Built-in Commodore ROMs", [this] { settings.seti("c64FreeRoms", 0); restart(); toast("Using the built-in Commodore ROMs"); }, 0, !freeRoms),
+                N::item("Free Open ROMs (MEGA65 Project)", [this] {
+                    std::vector<std::string> f = freeDownloads({"c64-basic.rom", "c64-kernal.rom", "c64-chargen.rom"});
+                    if (!f.empty()) { downloadFree(f, true); return; }      // iPad and iPhone: fetched first
+                    settings.seti("c64FreeRoms", 1); restart(); toast("Using the free Open ROMs");
+                }, 0, freeRoms),
+                N::sep(),
+                N::item("Your Own (JiffyDOS, a 1541 ROM...)", [this] { showRoms = true; }),
+            }));
+        }
+        if (std::string(prof->family) == "bbc") {
+            std::vector<N> sw;
+            sw.push_back(N::item("Add a ROM...", [this] {
+                static SDL_DialogFileFilter f[] = {{"Sideways ROMs (8K or 16K)", "rom;bin;ROM;BIN"}, {"All files", "*"}};
+                kbShowOpenFileDialog([](void* ud, const char* const* list, int) {
+                    for (int i = 0; list && list[i]; i++) static_cast<DialogResult*>(ud)->put(DLG_SIDEWAYS, list[i]);
+                }, &dialogs, win, f, 2, nullptr, true);
+            }));
+            auto roms = sidewaysRoms();
+            if (!roms.empty()) sw.push_back(N::sep());
+            for (auto& r : roms) sw.push_back(N::item("Remove " + r.substr(4), [this, r] {
+                SDL_RemovePath((sidewaysDir() + r).c_str());
+                restart();
+                toast("Removed " + r.substr(4));
+            }));
+            comp.push_back(N::sub("Sideways ROMs (" + std::to_string(roms.size()) + ")", sw));
+        }
+        if (std::string(prof->family) == "pc") {
+            // only the processor speeds up: the timer, sound and screen keep their real speed
+            std::vector<N> sp;
+            std::vector<int> speeds = model == 2 ? std::vector<int>{0, 7160, 10000} : std::vector<int>{0, 8000, 10000};
+            int cur = turboKhz();
+            for (int k : speeds) {
+                char label[64];
+                if (k == 0) snprintf(label, sizeof label, "Off (4.77 MHz)");
+                else if (k % 1000) snprintf(label, sizeof label, "%.2f MHz%s", k / 1000.0, k == 7160 ? " (the SX's Own Fast Mode)" : "");
+                else snprintf(label, sizeof label, "%d MHz", k / 1000);
+                sp.push_back(N::item(label, [this, k] { settings.seti("cpuKhz_pc_" + std::to_string(model), k); applyTurbo(); }, 0, cur == k));
+            }
+            comp.push_back(N::sub("Turbo", sp));
+        }
+        if (std::string(prof->family) == "bbc" && m->getOption(OPT_SECOND_PROCESSOR) >= 0) {
+            static const char* const NAMES[] = {"None", "6502 Second Processor", "32016 Second Processor", "Z80 Second Processor", "Torch Z80", "80186 Second Processor"};
+            int have = m->getOption(OPT_SECOND_PROCESSORS), now = m->getOption(OPT_SECOND_PROCESSOR);
+            std::vector<N> cp;
+            for (int k = 0; k < 6; k++) {
+                if (k && !(have & (1 << (k - 1)))) continue;
+                cp.push_back(N::item(NAMES[k], [this, k] {
+                    settings.seti("bbcCopro", k);
+                    writeBackDisk(true);
+                    m->setOption(OPT_SECOND_PROCESSOR, k);
+                    toast(k ? std::string(NAMES[k]) + " (reset)" : std::string("No second processor (reset)"));
+                }, 0, now == k));
+            }
+            comp.push_back(N::sub("Second Processor", cp));
+        }
+        if (std::string(prof->family) == "bbc" && m->getOption(OPT_TELETEXT) >= 0) {
+            bool on = settings.geti("bbcTeletext", 0);
+            std::vector<N> tt;
+            tt.push_back(N::item("Adapter Fitted", [this, on] {
+                settings.seti("bbcTeletext", !on);
+                writeBackDisk(true);
+                m->setOption(OPT_TELETEXT, !on);
+                applyTeletext();
+                toast(!on ? "Teletext Adapter fitted (reset): *TELETEXT, then open a .T42 capture or set a server" : "Teletext Adapter removed (reset)");
+            }, 0, on));
+            tt.push_back(N::item("Packet Server...", [this] {
+                snprintf(ttxServer, sizeof ttxServer, "%s", settings.get("teletextServer").c_str());
+                showTtx = true;
+            }));
+            comp.push_back(N::sub("Teletext Adapter", tt));
+        }
+        if (std::string(prof->family) == "amiga") {
+            bool on = settings.geti("amigaDf1", 1);
+            comp.push_back(N::item("External Drive DF1:", [this, on] {
+                settings.seti("amigaDf1", !on);
+                writeBackDisk(true);
+                m->setOption(OPT_SECOND_DRIVE, !on);
+                drivePath[1].clear(); driveLast[1].clear();
+                m->reset();
+                toast(on ? "DF1: unplugged (reset)" : "DF1: plugged in (reset)");
+            }, 0, on));
+        }
+        if (std::string(prof->family) == "c64" || std::string(prof->family) == "vic20") {
+            bool real = settings.geti("trueDrive", 1);
+            auto set = [this](bool on) {
+                settings.seti("trueDrive", on);
+                m->setOption(OPT_TRUE_DRIVE, on);
+                toast(on ? "Using the real 1541" : "Using the fast virtual drive");
+            };
+            comp.push_back(N::sub("Disk Drive", {
+                N::item("Real 1541 (protected disks, fast loaders)", [set] { set(true); }, 0, real),
+                N::item("Fast Virtual Drive (instant loading)", [set] { set(false); }, 0, !real),
+            }));
+        }
+        if (std::string(prof->family) == "c64") {
+            std::vector<N> ports;
+            for (int port = 1; port <= 2; port++)
+                ports.push_back(N::item(port == 1 ? "Port 1" : "Port 2", [this, port] { settings.seti("joyPort", port); m->setOption(OPT_JOY_PORT, port); }, 0, settings.geti("joyPort", 2) == port));
+            comp.push_back(N::sub("Joystick Port", ports));
+        }
+        if (prof->hasTvStandard) {
+            bool ntsc = settings.geti("ntsc_" + std::string(prof->family), 0);
+            comp.push_back(N::item("NTSC (60 Hz)", [this, ntsc] { settings.seti("ntsc_" + std::string(prof->family), !ntsc); m->setOption(OPT_VIDEO, !ntsc); }, 0, ntsc));
+        }
+        if (prof->hasMouse && !KB_TOUCH) {
+            comp.push_back(N::item("Capture Mouse", [this] { setMouseCapture(true); }, 0, mouseCaptured, !mouseCaptured));
+            N rel = N::item(
+#ifdef KB_MACOS
+                "Release Mouse (Ctrl+Option)",
+#else
+                "Release Mouse (Ctrl+Alt)",
+#endif
+                [this] { setMouseCapture(false); }, 0, false, mouseCaptured);
+            comp.push_back(rel);
+        }
+    }
+    std::vector<N> mo;
+    mo.push_back(N::item("Modem On", [this] {
+        modemOn = !modemOn;
+        settings.seti("modem", modemOn);
+        if (!modemOn) modem.hangUp();
+        else if (m && !m->hasSerialPort()) toast(std::string(prof->familyName) + ": no serial port for the modem yet");
+    }, 0, modemOn));
+    if (modemOn) {
+        std::vector<N> dial, remove;
+        for (size_t i = 0; i < modem.phonebook.size(); i++) {
+            auto e = modem.phonebook[i];
+            dial.push_back(N::item(e.name, [this, e] { modem.dial(e.host, e.port); toast("Dialling " + e.name); }));
+            remove.push_back(N::item(e.name, [this, i] { modem.phonebook.erase(modem.phonebook.begin() + long(i)); savePhonebook(); }));
+        }
+        mo.push_back(N::sub("Dial", dial, !dial.empty()));
+        mo.push_back(N::item("Hang Up", [this] { modem.hangUp(); }, 0, false, modem.carrier()));
+        mo.push_back(N::sep());
+        mo.push_back(N::item("Add to the Phonebook...", [this] { showAddEntry = true; }));
+        mo.push_back(N::sub("Remove from the Phonebook", remove, !remove.empty()));
+    }
+    mo.push_back(N::sep());
+    mo.push_back(N::item("How to Use It", [this] { showModemHelp = true; }));
+    comp.push_back(N::sub("WiFi Modem", mo));
+    if (hasEconet()) comp.push_back(N::sub("Econet", econetMenu()));
+    bool fast = settings.geti("fastLoad", 1);
+    comp.push_back(N::item("Fast Loading", [this, fast] { settings.seti("fastLoad", !fast); if (m) m->setOption(OPT_FAST_LOAD, !fast); }, 0, fast));
+    comp.push_back(N::item("ROM Files...", [this] { showRoms = true; }));
+    menus.push_back(N::sub("Computer", comp));
+
+    std::vector<N> view;
+    bool fs = SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN;
+    N full = N::item(fs ? "Exit Full Screen" : "Enter Full Screen", [this, fs] { SDL_SetWindowFullscreen(win, !fs); }, 'f');
+#ifdef KB_MACOS
+    full.ctrl = true;
+#endif
+    if (!KB_TOUCH) view.push_back(full);
+    bool smooth = settings.geti("smooth", 0), border = settings.geti("border", 1);
+    {
+        int sc = settings.geti("scale", 1);
+        view.push_back(N::sub("Screen Size", {
+            N::item("Sharp (Whole Multiples)", [this] { settings.seti("scale", 0); }, 0, sc == 0),
+            N::item("Fit the Window", [this] { settings.seti("scale", 1); }, 0, sc == 1),
+            N::item("Stretch", [this] { settings.seti("scale", 2); }, 0, sc == 2),
+        }));
+    }
+    view.push_back(N::item("Smooth Scaling", [this, smooth] { settings.seti("smooth", !smooth); }, 0, smooth));
+    {
+        std::vector<N> fx;
+        auto toggle = [&](const char* label, const char* key) {
+            bool on = settings.geti(key, 0);
+            std::string k = key;
+            fx.push_back(N::item(label, [this, k, on] { settings.seti(k, !on); }, 0, on));
+        };
+        fx.push_back(N::item("Classic CRT", [this] { for (const char* k : {"scanlines", "shadowMask", "glow", "curvedScreen"}) settings.seti(k, 1); }));
+        fx.push_back(N::item("Clean Picture", [this] { for (const char* k : {"scanlines", "shadowMask", "glow", "curvedScreen"}) settings.seti(k, 0); }));
+        fx.push_back(N::sep());
+        toggle("Scanlines", "scanlines");
+        toggle("Shadow Mask", "shadowMask");
+        toggle("Glow", "glow");
+        toggle("Curved Screen", "curvedScreen");
+        if (prof) {
+            std::string bk = "blend_" + std::string(prof->family);
+            bool on = settings.geti(bk, std::string(prof->family) == "vic20");
+            fx.push_back(N::sep());
+            N b = N::item("Flicker Reduction", [this, bk, on] { settings.seti(bk, !on); }, 0, on);
+            b.tooltip = "Mixes each frame with the one before, so characters that are erased and redrawn don't blink";
+            fx.push_back(b);
+        }
+        view.push_back(N::sub("Screen Effects", fx));
+    }
+    if (prof) {
+        std::vector<N> mons;
+        int cur = monitorIndex();
+        for (int i = 0; i < int(sizeof MONITORS / sizeof MONITORS[0]); i++) {
+            std::string key = MONITORS[i].key;
+            mons.push_back(N::item(MONITORS[i].label, [this, key] { settings.set("monitor_" + std::string(prof->family), key); }, 0, i == cur));
+        }
+        view.push_back(N::sub(std::string("Monitor Colour (") + prof->familyName + ")", mons));
+    }
+    view.push_back(N::item("Show Border", [this, border] { settings.seti("border", !border); }, 0, border));
+    int osk = settings.geti("osk", 2);
+    std::vector<N> kb;
+    kb.push_back(N::item("Automatic (when there's no keyboard)", [this] { kbRelease(); settings.seti("osk", 2); }, 0, osk == 2));
+    kb.push_back(N::item("Always", [this] { settings.seti("osk", 1); }, 0, osk == 1));
+    kb.push_back(N::item("Never", [this] { kbRelease(); settings.seti("osk", 0); }, 0, osk == 0));
+    const GenModelLayout* ml = prof ? findLayouts(prof, model) : nullptr;
+    if (ml && ml->compact && ml->full) {
+        kb.push_back(N::sep());
+        bool full = settings.geti("oskFull_" + std::string(prof->family), 1);
+        kb.push_back(N::item("Full-Size Layout", [this, full] { kbRelease(); settings.seti("oskFull_" + std::string(prof->family), !full); }, 0, full));
+    }
+    kb.push_back(N::sep());
+    int ks = settings.geti("keyStyle", 0);
+    for (int i = 0; i < int(sizeof KEY_STYLES / sizeof *KEY_STYLES); i++)
+        kb.push_back(N::item(std::string(KEY_STYLES[i].label) + (i == 0 ? "" : " Keys"), [this, i] { settings.seti("keyStyle", i); }, 0, ks == i));
+    view.push_back(N::sub("On-Screen Keyboard", kb));
+    bool tb = settings.geti("toolbar", KB_TOUCH);
+    view.push_back(N::item("Toolbar", [this, tb] { settings.seti("toolbar", !tb); }, 0, tb));
+    std::vector<N> looks;
+    int look = settings.geti("appLook", APP_FIRST_LOOK);
+    for (int i = 0; i < int(sizeof LOOKS / sizeof *LOOKS); i++)
+        looks.push_back(N::item(LOOKS[i].label, [this, i] { settings.seti("appLook", i); applyLook(i); }, 0, look == i));
+    view.push_back(N::sub("App Look", looks));
+    menus.push_back(N::sub("View", view));
+#ifdef KB_RETROBEEB
+    menus = retrobeebMenus(std::move(menus));
+#endif
+    return menus;
+}
+
+static void drawNodes(const std::vector<MenuNode>& nodes, const char* accel) {
+    for (const MenuNode& n : nodes) {
+        if (n.separator) { ImGui::Separator(); continue; }
+        if (!n.children.empty() || (!n.action && n.label.size())) {
+            if (ImGui::BeginMenu(n.label.c_str(), n.enabled && !n.children.empty())) { drawNodes(n.children, accel); ImGui::EndMenu(); }
+            continue;
+        }
+        std::string key;
+        if (n.key) key = std::string(accel) + (n.key == '\x1b' ? std::string("Esc") : std::string(1, char(toupper(n.key))));
+        if (ImGui::MenuItem(n.label.c_str(), key.empty() ? nullptr : key.c_str(), n.checked, n.enabled) && n.action) n.action();
+        if (!n.tooltip.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", n.tooltip.c_str());
+    }
+}
+
+void App::drawMenu() {
+#ifdef KB_IOS
+    // below the status bar and clear of the notch
+    ImGuiIO& io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(insetL, insetT));
+    ImGui::SetNextWindowSize(ImVec2(io.DisplaySize.x - insetL - insetR, ImGui::GetFrameHeight()));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    bool open = ImGui::Begin("##menubar", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                             ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoFocusOnAppearing);
+    ImGui::PopStyleVar(3);
+    if (!open || !ImGui::BeginMenuBar()) { ImGui::End(); return; }
+#else
+    if (!ImGui::BeginMainMenuBar()) return;
+#endif
+    if (ImGui::BeginMenu(APP_NAME)) {
+        if (ImGui::MenuItem("About " APP_NAME)) showAbout = true;
+        if (ImGui::MenuItem("Open-source licences")) openLicences();
+#ifndef KB_IOS
+        ImGui::Separator();
+        if (ImGui::MenuItem("Quit", (std::string(ACCEL_NAME) + "Q").c_str())) quit = true;
+#endif
+        ImGui::EndMenu();
+    }
+    drawNodes(buildMenus(), ACCEL_NAME);
+    if (prof) {
+        std::string status = findModel(prof, model)->name;
+        if (paused) status += "  (paused)";
+        float w = ImGui::CalcTextSize(status.c_str()).x;
+        float at = ImGui::GetWindowWidth() - w - ImGui::GetStyle().ItemSpacing.x * 2;
+        ImGui::SameLine();
+        if (ImGui::GetCursorPosX() < at) {           // only where it fits (not on a phone held upright)
+            ImGui::SameLine(at);
+            ImGui::TextDisabled("%s", status.c_str());
+        }
+    }
+#ifdef KB_IOS
+    ImGui::EndMenuBar();
+    ImGui::End();
+#else
+    ImGui::EndMainMenuBar();
+#endif
+}
+
+// Ctrl+Shift shortcuts (not on a Mac, where the menu bar has them).
+bool App::shortcut(const SDL_KeyboardEvent& k) {
+#ifdef KB_MACOS
+    (void)k;
+    return false;
+#else
+    if (!isAccel(k.mod)) return false;
+    if (k.key == SDLK_Q) { quit = true; return true; }
+    std::function<bool(const std::vector<MenuNode>&)> find = [&](const std::vector<MenuNode>& nodes) {
+        for (const MenuNode& n : nodes) {
+            if (!n.children.empty() && find(n.children)) return true;
+            if (n.key && n.enabled && n.action && SDL_Keycode(n.key) == k.key) { n.action(); return true; }
+        }
+        return false;
+    };
+    return find(buildMenus());
+#endif
+}
+
+void App::drawWindows() {
+    if (showGames && prof) {
+        ImGuiIO& io = ImGui::GetIO();
+        float top = insetT + ImGui::GetFrameHeight();
+        library.area[0] = insetL; library.area[1] = top;
+        library.area[2] = io.DisplaySize.x - insetL - insetR; library.area[3] = io.DisplaySize.y - top - insetB;
+        library.draw(&showGames, prof->family, prof->familyName, prof->fileTypes);
+    }
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImVec2 centre(vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.5f);
+
+    if (showMissing) { ImGui::OpenPopup("ROM files needed"); showMissing = false; }
+    ImGui::SetNextWindowPos(centre, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal("ROM files needed", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::Text("%s needs these ROM files, which aren't included:", prof->familyName);
+        std::vector<std::string> needed = missingNow();
+        for (auto& r : needed) ImGui::BulletText("%s", r.c_str());
+        std::vector<std::string> free = freeDownloads(needed);
+        if (!free.empty()) {
+            ImGui::Spacing();
+            ImGui::TextWrapped("Free replacements can be downloaded from Kilobyte's public repository on GitHub:");
+            for (auto& f : free) ImGui::BulletText("%s", f.c_str());
+            bool c64 = std::string(prof->family) == "c64";
+            if (ImGui::Button(downloading ? "Downloading..." : "Download them")) { downloadFree(free, c64); ImGui::CloseCurrentPopup(); }
+            ImGui::Spacing();
+        }
+        ImGui::Text("Add your own copies under Computer > ROM files.");
+        if (ImGui::Button("ROM files...")) { showRoms = true; ImGui::CloseCurrentPopup(); }
+        ImGui::SameLine();
+        if (ImGui::Button("Later")) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+
+    if (showZipChoice) { ImGui::OpenPopup("Choose a disk###zipchoice"); showZipChoice = false; }
+    ImGui::SetNextWindowPos(centre, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal("Choose a disk###zipchoice", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted(zipChoice.title.c_str());
+        ImGui::Separator();
+        int picked = -1;
+        for (size_t i = 0; i < zipChoice.files.size(); i++)
+            if (ImGui::Selectable(zipChoice.files[i].first.c_str())) picked = int(i);
+        ImGui::Separator();
+        if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+        if (picked >= 0) {
+            auto& [n, data] = zipChoice.files[size_t(picked)];
+            if (zipChoice.drive < 0) {
+                auto keep = mediaSet;
+                openData(n, data, "");
+                mediaSet = std::move(keep);
+                gamePath = zipChoice.zipPath;
+                addRecent(zipChoice.zipPath);
+            } else if (m) putInDrive(zipChoice.drive, n, data, "");
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+
+    if (showButtons && prof && m) {
+        ImGui::SetNextWindowPos(centre, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+        std::string title = std::string("Controller Buttons (") + prof->familyName + ")###buttons";
+        if (ImGui::Begin(title.c_str(), &showButtons, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextDisabled("The d-pad and left stick are the joystick. Each computer keeps its own buttons.");
+            static std::vector<std::string> acts;
+            if (ImGui::IsWindowAppearing() || acts.empty()) acts = allActions();
+            if (ImGui::BeginTable("btns", 2, ImGuiTableFlags_SizingFixedFit)) {
+                for (int b = 0; b < 12; b++) {
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(PAD_NAMES[b]);
+                    ImGui::TableNextColumn();
+                    std::string cur = padAction(b);
+                    ImGui::PushID(b);
+                    ImGui::SetNextItemWidth(280);
+                    if (ImGui::BeginCombo("##a", actionLabel(cur).c_str(), ImGuiComboFlags_HeightLarge)) {
+                        for (auto& a : acts) {
+                            bool sel = a == cur;
+                            if (ImGui::Selectable(actionLabel(a).c_str(), sel)) {
+                                if (padHeld[b]) padButton(b, false);
+                                settings.set("btn_" + std::string(prof->family) + "_" + std::to_string(b), a);
+                            }
+                            if (sel) ImGui::SetItemDefaultFocus();
+                        }
+                        ImGui::EndCombo();
+                    }
+                    ImGui::PopID();
+                }
+                ImGui::EndTable();
+            }
+            if (ImGui::Button("Restore Defaults")) {
+                for (int b = 0; b < 12; b++) { if (padHeld[b]) padButton(b, false); settings.set("btn_" + std::string(prof->family) + "_" + std::to_string(b), ""); }
+                toast("Buttons restored to defaults");
+            }
+        }
+        ImGui::End();
+    }
+
+    if (showCatalog && prof && m) {
+        ImGui::SetNextWindowPos(centre, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+        ImGui::SetNextWindowSize(ImVec2(460, 420), ImGuiCond_Appearing);
+        std::string title = (catalog.title.empty() ? std::string("Disk") : catalog.title) + "###catalog";
+        if (ImGui::Begin(title.c_str(), &showCatalog)) {
+            ImGui::TextDisabled("Pick a program to type what loads and runs it.");
+            if (ImGui::BeginTable("files", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp)) {
+                for (size_t i = 0; i < catalog.entries.size(); i++) {
+                    const media::Entry& e = catalog.entries[i];
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ImGui::PushID(int(i));
+                    if (!e.runnable) ImGui::BeginDisabled();
+                    if (ImGui::Selectable(e.name.c_str(), false, ImGuiSelectableFlags_SpanAllColumns)) {
+                        std::string shown = e.command;
+                        while (!shown.empty() && shown.back() == '\n') shown.pop_back();
+                        for (size_t p; (p = shown.find('\n')) != std::string::npos;) shown.replace(p, 1, " : ");
+                        startTyping(e.command);
+                        toast(shown);
+                        showCatalog = false;
+                    }
+                    if (!e.runnable) ImGui::EndDisabled();
+                    ImGui::PopID();
+                    ImGui::TableNextColumn();
+                    ImGui::TextDisabled("%s", e.runnable ? e.kind.c_str() : (e.kind + ", not runnable").c_str());
+                }
+                ImGui::EndTable();
+            }
+        }
+        ImGui::End();
+    }
+
+    if (showRoms && prof) {
+        ImGui::SetNextWindowPos(centre, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+        ImGui::SetNextWindowSize(ImVec2(560, 0), ImGuiCond_Appearing);
+        std::string title = std::string(prof->familyName) + " ROM files###roms";
+        if (ImGui::Begin(title.c_str(), &showRoms, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("Your own copy of a file is used first, then the one built in, then a free replacement.");
+            if (ImGui::BeginTable("roms", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit)) {
+                std::vector<std::string> names;
+                for (const char* const* r = prof->roms; *r; r++) names.push_back(*r);
+                if (std::string(prof->family) == "apple2") names.push_back("apple2c.rom");     // the //c's own 16K ROM, not built in
+                for (const std::string& name : names) {
+                    Bytes b;
+                    bool chosenFree = settings.geti("c64FreeRoms", 0) && name.rfind("c64-", 0) == 0 && name != "c64-1541.rom";
+                    bool mine = readFile(userRomDir + name, b);
+                    const char* src = mine && downloadable(name) ? "downloaded"
+                        : mine ? "yours"
+                        : chosenFree ? "Open ROMs (chosen)"
+                        : readFile(bundleDir + "roms/" + name, b) ? "built in"
+                        : (freeRom(name) && (readFile(bundleDir + "roms/" + freeRom(name), b) || readFile(userRomDir + freeRom(name), b))) ? "free replacement"
+                        : name == "apple2c.rom" ? "not installed (for the //c)" : optionalRom(name) ? "not needed" : "MISSING";
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn(); ImGui::TextUnformatted(name.c_str());
+                    ImGui::TableNextColumn(); ImGui::TextUnformatted(src);
+                    ImGui::TableNextColumn();
+                    ImGui::PushID(name.c_str());
+                    if (ImGui::SmallButton("Choose...")) {
+                        pendingRomName = name;
+                        kbShowOpenFileDialog([](void* ud, const char* const* list, int) {
+                            if (list && list[0]) static_cast<DialogResult*>(ud)->put(DLG_ROM, list[0]);
+                        }, &dialogs, win, nullptr, 0, nullptr, false);
+                    }
+                    std::vector<std::string> free;
+                    if (std::string(src) == "MISSING") free = freeDownloads({name});
+                    if (!free.empty()) {
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton(downloading ? "Downloading..." : "Download free")) downloadFree(free, name.rfind("c64-", 0) == 0);
+                    }
+                    if (std::string(src) == "yours") {
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton("Remove mine")) { SDL_RemovePath((userRomDir + name).c_str()); restart(); }
+                    }
+                    ImGui::PopID();
+                }
+                ImGui::EndTable();
+            }
+            ImGui::TextDisabled("Folder: %s", userRomDir.c_str());
+        }
+        ImGui::End();
+    }
+
+    if (showType && prof) {
+        ImGui::SetNextWindowPos(centre, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+        ImGui::SetNextWindowSize(ImVec2(520, 300), ImGuiCond_Appearing);
+        if (ImGui::Begin("Type text", &showType)) {
+            ImGui::TextWrapped("Typed into the %s as if on its keyboard (a BASIC listing, a command...).", findModel(prof, model)->name);
+            ImGui::InputTextMultiline("##text", typeBuf, sizeof typeBuf, ImVec2(-1, -ImGui::GetFrameHeightWithSpacing()));
+            if (ImGui::Button("Type")) { startTyping(typeBuf); showType = false; }
+            ImGui::SameLine();
+            if (ImGui::Button("Clear")) typeBuf[0] = 0;
+        }
+        ImGui::End();
+    }
+
+    if (showModemHelp && prof) {
+        ImGui::SetNextWindowPos(centre, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+        ImGui::SetNextWindowSize(ImVec2(520, 0), ImGuiCond_Appearing);
+        if (ImGui::Begin("WiFi modem", &showModemHelp)) {
+            ImGui::TextWrapped("Like the serial-to-WiFi boxes for real retro computers: the %s's serial port talks to a "
+                "Hayes-style modem that connects over the internet.", prof->familyName);
+            ImGui::Spacing();
+            ImGui::TextWrapped("In a terminal program type ATDT host:port (port 23 if left out) to connect, ATDS 1 to dial "
+                "phonebook entry 1, +++ to get back to the modem, ATH to hang up, ATI for help and the phonebook.");
+            ImGui::Spacing();
+            ImGui::TextWrapped("Or dial from the phonebook in the menu while the terminal program is running.");
+        }
+        ImGui::End();
+    }
+    if (showAddEntry) {
+        ImGui::SetNextWindowPos(centre, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+        if (ImGui::Begin("Add to the phonebook", &showAddEntry, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::InputText("Name", entryName, sizeof entryName);
+            ImGui::InputText("Host", entryHost, sizeof entryHost);
+            ImGui::InputInt("Port", &entryPort);
+            if (ImGui::Button("Add") && entryHost[0]) {
+                modem.phonebook.push_back({entryName[0] ? entryName : entryHost, entryHost, entryPort});
+                savePhonebook();
+                entryName[0] = entryHost[0] = 0;
+                entryPort = 23;
+                showAddEntry = false;
+            }
+        }
+        ImGui::End();
+    }
+
+    if (showTtx) {
+        ImGui::SetNextWindowPos(centre, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+        ImGui::SetNextWindowSize(ImVec2(460, 0), ImGuiCond_Appearing);
+        if (ImGui::Begin("Teletext packet server", &showTtx)) {
+            ImGui::TextWrapped("Live teletext from a packet server (the TCP stream BeebEm takes, e.g. from a RetroBeeb Server or vbit2): host:port, channel 1 on that port, 2 on the next... Leave it empty to use capture files (.T42) only.");
+            ImGui::InputText("##ttx", ttxServer, sizeof ttxServer);
+            if (ImGui::Button("Save")) {
+                settings.set("teletextServer", ttxServer);
+                applyTeletext();
+                showTtx = false;
+            }
+        }
+        ImGui::End();
+    }
+    if (showAun) {
+        ImGui::SetNextWindowPos(centre, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+        ImGui::SetNextWindowSize(ImVec2(480, 320), ImGuiCond_Appearing);
+        if (ImGui::Begin("Remote stations (AUN)", &showAun)) {
+            ImGui::TextWrapped("One station a line: number, then host or address and optionally :port (e.g. 2 192.168.1.20:32768).");
+            ImGui::InputInt("This computer's UDP port", &aunPort);
+            ImGui::InputTextMultiline("##hosts", aunHosts, sizeof aunHosts, ImVec2(-1, -ImGui::GetFrameHeightWithSpacing()));
+            if (ImGui::Button("Save")) {
+                std::string h = aunHosts;
+                for (auto& c : h) if (c == '\n') c = ';';
+                settings.set("aunHosts", h);
+                settings.seti("aunPort", aunPort);
+                applyEconet();
+                showAun = false;
+            }
+        }
+        ImGui::End();
+    }
+    if (showEnetNew) {
+        ImGui::SetNextWindowPos(centre, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+        if (ImGui::Begin("New E-Net server Winchester", &showEnetNew, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::RadioButton("20 MB", &enetNewMb, 20); ImGui::SameLine();
+            ImGui::RadioButton("40 MB", &enetNewMb, 40); ImGui::SameLine();
+            ImGui::RadioButton("60 MB", &enetNewMb, 60);
+            ImGui::InputText("Manager's password (user 00)", enetPass, 5, ImGuiInputTextFlags_CharsUppercase);
+            if (ImGui::Button("Make it")) { newEnetDisk(enetNewMb, enetPass); showEnetNew = false; }
+        }
+        ImGui::End();
+    }
+    if (showMdfsTerm) {
+        std::string out;
+        ImGui::SetNextWindowPos(centre, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+        ImGui::SetNextWindowSize(ImVec2(640, 420), ImGuiCond_Appearing);
+        if (ImGui::Begin("MDFS serial terminal", &showMdfsTerm)) {
+            // each key typed in the box below goes straight to the serial port
+            static std::string pending;
+            static char line[64] = "";
+            ImGui::SetNextItemWidth(-1);
+            if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+            bool enter = ImGui::InputTextWithHint("##send", "type here: keys go to the box", line, sizeof line,
+                ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackEdit, [](ImGuiInputTextCallbackData* d) {
+                    pending.append(d->Buf, size_t(d->BufTextLen));
+                    d->DeleteChars(0, d->BufTextLen);
+                    return 0;
+                });
+            if (enter) { pending += '\r'; ImGui::SetKeyboardFocusHere(-1); }
+            if (ImGui::IsItemActive() && ImGui::IsKeyPressed(ImGuiKey_Backspace) && !line[0]) pending += '\x08';
+            if (ImGui::IsItemActive() && ImGui::IsKeyPressed(ImGuiKey_Escape)) pending += '\x1b';
+            std::string typed;
+            typed.swap(pending);
+            if (netsvc::mdfsTerminal(typed, out)) {
+                for (char c : out) {
+                    if (c == '\r') continue;
+                    if (c == '\x0c') { mdfsTermText.clear(); continue; }
+                    if (c == '\x08') { if (!mdfsTermText.empty()) mdfsTermText.pop_back(); continue; }
+                    mdfsTermText += c;
+                }
+                if (mdfsTermText.size() > 60000) mdfsTermText.erase(0, mdfsTermText.size() - 50000);
+            } else ImGui::TextDisabled("The MDFS box isn't running.");
+            ImGui::BeginChild("term", ImVec2(0, 0), ImGuiChildFlags_Borders);
+            ImGui::TextUnformatted(mdfsTermText.c_str());
+            if (!out.empty()) ImGui::SetScrollHereY(1.0f);
+            ImGui::EndChild();
+        }
+        ImGui::End();
+    }
+
+    if (showAbout) {
+        ImGui::SetNextWindowPos(centre, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+        if (ImGui::Begin("About " APP_NAME, &showAbout, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::Text(APP_NAME " %s", KILOBYTE_VERSION);
+#ifdef KB_RETROBEEB
+            ImGui::Text("An emulator of the BBC Micro and the computers built round it.");
+            ImGui::Separator();
+            ImGui::TextUnformatted(
+                "Computers: BBC Micro Model A, B, B+ and B+ 128; BBC Master 128 and Master Compact;\n"
+                "Acorn Cambridge Workstation (32016, Panos); Torch CF240 (Z80, CPN).\n"
+                "Second processors: 6502; 32016 (Panos); Z80 (CP/M, ZNOS); 80186 (Master 512, DOS Plus); Torch Z80.\n"
+                "Expansions: Econet (to a RetroBeeb Server over AUN), Teletext Adapter, sideways ROMs,\n"
+                "SCSI hard disc, WiFi modem.\n"
+                "Files: SSD, DSD, ADF, ADL, IMD discs; UEF tapes; HDF hard discs; T42 teletext; ROM.");
+            ImGui::Separator();
+#else
+            ImGui::Text("An emulator of classic home computers.");
+#endif
+            ImGui::Text("(c) 2026 Pete Walton. Made using AI from Claude.");
+            ImGui::Text("Free software under the GNU GPL v3 or later.");
+            ImGui::Text("%s", APP_SITE);
+        }
+        ImGui::End();
+    }
+
+    if (showLicences) {
+        ImGui::SetNextWindowPos(centre, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+        ImGui::SetNextWindowSize(ImVec2(vp->Size.x * 0.8f, vp->Size.y * 0.8f), ImGuiCond_Appearing);
+        if (ImGui::Begin("Open-source licences", &showLicences)) ImGui::TextUnformatted(licenceText.c_str(), licenceText.c_str() + licenceText.size());
+        ImGui::End();
+    }
+
+    if (!toastText.empty() && SDL_GetTicks() < toastUntil) {
+        ImGui::SetNextWindowPos(ImVec2(vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y - 24), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+        ImGui::SetNextWindowBgAlpha(0.75f);
+        ImGui::Begin("##toast", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs |
+            ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings);
+        ImGui::TextUnformatted(toastText.c_str());
+        ImGui::End();
+    }
+}
+
+// ------------------------------------------------------------------ on-screen keyboard
+
+bool App::keyboardShown() {
+    int osk = settings.geti("osk", 2);
+    return prof && (osk == 1 || (osk == 2 && !SDL_HasKeyboard()));
+}
+
+const GenLayout* App::keyboardLayout() {
+    const GenModelLayout* ml = findLayouts(prof, model);
+    if (!ml) return nullptr;
+    bool full = settings.geti("oskFull_" + std::string(prof->family), 1);
+    return (full && ml->full) ? ml->full : ml->compact ? ml->compact : ml->full;
+}
+
+void App::kbRelease() {
+    if (m) {
+        for (int c : kbHeldCodes) netsvc::setKey(m, c, false);
+        for (int c : kbLatched) netsvc::setKey(m, c, false);
+    }
+    kbHeldCodes.clear();
+    kbLatched.clear();
+    kbLocked.clear();
+    kbPressed = -1;
+}
+
+static ImU32 argb(unsigned c) { return IM_COL32((c >> 16) & 255, (c >> 8) & 255, c & 255, (c >> 24) & 255); }
+
+// The machine's own keyboard (from the Android app's layouts), drawn along
+// the bottom of the window and played with the mouse or a finger. Shift-type
+// keys latch on a tap, lock on a second and let go on a third.
+// Android's control panel: a row of buttons above the keyboard (Games, the
+// tape, quick save and load, reset, the keyboard's layout, the trackpad, the
+// joystick, hiding the keys), with the game, the tape and the battery under it.
+void App::drawToolbar() {
+    if (!toolbarShown()) return;
+    ImGuiIO& io = ImGui::GetIO();
+    float fs = ImGui::GetFontSize(), btnH = fs * 2.2f, infoH = fs * 1.5f, pad = fs * 0.3f;
+    float h = btnH + infoH + pad * 2;
+    float y = io.DisplaySize.y - kbHeight - h - (kbHeight > 0 ? 0 : insetB);
+    ImGui::SetNextWindowPos(ImVec2(0, y));
+    ImGui::SetNextWindowSize(ImVec2(io.DisplaySize.x, h + (kbHeight > 0 ? 0 : insetB)));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(insetL + pad, pad));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyle().Colors[ImGuiCol_MenuBarBg]);
+    ImGui::Begin("##toolbar", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                 ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoScrollWithMouse);
+    // the buttons for this computer
+    struct B { std::string label; std::function<void()> act; bool on = false; };
+    std::vector<B> bs;
+    bs.push_back({"Open", [this] { showGames = true; }});
+    bool tapes = false;
+    for (const char* const* t = prof->fileTypes; t && *t; t++)
+        for (const char* x : {"tap", "tzx", "cdt", "uef", "cas", "t64", "csw", "pzx", "p", "wav"}) if (std::string(*t) == x) tapes = true;
+    if (tapes) bs.push_back({"Tape", [this] { if (m && m->tapeLoaded()) m->tapePlay(!m->tapePlaying()); else toast("No tape in"); }, m && m->tapePlaying()});
+    bs.push_back({"Save", [this] { saveState(); }});
+    bs.push_back({"Load", [this] { loadState(); }});
+    bs.push_back({"Reset", [this] { if (m) { m->reset(); toast("Reset"); } }});
+    const GenModelLayout* ml = findLayouts(prof, model);
+    if (ml && ml->compact && ml->full && !trackpadWanted())
+        bs.push_back({"Layout", [this] { kbRelease(); std::string k = "oskFull_" + std::string(prof->family); settings.seti(k, !settings.geti(k, 1)); }});
+    if (prof->hasMouse) bs.push_back({trackpadWanted() ? "Keys" : "Pad", [this] {
+        kbRelease(); std::string k = "trackpad_" + std::string(prof->family); settings.seti(k, !settings.geti(k, 0)); }});
+    int joys = 0;
+    while (prof->joysticks[joys].label) joys++;
+    if (joys > 1) {
+        // the joystick's short name; tapping moves on to the next kind
+        std::string j = prof->joysticks[joystickType()].label;
+        j = j.substr(0, std::min(j.find_first_of(" (/"), size_t(5)));
+        bs.push_back({j, [this, joys] { releaseKeys(); settings.seti("joy_" + std::string(prof->family), (joystickType() + 1) % joys); toast(std::string("Joystick: ") + prof->joysticks[joystickType()].label); }});
+    }
+    bool shown = keyboardShown() || trackpadShown;
+    bs.push_back({shown ? "Hide" : "Keys", [this, shown] { kbRelease(); settings.seti("osk", shown ? 0 : 1); }});
+    float gap = pad, w = (io.DisplaySize.x - insetL - insetR - pad * 2 - gap * float(bs.size() - 1)) / float(bs.size());
+    // smaller text where the buttons are narrow (a phone held upright)
+    float widest = 0;
+    for (auto& b : bs) widest = std::max(widest, ImGui::CalcTextSize(b.label.c_str()).x);
+    float k = std::min(1.0f, (w - fs * 0.5f) / std::max(widest, 1.0f));
+    ImGui::SetWindowFontScale(std::max(k, 0.7f));
+    for (size_t i = 0; i < bs.size(); i++) {
+        if (i) ImGui::SameLine(0, gap);
+        ImGui::PushID(int(i));
+        if (bs[i].on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_ButtonActive]);
+        if (ImGui::Button(bs[i].label.c_str(), ImVec2(w, btnH))) bs[i].act();
+        if (bs[i].on) ImGui::PopStyleColor();
+        ImGui::PopID();
+    }
+    ImGui::SetWindowFontScale(1);
+    // the game, the tape and the battery
+    std::string info = gamePath.empty() ? std::string(prof->familyName) : baseName(gamePath);
+    if (m && m->tapeLoaded()) info += m->tapePlaying() ? "   Tape playing" : "   Tape stopped";
+    int secs = -1, pct = -1;
+    SDL_PowerState ps = SDL_GetPowerInfo(&secs, &pct);
+    if (pct >= 0 && ps != SDL_POWERSTATE_NO_BATTERY && ps != SDL_POWERSTATE_UNKNOWN) {
+        info += "   Battery " + std::to_string(pct) + "%";
+        if (ps == SDL_POWERSTATE_CHARGING) info += ", charging";
+        else if (secs > 0) info += ", " + std::to_string(secs / 3600) + "h " + std::to_string(secs / 60 % 60) + "m left";
+    }
+    float tw = ImGui::CalcTextSize(info.c_str()).x;
+    ImGui::SetCursorPos(ImVec2(std::max(pad, (io.DisplaySize.x - tw) / 2), pad + btnH + (infoH - ImGui::GetTextLineHeight()) / 2));
+    ImGui::TextDisabled("%s", info.c_str());
+    ImGui::End();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(3);
+    kbHeight += h + (kbHeight > 0 ? 0 : insetB);
+}
+
+// Android's trackpad for mouse computers: slide a finger to move the
+// pointer, tap to click, and two buttons under it to hold.
+void App::drawTrackpad(float y0, float h) {
+    ImGuiIO& io = ImGui::GetIO();
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    float fs = ImGui::GetFontSize(), pad = fs * 0.5f, btnH = fs * 3;
+    float x0 = insetL + pad, x1 = io.DisplaySize.x - insetR - pad;
+    ImVec4 bg = ImGui::GetStyle().Colors[ImGuiCol_WindowBg];
+    dl->AddRectFilled(ImVec2(0, y0), ImVec2(io.DisplaySize.x, io.DisplaySize.y), ImGui::ColorConvertFloat4ToU32(bg));
+    ImVec2 p0(x0, y0 + pad), p1(x1, y0 + h - btnH - pad * 2);
+    dl->AddRectFilled(p0, p1, ImGui::GetColorU32(ImGuiCol_FrameBg), fs * 0.6f);
+    const char* hint = "Slide to move, tap to click";
+    ImVec2 hs = ImGui::CalcTextSize(hint);
+    dl->AddText(ImVec2((p0.x + p1.x - hs.x) / 2, (p0.y + p1.y - hs.y) / 2), ImGui::GetColorU32(ImGuiCol_TextDisabled), hint);
+    float bw = (x1 - x0 - pad) / 2, by = p1.y + pad;
+    ImVec2 l0(x0, by), l1(x0 + bw, by + btnH), r0(x0 + bw + pad, by), r1(x1, by + btnH);
+    bool free = !ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow) && !ImGui::IsAnyItemActive();
+    auto in = [&](ImVec2 a, ImVec2 b) { return io.MousePos.x >= a.x && io.MousePos.x < b.x && io.MousePos.y >= a.y && io.MousePos.y < b.y; };
+    // the buttons, held while pressed
+    int held = 0;
+    if (io.MouseDown[0] && free && !trackTouch) {
+        if (in(l0, l1)) held |= 1;
+        if (in(r0, r1)) held |= 2;
+    }
+    trackButtons = held;
+    if (trackClick > 0 && --trackClick == 0) {}
+    if (trackClick > 0) trackButtons |= 1;
+    for (int i = 0; i < 2; i++) {
+        ImVec2 a = i ? r0 : l0, b = i ? r1 : l1;
+        dl->AddRectFilled(a, b, ImGui::GetColorU32((held >> i) & 1 ? ImGuiCol_ButtonActive : ImGuiCol_Button), fs * 0.4f);
+        const char* t = i ? "Right" : "Left";
+        ImVec2 ts = ImGui::CalcTextSize(t);
+        dl->AddText(ImVec2((a.x + b.x - ts.x) / 2, (a.y + b.y - ts.y) / 2), ImGui::GetColorU32(ImGuiCol_Text), t);
+    }
+    // the pad: moves while a finger is on it; a short still touch clicks
+    if (ImGui::IsMouseClicked(0) && free && in(p0, p1)) { trackTouch = true; trackStart = SDL_GetTicks(); trackMoved = 0; }
+    if (trackTouch) {
+        if (io.MouseDown[0]) {
+            float sp = 1.6f;
+            mouseDx += io.MouseDelta.x * sp;
+            mouseDy += io.MouseDelta.y * sp;
+            trackMoved += std::fabs(io.MouseDelta.x) + std::fabs(io.MouseDelta.y);
+        } else {
+            if (trackMoved < 8 && SDL_GetTicks() - trackStart < 300) trackClick = 4;
+            trackTouch = false;
+        }
+    }
+}
+
+void App::drawKeyboard(float top) {
+    (void)top;
+    kbHeight = 0;
+    trackpadShown = false;
+    if (trackpadWanted() && (keyboardShown() || toolbarShown())) {
+        ImGuiIO& io = ImGui::GetIO();
+        float h = std::min(io.DisplaySize.y * 0.34f, ImGui::GetFontSize() * 16) + insetB;
+        kbHeight = h;
+        trackpadShown = true;
+        drawTrackpad(io.DisplaySize.y - h, h - insetB);
+        return;
+    }
+    if (!keyboardShown()) { if (kbPressed >= 0 || !kbLatched.empty()) kbRelease(); return; }
+    const GenLayout* l = keyboardLayout();
+    if (!l || !m) return;
+    ImGuiIO& io = ImGui::GetIO();
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    float W = io.DisplaySize.x - insetL - insetR;
+
+    // rows: weights, and the grid of an aligned layout
+    std::vector<float> rowTotal(size_t(l->rows), 0);
+    for (const GenKeyDef* k = l->keys; k->row >= 0; k++) rowTotal[size_t(k->row)] += k->weight;
+    float maxTotal = *std::max_element(rowTotal.begin(), rowTotal.end());
+    std::vector<float> rowH(size_t(l->rows), 1.0f);
+    for (int r = 0; r < l->rows && l->rowHeights[r] > 0; r++) rowH[size_t(r)] = l->rowHeights[r];
+    float rowsTotal = 0;
+    for (float h : rowH) rowsTotal += h;
+    float pad = 6, brandH = 18;
+    float unit = (W - 2 * pad) / maxTotal;
+    float keyH = std::min(unit * 0.95f, (io.DisplaySize.y * 0.42f - brandH - 2 * pad) / rowsTotal);
+    kbHeight = rowsTotal * keyH + brandH + 2 * pad + insetB;
+    float y0 = io.DisplaySize.y - kbHeight;
+    GenTheme t = l->theme;
+    int ks = settings.geti("keyStyle", 0);
+    if (ks > 0 && ks < int(sizeof KEY_STYLES / sizeof *KEY_STYLES)) {
+        // one style for every computer; the name along the top stays
+        const KeyStyle& k = KEY_STYLES[ks];
+        t.caseColor = k.caseColor; t.key = k.key; t.label = k.label_; t.special = k.special; t.specialLabel = k.specialLabel;
+        t.function = k.function; t.functionLabel = k.functionLabel; t.keyword = k.keyword; t.symbol = k.symbol;
+        t.brandColor = k.brand; t.brandAccentColor = k.brandAccent;
+    }
+    dl->AddRectFilled(ImVec2(0, y0), ImVec2(io.DisplaySize.x, io.DisplaySize.y), argb(t.caseColor));
+    std::string brand = std::string(t.brand) + t.brandAccent;
+    if (!brand.empty()) {
+        dl->AddText(ImVec2(insetL + pad + 4, y0 + 2), argb(t.brandColor), t.brand);
+        dl->AddText(ImVec2(insetL + pad + 4 + ImGui::CalcTextSize(t.brand).x, y0 + 2), argb(t.brandAccentColor), t.brandAccent);
+    }
+
+    bool mouseIn = io.MousePos.y >= y0 && !ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow) && !mouseCaptured;
+    int hover = -1, idx = 0;
+    float y = y0 + brandH + pad;
+    int curRow = 0;
+    float x = insetL + pad;
+    float rowScale = 1;
+    auto startRow = [&](int r) {
+        float tot = rowTotal[size_t(r)];
+        rowScale = l->aligned ? 1.0f : maxTotal / std::max(tot, 0.001f);   // unaligned rows fill the width
+        x = insetL + pad;
+    };
+    startRow(0);
+    struct Placed { const GenKeyDef* k; ImVec2 a, b; };
+    std::vector<Placed> placed;
+    for (const GenKeyDef* k = l->keys; k->row >= 0; k++, idx++) {
+        if (k->row != curRow) { y += rowH[size_t(curRow)] * keyH; curRow = k->row; startRow(curRow); }
+        float w = k->weight * unit * rowScale;
+        ImVec2 a(x + 1.5f, y + 1.5f), b(x + w - 1.5f, y + rowH[size_t(curRow)] * keyH - 1.5f);
+        x += w;
+        if (k->code <= -1000) continue;
+        placed.push_back({k, a, b});
+        if (mouseIn && io.MousePos.x >= a.x && io.MousePos.x < b.x && io.MousePos.y >= a.y && io.MousePos.y < b.y) hover = int(placed.size()) - 1;
+    }
+
+    // press and release
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && hover >= 0) {
+        const GenKeyDef* k = placed[size_t(hover)].k;
+        if (k->modifier) {
+            if (!kbLatched.count(k->code)) { kbLatched.insert(k->code); netsvc::setKey(m, k->code, true); }
+            else if (!kbLocked.count(k->code)) kbLocked.insert(k->code);
+            else { kbLatched.erase(k->code); kbLocked.erase(k->code); netsvc::setKey(m, k->code, false); }
+        } else {
+            kbPressed = hover;
+            kbHeldCodes.clear();
+            if (k->shift >= 0) kbHeldCodes.push_back(k->shift);
+            kbHeldCodes.push_back(k->code);
+            for (int c : kbHeldCodes) netsvc::setKey(m, c, true);
+        }
+    }
+    if (kbPressed >= 0 && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+        for (auto it = kbHeldCodes.rbegin(); it != kbHeldCodes.rend(); ++it) netsvc::setKey(m, *it, false);
+        kbHeldCodes.clear();
+        kbPressed = -1;
+        // a latched shift applies to one key
+        for (auto it = kbLatched.begin(); it != kbLatched.end();) {
+            if (kbLocked.count(*it)) { ++it; continue; }
+            netsvc::setKey(m, *it, false);
+            it = kbLatched.erase(it);
+        }
+    }
+
+    float fontSize = std::clamp(keyH * 0.30f, 9.0f, 22.0f);
+    ImFont* font = ImGui::GetFont();
+    for (size_t i = 0; i < placed.size(); i++) {
+        const Placed& p = placed[i];
+        const GenKeyDef* k = p.k;
+        unsigned face = k->style == 1 ? t.special : k->style == 2 ? t.function : t.key;
+        unsigned ink = k->style == 1 ? t.specialLabel : k->style == 2 ? t.functionLabel : t.label;
+        bool down = int(i) == kbPressed || kbLatched.count(k->code);
+        ImU32 col = argb(face);
+        if (down) col = IM_COL32(255, 200, 60, 255);
+        else if (int(i) == hover) col = (col & 0xFF000000) | (((col & 0xFEFEFE) >> 1) + 0x404040);
+        dl->AddRectFilled(p.a, p.b, col, 4);
+        if (kbLocked.count(k->code)) dl->AddRect(p.a, p.b, IM_COL32(255, 80, 40, 255), 4.0f, ImDrawFlags_None, 2.0f);
+        std::string label = k->label;
+        float fs = label.size() > 3 ? fontSize * 0.75f : fontSize;
+        ImVec2 sz = font->CalcTextSizeA(fs, FLT_MAX, 0, label.c_str());
+        float cx = (p.a.x + p.b.x) * 0.5f, cy = (p.a.y + p.b.y) * 0.5f;
+        bool small = k->keyword[0] || k->symbol[0];
+        ImU32 inkCol = down ? IM_COL32(0, 0, 0, 255) : argb(ink);
+        dl->AddText(font, fs, ImVec2(cx - sz.x * 0.5f, small ? p.a.y + 3 : cy - sz.y * 0.5f), inkCol, label.c_str());
+        if (k->keyword[0]) {
+            float ks = fontSize * 0.55f;
+            ImVec2 ksz = font->CalcTextSizeA(ks, FLT_MAX, 0, k->keyword);
+            dl->AddText(font, ks, ImVec2(cx - ksz.x * 0.5f, p.b.y - ksz.y - 2), argb(t.keyword), k->keyword);
+        }
+        if (k->symbol[0]) {
+            float ss = fontSize * 0.6f;
+            ImVec2 ssz = font->CalcTextSizeA(ss, FLT_MAX, 0, k->symbol);
+            dl->AddText(font, ss, ImVec2(p.b.x - ssz.x - 3, p.a.y + 2), argb(t.symbol), k->symbol);
+        }
+    }
+}
+
+// The picture with the screen effects of the Android app's ScreenView:
+// monitor colour, flicker reduction (each frame mixed with the one before),
+// sharp/fit/stretch sizing, a curved tube with darker corners, glow,
+// scanlines and an aperture-grille shadow mask.
+void App::drawScreen(float top) {
+    if (!m || pixels.empty()) return;
+    int w = m->width(), h = m->height();
+    if (size_t(w) * size_t(h) != pixels.size()) return;
+    std::string fam = prof->family;
+    if (!tex || w != texW || h != texH) {
+        if (tex) SDL_DestroyTexture(tex);
+        if (glowTex) SDL_DestroyTexture(glowTex);
+        if (scanTex) SDL_DestroyTexture(scanTex);
+        tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
+        SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_NONE);
+        glowTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, std::max(1, w / 5), std::max(1, h / 5));
+        SDL_SetTextureBlendMode(glowTex, SDL_BLENDMODE_ADD);
+        SDL_SetTextureAlphaMod(glowTex, 120);
+        SDL_SetTextureScaleMode(glowTex, SDL_SCALEMODE_LINEAR);
+        // scanlines for the curved tube: a dark row in every three
+        scanTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, 1, h * 3);
+        std::vector<uint32_t> sl(size_t(h) * 3, 0);
+        for (int y = 0; y < h; y++) sl[size_t(y) * 3 + 2] = 0x66000000;
+        SDL_UpdateTexture(scanTex, nullptr, sl.data(), 4);
+        SDL_SetTextureBlendMode(scanTex, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(scanTex, SDL_SCALEMODE_LINEAR);
+        texW = w; texH = h;
+        previous.clear();
+    }
+    if (!maskTex) {
+        maskTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, 3, 1);
+        const uint32_t stripes[3] = {0xFFFF9696, 0xFF96FF96, 0xFF9696FF};
+        SDL_UpdateTexture(maskTex, nullptr, stripes, 12);
+        SDL_SetTextureBlendMode(maskTex, SDL_BLENDMODE_MUL);
+        SDL_SetTextureScaleMode(maskTex, SDL_SCALEMODE_NEAREST);
+    }
+    bool curve = settings.geti("curvedScreen", 0), glow = settings.geti("glow", 0);
+    bool scan = settings.geti("scanlines", 0), mask = settings.geti("shadowMask", 0);
+    int scaleMode = settings.geti("scale", 1);        // 0 sharp, 1 fit, 2 stretch
+
+    // the frame: blended with the last one, in the monitor's colour
+    const uint32_t* out = pixels.data();
+    size_t n = pixels.size();
+    if (settings.geti("blend_" + fam, fam == "vic20")) {
+        if (previous.size() != n) previous = pixels;
+        shown.resize(n);
+        for (size_t i = 0; i < n; i++) {
+            uint32_t a = pixels[i], b = previous[i];
+            shown[i] = (((a & 0xFEFEFE) >> 1) + ((b & 0xFEFEFE) >> 1)) | 0xFF000000u;
+            previous[i] = a;
+        }
+        out = shown.data();
+    } else previous.clear();
+    const MonitorColour& mon = MONITORS[monitorIndex()];
+    if (mon.r || mon.g || mon.b) {
+        if (out != shown.data()) { shown.assign(pixels.begin(), pixels.end()); out = shown.data(); }
+        for (size_t i = 0; i < n; i++) {
+            uint32_t c = shown[i];
+            float l = (0.299f * float((c >> 16) & 255) + 0.587f * float((c >> 8) & 255) + 0.114f * float(c & 255)) * 1.25f;
+            auto ch = [&](float k) { float v = l * k; return uint32_t(v > 255 ? 255 : v); };
+            shown[i] = 0xFF000000u | ch(mon.r) << 16 | ch(mon.g) << 8 | ch(mon.b);
+        }
+    }
+    SDL_UpdateTexture(tex, nullptr, out, w * 4);
+
+    int area[4] = {0, 0, w, h};
+    if (!settings.geti("border", 1)) m->displayArea(area);
+    if (area[2] <= 0 || area[3] <= 0 || area[0] + area[2] > w || area[1] + area[3] > h) { area[0] = area[1] = 0; area[2] = w; area[3] = h; }
+    SDL_FRect src = {float(area[0]), float(area[1]), float(area[2]), float(area[3])};
+    int ww, wh;
+    SDL_GetWindowSize(win, &ww, &wh);
+    if (top < insetT) top = insetT;
+    float availW = float(ww) - insetL - insetR, availH = float(wh) - top - (kbHeight > 0 ? kbHeight : insetB);
+    float picW = src.w * float(m->pixelAspect()), picH = src.h;
+    SDL_FRect dst;
+    bool sharp = false;
+    if (scaleMode == 2) dst = {insetL, top, availW, availH};
+    else {
+        float s = std::min(availW / picW, availH / picH);
+        if (scaleMode == 0 && s >= 1) { s = std::floor(s); sharp = true; }
+        dst = {std::floor(insetL + (availW - picW * s) * 0.5f), std::floor(top + (availH - picH * s) * 0.5f), std::floor(picW * s), std::floor(picH * s)};
+    }
+    if (SDL_getenv("KILOBYTE_TEST")) {        // tests: say where the picture goes when that changes
+        static SDL_FRect last;
+        if (dst.x != last.x || dst.y != last.y || dst.w != last.w || dst.h != last.h) {
+            int ow, oh;
+            SDL_GetCurrentRenderOutputSize(ren, &ow, &oh);
+            float rsx, rsy;
+            SDL_GetRenderScale(ren, &rsx, &rsy);
+            SDL_Log("picture %.0f,%.0f %.0fx%.0f in %dx%d, top %.0f, keyboard %.0f, output %dx%d, scale %.2f,%.2f, display %.0fx%.0f fb %.2f",
+                    dst.x, dst.y, dst.w, dst.h, ww, wh, top, kbHeight, ow, oh, rsx, rsy, ImGui::GetIO().DisplaySize.x,
+                    ImGui::GetIO().DisplaySize.y, ImGui::GetIO().DisplayFramebufferScale.x);
+            last = dst;
+        }
+    }
+    bool smooth = settings.geti("smooth", 0) || curve;
+    (void)sharp;
+    SDL_SetTextureScaleMode(tex, smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_PIXELART);
+
+    // where the whole frame lands, so that src fills dst
+    float sx = dst.w / src.w, sy = dst.h / src.h;
+    SDL_FRect full = {dst.x - src.x * sx, dst.y - src.y * sy, float(w) * sx, float(h) * sy};
+
+    // the curved tube: a mesh over the whole frame, each point drawn in toward the middle
+    const int MW = 32, MH = 24;
+    std::vector<SDL_Vertex> mesh;
+    std::vector<int> idx;
+    if (curve) {
+        float cx = dst.x + dst.w / 2, cy = dst.y + dst.h / 2, hw = dst.w / 2, hh = dst.h / 2, k = 0.07f;
+        for (int y = 0; y <= MH; y++)
+            for (int x = 0; x <= MW; x++) {
+                float px = full.x + full.w * float(x) / MW, py = full.y + full.h * float(y) / MH;
+                float nx = (px - cx) / hw, ny = (py - cy) / hh;
+                SDL_Vertex v{};
+                v.position = {cx + nx / (1 + k * ny * ny) * hw, cy + ny / (1 + k * nx * nx) * hh};
+                v.color = {1, 1, 1, 1};
+                v.tex_coord = {float(x) / MW, float(y) / MH};
+                mesh.push_back(v);
+            }
+        for (int y = 0; y < MH; y++)
+            for (int x = 0; x < MW; x++) {
+                int a = y * (MW + 1) + x;
+                idx.insert(idx.end(), {a, a + 1, a + MW + 1, a + 1, a + MW + 2, a + MW + 1});
+            }
+    }
+    auto drawMesh = [&](SDL_Texture* t) {
+        if (!SDL_RenderGeometry(ren, t, mesh.data(), int(mesh.size()), idx.data(), int(idx.size()))) SDL_Log("geometry: %s", SDL_GetError());
+    };
+
+    // (in window points: SDL scales it to pixels itself)
+    SDL_Rect clip = {int(std::floor(dst.x)), int(std::floor(dst.y)), int(std::ceil(dst.w)), int(std::ceil(dst.h))};
+    SDL_SetRenderClipRect(ren, &clip);
+    if (curve) drawMesh(tex);
+    else SDL_RenderTexture(ren, tex, &src, &dst);
+
+    if (glow) {
+        // a small copy, a fifth of the size, added on top smoothed out
+        int gw = std::max(1, w / 5), gh = std::max(1, h / 5);
+        glowPixels.assign(size_t(gw) * gh, 0);
+        for (int y = 0; y < gh; y++)
+            for (int x = 0; x < gw; x++) {
+                uint32_t r = 0, g = 0, b = 0;
+                for (int yy = 0; yy < 5; yy++)
+                    for (int xx = 0; xx < 5; xx++) {
+                        uint32_t c = out[size_t(y * 5 + yy) * size_t(w) + size_t(x * 5 + xx)];
+                        r += (c >> 16) & 255; g += (c >> 8) & 255; b += c & 255;
+                    }
+                glowPixels[size_t(y) * gw + x] = 0xFF000000u | (r / 25) << 16 | (g / 25) << 8 | (b / 25);
+            }
+        SDL_UpdateTexture(glowTex, nullptr, glowPixels.data(), gw * 4);
+        if (curve) drawMesh(glowTex);
+        else SDL_RenderTexture(ren, glowTex, nullptr, &full);
+    }
+
+    if (scan) {
+        float lineH = dst.h / src.h;
+        if (lineH >= 2.5f) {
+            if (curve) drawMesh(scanTex);
+            else {
+                std::vector<SDL_FRect> rows;
+                for (int i = 0; i < int(src.h); i++) rows.push_back({dst.x, dst.y + lineH * (float(i) + 0.66f), dst.w, lineH * 0.34f});
+                SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+                SDL_SetRenderDrawColor(ren, 0, 0, 0, 0x55);
+                SDL_RenderFillRects(ren, rows.data(), int(rows.size()));
+            }
+        }
+    }
+
+    if (mask) {
+        // red, green and blue stripes multiplied over the picture, about one per device pixel
+        float ds = SDL_GetWindowDisplayScale(win);
+        if (ds <= 0) ds = 1;
+        float stripe = std::max(1.0f, ds * 0.8f) / ds;
+        SDL_RenderTextureTiled(ren, maskTex, nullptr, stripe, &dst);
+    }
+
+    if (curve) {
+        // darker towards the corners, and the corners rounded off
+        std::vector<SDL_Vertex> vg;
+        std::vector<int> vi;
+        float cx = dst.x + dst.w / 2, cy = dst.y + dst.h / 2, radius = std::max(dst.w, dst.h) * 0.75f;
+        const int GW = 16, GH = 12;
+        for (int y = 0; y <= GH; y++)
+            for (int x = 0; x <= GW; x++) {
+                float px = dst.x + dst.w * float(x) / GW, py = dst.y + dst.h * float(y) / GH;
+                float t = std::sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy)) / radius;
+                float a = t <= 0.6f ? 0 : std::min(1.0f, (t - 0.6f) / 0.4f) * float(0x70) / 255;
+                SDL_Vertex v{};
+                v.position = {px, py};
+                v.color = {0, 0, 0, a};
+                vg.push_back(v);
+            }
+        for (int y = 0; y < GH; y++)
+            for (int x = 0; x < GW; x++) {
+                int a = y * (GW + 1) + x;
+                vi.insert(vi.end(), {a, a + 1, a + GW + 1, a + 1, a + GW + 2, a + GW + 1});
+            }
+        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);     // (untextured geometry blends as the drawing colour does)
+        SDL_RenderGeometry(ren, nullptr, vg.data(), int(vg.size()), vi.data(), int(vi.size()));
+        float r = std::min(dst.w, dst.h) * 0.045f;
+        std::vector<SDL_Vertex> cv;
+        auto corner = [&](float ox, float oy, float dx, float dy) {      // (ox, oy) the corner, (dx, dy) inwards
+            float ccx = ox + dx * r, ccy = oy + dy * r;
+            const int N = 8;
+            for (int i = 0; i < N; i++) {
+                float a0 = float(i) / N * 1.5707963f, a1 = float(i + 1) / N * 1.5707963f;
+                SDL_FPoint p0 = {ccx - dx * r * std::cos(a0), ccy - dy * r * std::sin(a0)};
+                SDL_FPoint p1 = {ccx - dx * r * std::cos(a1), ccy - dy * r * std::sin(a1)};
+                for (SDL_FPoint p : {SDL_FPoint{ox, oy}, p0, p1}) { SDL_Vertex v{}; v.position = p; v.color = {0, 0, 0, 1}; cv.push_back(v); }
+            }
+        };
+        corner(dst.x, dst.y, 1, 1);
+        corner(dst.x + dst.w, dst.y, -1, 1);
+        corner(dst.x, dst.y + dst.h, 1, -1);
+        corner(dst.x + dst.w, dst.y + dst.h, -1, -1);
+        SDL_RenderGeometry(ren, nullptr, cv.data(), int(cv.size()), nullptr, 0);
+    }
+    SDL_SetRenderClipRect(ren, nullptr);
+}
+
+int App::monitorIndex() {
+    std::string k = settings.get("monitor_" + std::string(prof->family));
+    for (int i = 0; i < int(sizeof MONITORS / sizeof MONITORS[0]); i++) if (k == MONITORS[i].key) return i;
+    return 0;
+}
+
+// ------------------------------------------------------------------ main loop
+
+// Starting failed: say why on the console and, unless it's a test run, in a message box.
+static bool fatal(const char* what) {
+    std::string msg = std::string(what) + ": " + SDL_GetError();
+    SDL_Log("%s", msg.c_str());
+    fprintf(stderr, APP_NAME ": %s\n", msg.c_str());
+    if (!SDL_getenv("KILOBYTE_TEST")) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, APP_NAME " couldn't start", msg.c_str(), nullptr);
+    return false;
+}
+
+bool App::init() {
+    SDL_SetAppMetadata(APP_NAME, KILOBYTE_VERSION, APP_ID);
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) return fatal("SDL_Init");
+    const char* pref = SDL_GetPrefPath(APP_NAME, APP_NAME);
+    prefDir = pref ? pref : "./";
+    userRomDir = prefDir + "roms/";
+#ifdef KB_IOS
+    // where people can put ROMs from the Files app
+    if (const char* d = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS)) userRomDir = std::string(d) + "ROMs/";
+#endif
+    SDL_CreateDirectory(userRomDir.c_str());
+    const char* base = SDL_GetBasePath();
+    bundleDir = base ? base : "./";
+    settings.path = prefDir + "settings.ini";
+    settings.load();
+    loadPhonebook();
+    modemOn = settings.geti("modem", 0);
+    std::stringstream rs(settings.get("recent"));
+    for (std::string r; std::getline(rs, r, '\x1f');) if (!r.empty()) recent.push_back(r);
+
+    float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+    if (scale <= 0) scale = 1;
+#ifdef KB_IOS
+    scale = 1.4f;  // fingers, not a mouse pointer (sizes are in points)
+#endif
+    win = SDL_CreateWindow(APP_NAME, int(960 * scale), int(760 * scale), SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    if (!win) return fatal("SDL_CreateWindow");
+    if (const char* ws = SDL_getenv("KILOBYTE_WINDOW")) {     // tests: a window of this size in points ("756x1158")
+        int tw = 0, th = 0;
+        if (sscanf(ws, "%dx%d", &tw, &th) == 2 && tw > 0 && th > 0) SDL_SetWindowSize(win, tw, th);
+    }
+#ifndef __APPLE__
+    // (a Mac takes the app's icon from the bundle)
+    if (SDL_Surface* icon = SDL_CreateSurfaceFrom(64, 64, SDL_PIXELFORMAT_RGBA32, const_cast<uint8_t*>(ICON64), 64 * 4)) {
+        SDL_SetWindowIcon(win, icon);
+        SDL_DestroySurface(icon);
+    }
+#endif
+    ren = SDL_CreateRenderer(win, nullptr);
+    if (!ren) return fatal("SDL_CreateRenderer");
+    SDL_SetRenderVSync(ren, 1);
+
+    SDL_AudioSpec spec = {SDL_AUDIO_S16, 1, Machine::SAMPLE_RATE};
+    audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+    if (audio) SDL_ResumeAudioStreamDevice(audio);
+    else SDL_Log("No sound: %s", SDL_GetError());
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    applyLook(settings.geti("appLook", APP_FIRST_LOOK));
+    ImGuiStyle& style = ImGui::GetStyle();
+    style.ScaleAllSizes(scale);
+    style.FontScaleDpi = scale;
+    // DejaVu Sans: the keyboards' arrows, £ and the like (the built-in font is ASCII only)
+    std::string fontPath = bundleDir + "fonts/DejaVuSans.ttf";
+    if (SDL_GetPathInfo(fontPath.c_str(), nullptr)) io.Fonts->AddFontFromFileTTF(fontPath.c_str(), 15.0f);
+    {
+        int ww, wh, pw, ph;
+        SDL_GetWindowSize(win, &ww, &wh);
+        SDL_GetWindowSizeInPixels(win, &pw, &ph);
+        updateInsets();
+        SDL_Log(APP_NAME " %s: window %dx%d (%dx%d pixels), safe insets %.0f %.0f %.0f %.0f, renderer %s, keyboard %d",
+                KILOBYTE_VERSION, ww, wh, pw, ph, insetL, insetT, insetR, insetB, SDL_GetRendererName(ren), int(SDL_HasKeyboard()));
+    }
+    library.ren = ren;
+    library.win = win;
+    library.prefDir = prefDir;
+    library.openGame = [this](const std::string& p) { openPath(p); };
+    library.openOther = [this] { showGames = false; showOpenDialog(); };
+    library.toast = [this](const std::string& t) { toast(t); };
+    library.folderFor = [this](const std::string& fam) {
+        const GenProfile* p = findProfile(fam);
+        std::string def = documentsDir(p ? p->familyName : fam);
+#ifdef KB_IOS
+        return def;     // Kilobyte's own folder in the Files app
+#else
+        return settings.get("games_" + fam, def);
+#endif
+    };
+    library.setFolder = [this](const std::string& fam, const std::string& f) { settings.set("games_" + fam, f); };
+    library.geti = [this](const std::string& k, int d) { return settings.geti(k, d); };
+    library.seti = [this](const std::string& k, int v) { settings.seti(k, v); };
+    ImGui_ImplSDL3_InitForSDLRenderer(win, ren);
+    ImGui_ImplSDLRenderer3_Init(ren);
+
+#ifdef KB_MACOS
+    macInstallMenus([this] { return buildMenus(); }, [this] { showAbout = true; }, [this] { openLicences(); }, [this] { quit = true; });
+#endif
+    const GenProfile* p = findProfile(settings.get("family", APP_FIRST_FAMILY));
+    if (!p) p = findProfile(APP_FIRST_FAMILY);
+    switchTo(p, settings.geti("model_" + std::string(p->family), defaultModel(p)));
+    return true;
+}
+
+// For automated checks (KILOBYTE_TEST="frames;text;shot.bmp"): after the
+// given number of display frames, type the text ('|' is Return), then a
+// second wait, a screenshot and quit.
+struct TestScript {
+    int at = -1, frame = 0;
+    std::string text, shot, menu;
+    size_t typed = 0;
+    bool keyDown = false;
+};
+static TestScript testScript() {
+    TestScript t;
+    const char* s = SDL_getenv("KILOBYTE_TEST");
+    if (!s) return t;
+    std::stringstream ss(s);
+    std::string a;
+    std::getline(ss, a, ';'); t.at = atoi(a.c_str());
+    std::getline(ss, t.text, ';');
+    std::getline(ss, t.shot, ';');
+    std::getline(ss, t.menu, ';');      // menu items to choose first: "File/Hard disk (C:)/New Hard Disk/20 MB with FreeDOS", several joined with '+'
+    return t;
+}
+static void pushKey(char c, bool down) {
+    SDL_Event e{};
+    e.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+    e.key.down = down;
+    char l = char(tolower(uint8_t(c)));
+    if (c == '|') { e.key.key = SDLK_RETURN; e.key.scancode = SDL_SCANCODE_RETURN; }
+    else if (c == ' ') { e.key.key = SDLK_SPACE; e.key.scancode = SDL_SCANCODE_SPACE; }
+    else if (l >= 'a' && l <= 'z') { e.key.key = SDL_Keycode(l); e.key.scancode = SDL_Scancode(SDL_SCANCODE_A + (l - 'a')); }
+    else if (c >= '1' && c <= '9') { e.key.key = SDL_Keycode(c); e.key.scancode = SDL_Scancode(SDL_SCANCODE_1 + (c - '1')); }
+    else if (c == '0') { e.key.key = SDLK_0; e.key.scancode = SDL_SCANCODE_0; }
+    else return;
+    SDL_PushEvent(&e);
+}
+
+void App::run() {
+    TestScript test = testScript();
+    while (!quit) {
+        if (test.at >= 0) {
+            test.frame++;
+            int t0 = test.at, per = 6;
+            if (const char* click = SDL_getenv("KILOBYTE_CLICK")) {     // "x,y[,frame]": a click there (at frame 100 unless given)
+                float cx = float(atof(click)), cy = float(atof(strchr(click, ',') + 1));
+                const char* third = strchr(strchr(click, ',') + 1, ',');
+                int cf = third ? atoi(third + 1) : 100;
+                if (test.frame == cf || test.frame == cf + 10) {
+                    SDL_Event e{};
+                    e.type = SDL_EVENT_MOUSE_MOTION; e.motion.x = cx; e.motion.y = cy; e.motion.windowID = SDL_GetWindowID(win);
+                    SDL_PushEvent(&e);
+                    e = SDL_Event{};
+                    e.type = test.frame == cf ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+                    e.button.button = SDL_BUTTON_LEFT; e.button.down = test.frame == cf; e.button.x = cx; e.button.y = cy;
+                    e.button.windowID = SDL_GetWindowID(win);
+                    SDL_PushEvent(&e);
+                }
+            }
+            if (test.frame == (SDL_getenv("KILOBYTE_MENU_AT") ? atoi(SDL_getenv("KILOBYTE_MENU_AT")) : 30) && !test.menu.empty()) {
+                if (SDL_getenv("KILOBYTE_MENUCHECK")) {      // tests: items with the same name in one menu
+                    std::function<void(const std::vector<MenuNode>&, const std::string&)> check = [&](const std::vector<MenuNode>& level, const std::string& where) {
+                        std::set<std::string> seen;
+                        for (auto& n : level) {
+                            if (n.label.empty()) continue;
+                            if (!seen.insert(n.label).second) SDL_Log("test: twice in %s: %s", where.c_str(), n.label.c_str());
+                            check(n.children, where + "/" + n.label);
+                        }
+                    };
+                    check(buildMenus(), "");
+                }
+                // several items, one after another, joined with '+'
+                std::stringstream items(test.menu);
+                std::string item;
+                while (std::getline(items, item, '+')) {
+                    std::vector<MenuNode> nodes = buildMenus();
+                    std::stringstream ps(item);
+                    std::string part;
+                    const MenuNode* found = nullptr;
+                    const std::vector<MenuNode>* level = &nodes;
+                    while (std::getline(ps, part, '/')) {
+                        found = nullptr;
+                        for (auto& n : *level) if (n.label == part) found = &n;
+                        if (!found) break;
+                        level = &found->children;
+                    }
+                    if (found && found->action) found->action(); else SDL_Log("test: no menu item %s", item.c_str());
+                }
+            }
+            if (test.frame == 40 && SDL_getenv("KILOBYTE_DRIVE1") && m) insertInDrive(1, SDL_getenv("KILOBYTE_DRIVE1"));   // a file in drive B / DF1:
+            if (test.frame == t0 && !test.text.empty() && test.text[0] == '@') {   // "@text": typed by the typist
+                std::string t = test.text.substr(1);
+                for (auto& c : t) if (c == '|') c = '\n'; else if (c == '`') c = ';';   // ';' would end the field
+                startTyping(t);
+                test.typed = test.text.size();
+            }
+            if (test.frame >= t0 && test.typed < test.text.size() && (test.frame - t0) % per == 0) {
+                pushKey(test.text[test.typed], !test.keyDown);
+                if (test.keyDown) test.typed++;
+                test.keyDown = !test.keyDown;
+            }
+            if (test.typed >= test.text.size() && test.frame >= t0 + int(test.text.size()) * per * 2 + t0) {
+                if (SDL_Surface* sfc = SDL_RenderReadPixels(ren, nullptr)) {
+                    // no alpha channel: the App Store turns down screenshots that have one
+                    if (SDL_Surface* rgb = SDL_ConvertSurface(sfc, SDL_PIXELFORMAT_RGB24)) { SDL_SaveBMP(rgb, test.shot.c_str()); SDL_DestroySurface(rgb); }
+                    SDL_DestroySurface(sfc);
+                }
+                if (const char* raw = SDL_getenv("KILOBYTE_RAWSHOT"); raw && m && !pixels.empty()) {
+                    // the computer's own picture, border trimmed as the View setting has it, and its pixel aspect
+                    int area[4] = {0, 0, m->width(), m->height()};
+                    if (!settings.geti("border", 1)) m->displayArea(area);
+                    if (area[2] <= 0 || area[3] <= 0) { area[0] = area[1] = 0; area[2] = m->width(); area[3] = m->height(); }
+                    if (SDL_Surface* sfc = SDL_CreateSurfaceFrom(m->width(), m->height(), SDL_PIXELFORMAT_ARGB8888, pixels.data(), m->width() * 4)) {
+                        SDL_Surface* part = SDL_CreateSurface(area[2], area[3], SDL_PIXELFORMAT_ARGB8888);
+                        SDL_Rect r = {area[0], area[1], area[2], area[3]};
+                        SDL_BlitSurface(sfc, &r, part, nullptr);
+                        SDL_SaveBMP(part, raw);
+                        SDL_DestroySurface(part);
+                        SDL_DestroySurface(sfc);
+                    }
+                    printf("aspect %g\n", m->pixelAspect());
+                }
+                quit = true;
+            }
+        }
+        SDL_Event e;
+        while (SDL_PollEvent(&e)) {
+            ImGui_ImplSDL3_ProcessEvent(&e);
+            handleEvent(e);
+        }
+        for (auto& [purpose, path] : dialogs.take()) {
+            if (purpose == DLG_OPEN) {
+                std::string dir = path.substr(0, path.find_last_of("/\\") + 1);
+                settings.set("openDir", dir);
+                openPath(path);
+            } else if (purpose == DLG_ECONET_ZIP) {
+                installEconetZip(path);
+            } else if (purpose == DLG_SIDEWAYS && m) {
+                addSidewaysRom(path);
+            } else if (purpose > DLG_DRIVE && purpose < DLG_DRIVE + 4 && m) {
+                insertInDrive(purpose - DLG_DRIVE, path);
+            } else if (purpose == DLG_HD && m) {
+                if (attachHardDisk(path, true)) toast(baseName(path) + " is the hard disk");
+            } else if (purpose == DLG_MDFS_ROM) {
+                Bytes b;
+                if (readFile(path, b) && writeFileAtomic(userRomDir + "sj-mdfs103.rom", b)) { toast("MDFS boot ROM installed"); mdfsRunningKey = "-"; applyEconet(); }
+            } else if (purpose == DLG_MDFS_DISC) {
+                settings.set("mdfsDisc", path); mdfsRunningKey = "-"; applyEconet();
+            } else if (purpose == DLG_MDFS_HD) {
+                settings.set("mdfsHd", path); applyEconet();
+            } else if (purpose == DLG_ENET_HD) {
+                settings.set("enetDisk", path); applyEconet();
+            } else if (purpose == DLG_CD && m) {
+                insertCd(path);
+            } else if (purpose == DLG_ROM && !pendingRomName.empty()) {
+                Bytes b;
+                if (readFile(path, b) && writeFileAtomic(userRomDir + pendingRomName, b)) { toast("Using your " + pendingRomName); restart(); }
+                else toast("Couldn't use " + baseName(path));
+            }
+        }
+        if (SDL_GetWindowFlags(win) & SDL_WINDOW_MINIMIZED) { SDL_Delay(10); lastTick = 0; continue; }
+        runFrames();
+        writeBackDisk(false);
+        writeBackTape(false);
+        if (SDL_GetTicks() - lastHdFlush > 5000) { lastHdFlush = SDL_GetTicks(); flushHardDisk(); }
+
+        ImGui_ImplSDLRenderer3_NewFrame();
+        ImGui_ImplSDL3_NewFrame();
+        updateInsets();
+        kbRunMainThreadWork();     // downloads finished, box art matched
+        ImGui::NewFrame();
+        bool fs = !KB_TOUCH && (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN);
+        // in full screen the menu bar appears when the mouse is at the top
+        float mx, my;
+        SDL_GetMouseState(&mx, &my);
+        float top = 0;
+#ifndef KB_MACOS
+        bool menu = !fs || (!mouseCaptured && my < 40) || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId);
+        if (menu) { drawMenu(); top = fs ? 0 : insetT + ImGui::GetFrameHeight(); }
+#else
+        (void)fs; (void)my;
+#endif
+        drawKeyboard(top);
+        drawToolbar();
+        drawWindows();
+        ImGui::Render();
+        ImGuiIO& io = ImGui::GetIO();
+        SDL_SetRenderScale(ren, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
+        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+        SDL_RenderClear(ren);
+        drawScreen(top);
+        ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), ren);
+        SDL_RenderPresent(ren);
+    }
+}
+
+void App::shutdown() {
+    writeBackDisk(true);
+    saveSession();
+    writeBackTape(true);
+    netsvc::enetStop();
+    netsvc::mdfsStop();
+    netsvc::econetServe("");
+    netsvc::aun(0, 0, 0, "");
+    flushHardDisk();
+    delete m;
+    m = nullptr;
+    ImGui_ImplSDLRenderer3_Shutdown();
+    ImGui_ImplSDL3_Shutdown();
+    ImGui::DestroyContext();
+    if (pad) SDL_CloseGamepad(pad);
+    if (audio) SDL_DestroyAudioStream(audio);
+    if (tex) SDL_DestroyTexture(tex);
+    SDL_DestroyRenderer(ren);
+    SDL_DestroyWindow(win);
+    SDL_Quit();
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    App app;
+    if (!app.init()) return 1;
+    if (argc > 1) app.openPath(argv[1]);
+    app.run();
+    app.shutdown();
+    return 0;
+}
