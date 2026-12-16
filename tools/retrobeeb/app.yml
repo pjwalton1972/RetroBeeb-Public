@@ -270,7 +270,7 @@ jobs:
           | Linux (x86-64) | RetroBeeb-Linux-x86_64.deb | sudo apt install ./RetroBeeb-Linux-x86_64.deb, then start it from the menu or with retrobeeb. Or the AppImage or .tar.gz. |
           | Raspberry Pi 4 and 5 (64-bit) | RetroBeeb-Linux-arm64.deb | sudo apt install ./RetroBeeb-Linux-arm64.deb, then start it from the menu or with retrobeeb. |
           EOF
-          python3 tools/retrobeeb/release-upload.py "$TAG" --title "RetroBeeb $VER" --notes-file notes.md
+          python3 tools/retrobeeb/release-upload.py "$TAG" --title "RetroBeeb $VER" --notes-file notes.md --latest
       - name: Give the workspace back
         # (the container works as root: the runner's own user must be able to clear it for the next job)
         if: always()

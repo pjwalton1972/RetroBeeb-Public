@@ -4,7 +4,7 @@
 """Put build files straight onto a GitHub release, so CI needs no artifact
 storage (which counts against the account's quota; release files don't).
 
-  release-upload.py TAG [--title T] [--notes-file F] [--target SHA] [FILE...]
+  release-upload.py TAG [--title T] [--notes-file F] [--target SHA] [--latest] [FILE...]
 
 Makes the release if there isn't one (not marked latest), replaces any file
 of the same name already on it, and with --title or --notes-file sets those.
@@ -65,9 +65,13 @@ def main():
     a = sys.argv[1:]
     if not a:
         sys.exit(__doc__)
-    tag, title, notes, target, files = a[0], None, None, None, []
+    tag, title, notes, target, files, latest = a[0], None, None, None, [], False
     i = 1
     while i < len(a):
+        if a[i] == '--latest':
+            latest = True
+            i += 1
+            continue
         if a[i] in ('--title', '--notes-file', '--target'):
             v = a[i + 1]
             if a[i] == '--title':
@@ -86,6 +90,8 @@ def main():
         edit['name'] = title
     if notes is not None:
         edit['body'] = notes
+    if latest:
+        edit['make_latest'] = 'true'      # (the app's releases are the repository's latest, never the server's)
     if edit:
         st, r = call('PATCH', f'{API}/repos/{REPO}/releases/{rel["id"]}', edit)
         if st != 200:

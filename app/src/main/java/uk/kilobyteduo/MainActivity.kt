@@ -1151,7 +1151,13 @@ class MainActivity : Activity() {
             }
             if (prefs.bbcTeletext) items += MenuItem("Teletext server: ${prefs.teletextServer.ifEmpty { "none" }}") { teletextServerDialog() }
         }
-        if (profile === BbcProfile) items += MenuItem("Sideways ROMs: ${sidewaysRoms().size}…") { sidewaysRomMenu() }
+        if (profile === BbcProfile) items += MenuItem("Sideways ROMs: ${sidewaysRoms().count { swSetting(it).first }} on…") { sidewaysRomMenu() }
+        if (profile === BbcProfile && emu.getOption(NativeMachine.OPT_SIDEWAYS_RAM) >= 0)
+            items += MenuItem("Sideways RAM: " + if (prefs.bbcSidewaysRam) "64K, banks 4-7" else "none") {
+                prefs.bbcSidewaysRam = !prefs.bbcSidewaysRam
+                restartMachine()
+                toast(if (prefs.bbcSidewaysRam) "Sideways RAM fitted: 64K in banks 4-7 (*SRLOAD with DFS 2.26)" else "Sideways RAM removed")
+            }
         if (profile === BbcProfile || profile === AtomProfile || profile === ArchimedesProfile) {
             val st = prefs.econetStation(profile.family)
             items += MenuItem("Econet: " + (if (st == 0) "off" else "station $st") + "…") { econetMenu() }
@@ -1338,12 +1344,49 @@ class MainActivity : Activity() {
     private fun sidewaysDir() = File(filesDir, "sideways").apply { mkdirs() }
     private fun sidewaysRoms(): List<File> = sidewaysDir().listFiles()?.filter { it.isFile }?.sortedBy { it.name } ?: emptyList()
 
-    /** Fit the user's sideways ROMs into the BBC's free sockets (highest first), then start it again so the OS finds them. */
+    // Each ROM's switch and socket, a line each: file name, on (1 or 0), socket (-1 = the highest free).
+    private fun swConfig() = File(filesDir, "sideways.cfg")
+    private fun swSettings(): Map<String, Pair<Boolean, Int>> =
+        (if (swConfig().isFile) swConfig().readLines() else emptyList()).mapNotNull { l ->
+            val p = l.split('\t'); if (p.size < 3) null else p[0] to Pair(p[1] != "0", p[2].toIntOrNull() ?: -1)
+        }.toMap()
+    private fun swSetting(f: File) = swSettings()[f.name] ?: Pair(true, -1)
+    private fun setSwSetting(f: File, on: Boolean, socket: Int) {
+        val m = swSettings().toMutableMap()
+        m[f.name] = Pair(on, socket)
+        val names = sidewaysRoms().map { it.name }.toSet()
+        swConfig().writeText(m.filterKeys { it in names }.entries.joinToString("") { "${it.key}\t${if (it.value.first) 1 else 0}\t${it.value.second}\n" })
+    }
+
+    /** The banks that are RAM on the BBC as it is now. */
+    private fun ramBanks(): Set<Int> = when (emu.model) {
+        128, 129 -> (4..7).toSet()
+        4 -> setOf(0, 1, 12, 13)
+        else -> if (emu.getOption(NativeMachine.OPT_SIDEWAYS_RAM) == 1) (4..7).toSet() else emptySet()
+    }
+
+    private fun socketName(s: Int): String {
+        if (s < 0) return "the highest free socket"
+        if (s in ramBanks()) return "sideways RAM bank $s"
+        val master = emu.model == 128 || emu.model == 129
+        val what = if (master) when (s) { in 9..15 -> " (the Master's own ROMs)"; 8 -> " (the network ROM)"; else -> "" }
+            else when (s) { 15 -> " (BASIC)"; 14 -> " (the DFS)"; 13 -> " (ADFS, with a hard disc)"; 12 -> " (the network ROM, with Econet)"; else -> "" }
+        return "socket $s$what"
+    }
+
+    /**
+     * Fit the user's sideways ROMs that are switched on: the ones given a socket
+     * first (a RAM bank takes the ROM's image), the rest in the highest free
+     * sockets; then start the BBC again so the OS finds them.
+     */
     private fun applySidewaysRoms() {
         if (profile !== BbcProfile) return
-        val roms = sidewaysRoms()
+        val roms = sidewaysRoms().map { it to swSetting(it) }.filter { it.second.first }
         if (roms.isEmpty()) return
-        for (f in roms) emu.load(f.readBytes(), "rom", false)?.let { toast("${f.name.substringAfter('-')}: $it") }
+        for ((f, s) in roms.sortedBy { if (it.second.second >= 0) 0 else 1 }) {
+            emu.setOptionValue(NativeMachine.OPT_ROM_SOCKET, s.second)
+            emu.load(f.readBytes(), "rom", false)?.let { toast("${f.name.substringAfter('-')}: $it") }
+        }
         emu.reset()
     }
 
@@ -1785,24 +1828,53 @@ class MainActivity : Activity() {
         val roms = sidewaysRoms()
         val items = ArrayList<String>()
         items += "Add a ROM…"
-        roms.forEach { items += "Remove ${it.name.substringAfter('-')}" }
-        show(dialog().setTitle("Sideways ROMs (sockets 13 down; on the Master 3 down)")
+        roms.forEach { f ->
+            val (on, sock) = swSetting(f)
+            items += (if (on) "✓ " else "✗ ") + f.name.substringAfter('-') + ": " + (if (on) socketName(sock) else "off")
+        }
+        show(dialog().setTitle("Sideways ROMs")
             .setItems(items.toTypedArray()) { _, which ->
                 if (which == 0) browseFiles("Choose a sideways ROM (8K or 16K)") { files ->
                     for (f in files) {
                         val bytes = f.readBytes()
                         if (bytes.size != 8192 && bytes.size != 16384) { toast("${f.name} isn't an 8K or 16K ROM"); continue }
-                        File(sidewaysDir(), "%03d-%s".format(sidewaysRoms().size, f.name)).writeBytes(bytes)
+                        val n = (sidewaysRoms().maxOfOrNull { it.name.substringBefore('-').toIntOrNull() ?: 0 } ?: -1) + 1
+                        File(sidewaysDir(), "%03d-%s".format(n, f.name)).writeBytes(bytes)
                     }
                     restartMachine()
-                    toast("The BBC restarted with ${sidewaysRoms().size} sideways ROM(s)")
-                } else {
-                    roms[which - 1].delete()
-                    restartMachine()
-                    toast("Removed ${roms[which - 1].name.substringAfter('-')}")
-                }
+                    toast("The BBC restarted with ${sidewaysRoms().count { swSetting(it).first }} sideways ROM(s)")
+                } else ui.post { sidewaysRomOptions(roms[which - 1]) }
             }
             .setNegativeButton("Back") { _, _ -> ui.post { submenu("${profile.familyName} settings", ::computerItems) } })
+    }
+
+    private fun sidewaysRomOptions(f: File) {
+        val name = f.name.substringAfter('-')
+        val (on, sock) = swSetting(f)
+        val opts = arrayOf(if (on) "Turn off" else "Turn on", "Socket: ${socketName(sock)}…", "Remove")
+        show(dialog().setTitle(name)
+            .setItems(opts) { _, which ->
+                when (which) {
+                    0 -> { setSwSetting(f, !on, sock); restartMachine(); toast("$name turned ${if (on) "off" else "on"}"); ui.post { sidewaysRomMenu() } }
+                    1 -> ui.post { chooseSocket(f) }
+                    else -> { f.delete(); setSwSetting(f, true, -1); restartMachine(); toast("Removed $name"); ui.post { sidewaysRomMenu() } }
+                }
+            }
+            .setNegativeButton("Back") { _, _ -> ui.post { sidewaysRomMenu() } })
+    }
+
+    private fun chooseSocket(f: File) {
+        val name = f.name.substringAfter('-')
+        val sockets = listOf(-1) + (15 downTo 0)
+        show(dialog().setTitle("Socket for $name")
+            .setItems(sockets.map { if (it < 0) "Automatic: the highest free socket" else socketName(it).replaceFirstChar { c -> c.uppercase() } }.toTypedArray()) { _, which ->
+                val (on, _) = swSetting(f)
+                setSwSetting(f, on, sockets[which])
+                restartMachine()
+                toast("$name: ${socketName(sockets[which])}")
+                ui.post { sidewaysRomMenu() }
+            }
+            .setNegativeButton("Back") { _, _ -> ui.post { sidewaysRomOptions(f) } })
     }
 
     private fun installRom(name: String, bytes: ByteArray) {
@@ -2425,6 +2497,7 @@ class MainActivity : Activity() {
         if (profile === AmigaProfile) emu.setOption(NativeMachine.OPT_SECOND_DRIVE, prefs.amigaDf1)
         if (profile === BbcProfile) emu.setOptionValue(NativeMachine.OPT_SECOND_PROCESSOR, prefs.bbcCopro)
         if (profile === BbcProfile) {
+            emu.setOptionValue(NativeMachine.OPT_SIDEWAYS_RAM, if (prefs.bbcSidewaysRam) 1 else 0)
             emu.setOptionValue(NativeMachine.OPT_TELETEXT, if (prefs.bbcTeletext) 1 else 0)
             applyTeletextServer()
         }

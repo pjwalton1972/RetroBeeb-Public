@@ -89,6 +89,12 @@ private:
     uint8_t ram[0x8000];
     uint8_t os[0x4000];
     std::vector<uint8_t> romSlot[16];
+    // The user's sideways ROMs put in a socket they chose (ahead of the built-in
+    // ones there), and ROM images loaded into sideways RAM banks, put back at power-on.
+    std::vector<uint8_t> userRom[16], swImage[16];
+    bool swOn = false;                  // Model A, B and B+: 64K of sideways RAM in banks 4-7
+    int nextSocket = -1;                // (OPT_ROM_SOCKET)
+    int swBank(int b) const;            // the sideways RAM bank's index in swram, or -1
     uint8_t romSel = 0;
     bool dfsFitted = true;              // the disc ROM is fitted (off for tapes, so PAGE is &E00)
     uint8_t ttxFont[3 * 96 * 160];
@@ -197,7 +203,7 @@ private:
     uint8_t lynne[0x5000];                  // shadow screen RAM, &3000-&7FFF
     uint8_t andy[0x1000];                   // private RAM at &8000-&8FFF
     uint8_t hazel[0x2000];                  // filing system RAM at &C000-&DFFF
-    uint8_t swram[4][0x4000];               // sideways RAM, banks 4-7
+    uint8_t swram[4][0x4000];               // sideways RAM: banks 4-7 (Master, Compact, a Model B's board); the B+ 128's 0, 1, 12, 13
     uint8_t acccon = 0;
     uint8_t cmos[64], cmosDefault[64];
     int cmosAddr = 0;

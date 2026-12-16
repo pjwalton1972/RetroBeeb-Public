@@ -74,6 +74,8 @@ object NativeMachine {
     const val OPT_SECOND_PROCESSOR = 19  // BBC: the second processor, 0 none, 1 the 6502, 2 the 32016, 3 the Z80, 4 the Torch Z80, 5 the 80186 (resets); -1 when it can't be chosen
     const val OPT_SECOND_PROCESSORS = 20 // BBC, read-only: those whose ROMs are here, bit 0 the 6502, bit 1 the 32016, bit 2 the Z80, bit 3 the Torch, bit 4 the 80186
     const val OPT_TELETEXT = 21          // BBC: Acorn's Teletext Adapter fitted (resets); -1 when it can't be
+    const val OPT_SIDEWAYS_RAM = 22      // BBC Model A, B, B+: 64K of sideways RAM in banks 4-7 (resets); -1 on models with their own
+    const val OPT_ROM_SOCKET = 23        // BBC: the socket for the next sideways ROM loaded, -1 = the highest free
     const val OPT_SECOND_DRIVE = 18      // Amiga: an external DF1: drive (seen from the next reset)
 
     const val JOY_RIGHT = 1

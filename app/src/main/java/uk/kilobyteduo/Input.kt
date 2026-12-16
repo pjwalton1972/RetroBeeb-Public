@@ -175,6 +175,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("bbcTube", false)
         set(v) = sp.edit().putBoolean("bbcTube", v).apply()
     /** BBC: the second processor on the Tube: 0 none, 1 the 6502, 2 the 32016 (from the old on/off switch). */
+    /** BBC Model A, B and B+: a sideways RAM board, 64K in banks 4-7. */
+    var bbcSidewaysRam: Boolean
+        get() = sp.getBoolean("bbcSidewaysRam", false)
+        set(v) = sp.edit().putBoolean("bbcSidewaysRam", v).apply()
     var bbcCopro: Int
         get() = sp.getInt("bbcCopro", if (bbcTube) 1 else 0)
         set(v) = sp.edit().putInt("bbcCopro", v).apply()

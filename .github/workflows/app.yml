@@ -283,7 +283,7 @@ jobs:
 
           The BBC's ROMs aren't included: add your own copies from RetroBeeb's ROM files settings.
           EOF
-          python3 tools/retrobeeb/release-upload.py "$TAG" --title "RetroBeeb $VER" --notes-file notes.md
+          python3 tools/retrobeeb/release-upload.py "$TAG" --title "RetroBeeb $VER" --notes-file notes.md --latest
       - name: Give the workspace back
         # (the container works as root: the runner's own user must be able to clear it for the next job)
         if: always()

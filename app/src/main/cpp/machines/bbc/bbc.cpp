@@ -168,6 +168,8 @@ void Bbc::powerOn() {
     memset(ram, 0, sizeof ram);
     memset(lynne, 0, sizeof lynne); memset(andy, 0, sizeof andy); memset(hazel, 0, sizeof hazel);
     memset(swram, 0, sizeof swram);
+    for (int b = 0; b < 16; b++)                 // ROM images loaded into sideways RAM
+        if (!swImage[b].empty() && swBank(b) >= 0) memcpy(swram[swBank(b)], swImage[b].data(), 0x4000);
     memset(bpRam, 0, sizeof bpRam);
     i2c = I2c();
     memcpy(cmos, cmosDefault, sizeof cmos);
@@ -220,7 +222,15 @@ void Bbc::reset() {
     cpu.exact = true;
 }
 
+int Bbc::swBank(int b) const {
+    if (master) return b >= 4 && b <= 7 ? b - 4 : -1;
+    if (model == MODEL_BPLUS128) return bpSwram(b);
+    return swOn && !acw && b >= 4 && b <= 7 ? b - 4 : -1;
+}
+
 void Bbc::setOption(int id, int value) {
+    if (id == OPT_SIDEWAYS_RAM && (value != 0) != swOn) { swOn = value != 0; powerOn(); }
+    if (id == OPT_ROM_SOCKET) nextSocket = value >= 0 && value < 16 ? value : -1;
     if (id == OPT_FAST_LOAD) fastTape = value != 0;
     if (id == OPT_ECONET) {
         uint8_t s = uint8_t(value < 0 || value > 254 ? 0 : value);
@@ -266,6 +276,8 @@ int Bbc::getOption(int id) const {
         case OPT_ECONET_ROM: return econetRomKind;
         case OPT_SECOND_PROCESSOR: return (tube.has6502() || tube.hasPandora() || tube.hasZ80() || hasTorch() || tube.has80186()) && !compact && !acw && !torchModel ? copro : -1;
         case OPT_SECOND_PROCESSORS: return compact || acw || torchModel ? 0 : (tube.has6502() ? 1 : 0) | (tube.hasPandora() ? 2 : 0) | (tube.hasZ80() ? 4 : 0) | (hasTorch() ? 8 : 0) | (tube.has80186() ? 16 : 0);
+        case OPT_SIDEWAYS_RAM: return master || model == MODEL_BPLUS128 || acw ? -1 : swOn ? 1 : 0;
+        case OPT_ROM_SOCKET: return nextSocket;
         case OPT_LEDS: return (motor ? 1 : 0) | ((ic32 & 0x40) ? 0 : 2) | ((ic32 & 0x80) ? 0 : 4);
         default: return 0;
     }
@@ -296,10 +308,10 @@ uint8_t Bbc::memRead(uint16_t a) {
     if (a < 0xC000) {
         if (bplus) {
             if ((romSel & 0x80) && a < 0xB000) return bpRam[a - 0x8000];
-            int sw = bpSwram(romSel & 15);
-            if (sw >= 0) return swram[sw][a & 0x3FFF];
         }
         int slot = romSel & 15;
+        if (int sw = swBank(slot); sw >= 0) return swram[sw][a & 0x3FFF];
+        if (!userRom[slot].empty()) return userRom[slot][a & 0x3FFF];
         if (acw && (slot == SLOT_ADFS || slot == SLOT_DFS)) slot ^= SLOT_ADFS ^ SLOT_DFS;   // (the Workstation's ADFS comes first)
         if (torchOn) { if (slot == 15) return mcp()[a & 0x3FFF]; if (slot == 11) slot = 15; }   // (MCP must come first: BASIC moves to 11)
         if (znosOn() && slot == (adfsFitted() ? 10 : 13)) return znos[a & 0x3FFF];   // (above NFS, which passes unknown commands on)
@@ -322,10 +334,9 @@ void Bbc::memWrite(uint16_t a, uint8_t v) {
         else ram[a & ramMask] = v;
         return;
     }
-    if (bplus && a < 0xC000) {
-        if ((romSel & 0x80) && a < 0xB000) { bpRam[a - 0x8000] = v; return; }
-        int sw = bpSwram(romSel & 15);
-        if (sw >= 0) swram[sw][a & 0x3FFF] = v;
+    if (a < 0xC000) {
+        if (bplus && (romSel & 0x80) && a < 0xB000) { bpRam[a - 0x8000] = v; return; }
+        if (int sw = swBank(romSel & 15); sw >= 0) swram[sw][a & 0x3FFF] = v;
         return;
     }
     if (a >= 0xFE00 && a < 0xFF00) sheilaWrite(a, v);
@@ -340,6 +351,7 @@ uint8_t Bbc::masterRead(uint16_t a) {
         if (a < 0x9000 && (romSel & 0x80)) return andy[a & 0xFFF];
         int b = romSel & 15;
         if (b >= 4 && b <= 7) return swram[b - 4][a & 0x3FFF];
+        if (!userRom[b].empty()) return userRom[b][a & 0x3FFF];
         if (compact) {
             // Its Econet module's network ROM goes in bank 8, as on the Master.
             if (b == 8) { if (auto* n = econetRom()) return (*n)[a & 0x3FFF]; }
@@ -1368,10 +1380,20 @@ bool Bbc::load(const uint8_t* data, size_t len, const std::string& ext, bool aut
         if (len != 0x2000 && len != 0x4000) { err = "A sideways ROM is an 8K or 16K file"; return false; }
         std::vector<uint8_t> r(0x4000);
         for (size_t i = 0; i < 0x4000; i++) r[i] = data[i % len];
+        int sock = nextSocket;
+        nextSocket = -1;
+        if (sock >= 0) {
+            // The socket the user chose: a sideways RAM bank takes the image (and
+            // gets it back at power-on); a ROM socket's own ROM is set aside.
+            if (int sw = swBank(sock); sw >= 0) { swImage[sock] = r; memcpy(swram[sw], r.data(), 0x4000); }
+            else userRom[sock] = r;
+            if (autoStart) powerOn();
+            return true;
+        }
         bool placed = false;
-        if (hasMaster) for (int b = 3; b >= 0; b--) if (masterRom[b].empty()) { masterRom[b] = r; placed = true; break; }
+        if (hasMaster) for (int b = 3; b >= 0; b--) if (masterRom[b].empty() && userRom[b].empty()) { masterRom[b] = r; placed = true; break; }
         for (int b = 13; b >= 0; b--)
-            if (romSlot[b].empty() && !(b == 12 && !netRom[0].empty())) { romSlot[b] = r; placed = true; break; }
+            if (romSlot[b].empty() && userRom[b].empty() && !(b >= 4 && b <= 7 && swOn) && !(b == 12 && !netRom[0].empty())) { romSlot[b] = r; placed = true; break; }
         if (!placed) { err = "Every ROM socket is full"; return false; }
         if (autoStart) powerOn();
         return true;
@@ -1492,6 +1514,8 @@ std::vector<uint8_t> Bbc::saveState() {
     if (compact) { w.bytes(eeprom, sizeof eeprom); w.u8(i2c.scl); w.u8(i2c.sda); w.u8(i2c.out); w.u8(uint8_t(i2c.state)); w.u8(uint8_t(i2c.bits)); w.u8(i2c.shift); w.u8(i2c.addr); w.u8(i2c.reading); }
     if (bplus) { w.u8(bpShadow); w.bytes(bpRam, sizeof bpRam); w.bytes(lynne, sizeof lynne); if (model == MODEL_BPLUS128) w.bytes(&swram[0][0], sizeof swram); }
     { std::vector<uint8_t> t; ttx.save(t); w.u32(uint32_t(t.size())); w.bytes(t.data(), t.size()); }   // the Teletext Adapter (newer states)
+    w.u8(swOn && !master && model != MODEL_BPLUS128);                  // a Model B's sideways RAM (newer states)
+    if (swOn && !master && model != MODEL_BPLUS128) w.bytes(&swram[0][0], sizeof swram);
     return w.v;
 }
 
@@ -1566,6 +1590,10 @@ bool Bbc::loadState(const uint8_t* data, size_t len) {
     if (r.i + 4 <= r.n) {                    // the Teletext Adapter (newer states)
         uint32_t n = r.u32();
         if (r.i + n <= r.n) { ttx.load(r.p + r.i, n); r.i += n; }
+    }
+    if (r.i < r.n && r.u8()) {               // a Model B's sideways RAM (newer states)
+        if (!swOn) return false;
+        r.bytes(&swram[0][0], sizeof swram);
     }
     memset(keys, 0, sizeof keys);
     typeQueue.clear(); typeState = 0; bootShift = false;

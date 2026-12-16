@@ -219,6 +219,7 @@ private:
     std::vector<std::string> sidewaysRoms();
     void applySidewaysRoms();
     void addSidewaysRom(const std::string& path);
+    std::string socketName(int s);
     void installEconetZip(const std::string& path);
     // resuming the last game: its file and the computer's state when the app closed
     std::string gamePath;
@@ -541,6 +542,7 @@ void App::applyOptions() {
     m->setOption(OPT_TRUE_DRIVE, settings.geti("trueDrive", 1));
     if (fam == "amiga") m->setOption(OPT_SECOND_DRIVE, settings.geti("amigaDf1", 1));
     if (fam == "bbc") m->setOption(OPT_SECOND_PROCESSOR, settings.geti("bbcCopro", settings.geti("bbcTube", 0)));
+    if (fam == "bbc") m->setOption(OPT_SIDEWAYS_RAM, settings.geti("bbcSidewaysRam", 0));
     if (fam == "bbc") { m->setOption(OPT_TELETEXT, settings.geti("bbcTeletext", 0)); applyTeletext(); }
 }
 
@@ -753,25 +755,49 @@ std::vector<std::string> App::sidewaysRoms() {
     return out;
 }
 
-// Fit them into the free sockets (highest first), then start again so the OS finds them.
+// The banks that are RAM on the BBC as it is now.
+static bool ramBank(Machine* m, int model, int s) {
+    if (model == 128 || model == 129) return s >= 4 && s <= 7;
+    if (model == 4) return s == 0 || s == 1 || s == 12 || s == 13;
+    return m->getOption(OPT_SIDEWAYS_RAM) == 1 && s >= 4 && s <= 7;
+}
+
+std::string App::socketName(int s) {
+    if (s < 0) return "the highest free socket";
+    if (ramBank(m, model, s)) return "sideways RAM bank " + std::to_string(s);
+    bool master = model == 128 || model == 129;
+    const char* what = master ? (s >= 9 ? " (the Master's own ROMs)" : s == 8 ? " (the network ROM)" : "")
+        : s == 15 ? " (BASIC)" : s == 14 ? " (the DFS)" : s == 13 ? " (ADFS, with a hard disc)" : s == 12 ? " (the network ROM, with Econet)" : "";
+    return "socket " + std::to_string(s) + what;
+}
+
+// The ones switched on: those given a socket first (a RAM bank takes the ROM's
+// image), the rest in the highest free sockets; then start again so the OS finds them.
 void App::applySidewaysRoms() {
     if (std::string(prof->family) != "bbc") return;
     auto roms = sidewaysRoms();
-    if (roms.empty()) return;
-    for (auto& r : roms) {
-        Bytes b;
-        std::string err;
-        if (readFile(sidewaysDir() + r, b) && !m->load(b.data(), b.size(), "rom", false, err)) toast(r.substr(4) + ": " + err);
-    }
-    m->reset();
+    bool any = false;
+    for (int pass = 0; pass < 2; pass++)
+        for (auto& r : roms) {
+            int sock = settings.geti("swSock_" + r, -1);
+            if (!settings.geti("swOn_" + r, 1) || (sock >= 0) != (pass == 0)) continue;
+            Bytes b;
+            std::string err;
+            m->setOption(OPT_ROM_SOCKET, sock);
+            if (readFile(sidewaysDir() + r, b) && !m->load(b.data(), b.size(), "rom", false, err)) toast(r.substr(4) + ": " + err);
+            any = true;
+        }
+    if (any) m->reset();
 }
 
 void App::addSidewaysRom(const std::string& path) {
     Bytes b;
     if (!readFile(path, b)) { toast("Couldn't read " + baseName(path)); return; }
     if (b.size() != 8192 && b.size() != 16384) { toast(baseName(path) + " isn't an 8K or 16K ROM"); return; }
-    char pre[8];
-    snprintf(pre, sizeof pre, "%03d-", int(sidewaysRoms().size()));
+    int n = 0;
+    for (auto& r : sidewaysRoms()) n = std::max(n, atoi(r.c_str()) + 1);
+    char pre[16];
+    snprintf(pre, sizeof pre, "%03d-", n);
     if (!writeFileAtomic(sidewaysDir() + pre + baseName(path), b)) { toast("Couldn't keep " + baseName(path)); return; }
     restart();
     toast("The BBC restarted with " + std::to_string(sidewaysRoms().size()) + " sideways ROM(s)");
@@ -1670,7 +1696,7 @@ static std::vector<MenuNode> retrobeebMenus(std::vector<MenuNode> in) {
         } else if (top.label == "Computer") {
             for (auto& n : top.children) {
                 if (n.separator) { machine.push_back(n); continue; }
-                if (starts(n.label, {"Second Processor", "Sideways ROMs", "Teletext Adapter", "WiFi Modem", "Econet"})) exp.push_back(n);
+                if (starts(n.label, {"Second Processor", "Sideways ROMs", "Sideways RAM", "Teletext Adapter", "WiFi Modem", "Econet"})) exp.push_back(n);
                 else if (starts(n.label, {"ROM Files"})) help.push_back(n);
                 else machine.push_back(n);
             }
@@ -1901,12 +1927,47 @@ std::vector<MenuNode> App::buildMenus() {
             }));
             auto roms = sidewaysRoms();
             if (!roms.empty()) sw.push_back(N::sep());
-            for (auto& r : roms) sw.push_back(N::item("Remove " + r.substr(4), [this, r] {
-                SDL_RemovePath((sidewaysDir() + r).c_str());
-                restart();
-                toast("Removed " + r.substr(4));
-            }));
-            comp.push_back(N::sub("Sideways ROMs (" + std::to_string(roms.size()) + ")", sw));
+            int on = 0;
+            for (auto& r : roms) {
+                bool rOn = settings.geti("swOn_" + r, 1);
+                int sock = settings.geti("swSock_" + r, -1);
+                on += rOn;
+                std::vector<N> o;
+                o.push_back(N::item("Fitted", [this, r, rOn] {
+                    settings.seti("swOn_" + r, !rOn);
+                    restart();
+                    toast(r.substr(4) + (rOn ? " turned off" : " turned on"));
+                }, 0, rOn));
+                std::vector<N> so;
+                for (int k = -1; k < 16; k++) {
+                    int s = k < 0 ? -1 : 15 - k;
+                    std::string label = s < 0 ? "Automatic: the Highest Free" : socketName(s);
+                    if (s >= 0) label[0] = char(toupper(label[0]));
+                    so.push_back(N::item(label, [this, r, s] {
+                        settings.seti("swSock_" + r, s);
+                        restart();
+                        toast(r.substr(4) + ": " + socketName(s));
+                    }, 0, sock == s));
+                }
+                o.push_back(N::sub("Socket", so));
+                o.push_back(N::sep());
+                o.push_back(N::item("Remove", [this, r] {
+                    SDL_RemovePath((sidewaysDir() + r).c_str());
+                    settings.seti("swOn_" + r, 1); settings.seti("swSock_" + r, -1);
+                    restart();
+                    toast("Removed " + r.substr(4));
+                }));
+                sw.push_back(N::sub(r.substr(4) + (rOn ? ": " + socketName(sock) : std::string(": off")), o));
+            }
+            comp.push_back(N::sub("Sideways ROMs (" + std::to_string(on) + " on)", sw));
+            if (m->getOption(OPT_SIDEWAYS_RAM) >= 0) {
+                bool ram = settings.geti("bbcSidewaysRam", 0);
+                comp.push_back(N::item("Sideways RAM (64K, Banks 4-7)", [this, ram] {
+                    settings.seti("bbcSidewaysRam", !ram);
+                    restart();
+                    toast(!ram ? "Sideways RAM fitted: 64K in banks 4-7 (*SRLOAD with DFS 2.26)" : "Sideways RAM removed");
+                }, 0, ram));
+            }
         }
         if (std::string(prof->family) == "pc") {
             // only the processor speeds up: the timer, sound and screen keep their real speed
