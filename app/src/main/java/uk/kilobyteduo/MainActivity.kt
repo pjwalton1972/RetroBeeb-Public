@@ -1139,7 +1139,7 @@ class MainActivity : Activity() {
     private fun expansionItems(): List<MenuItem> {
         val items = ArrayList<MenuItem>()
         if (profile === BbcProfile && emu.getOption(NativeMachine.OPT_SECOND_PROCESSOR) >= 0)
-            items += MenuItem("Second Processor: ${COPRO_NAMES[emu.getOption(NativeMachine.OPT_SECOND_PROCESSOR).coerceIn(0, 5)]}") {
+            items += MenuItem("Second Processor: ${COPRO_NAMES[emu.getOption(NativeMachine.OPT_SECOND_PROCESSOR).coerceIn(0, 7)]}") {
                 submenu("Second Processor", ::coproItems)
             }
         if (profile === BbcProfile && emu.getOption(NativeMachine.OPT_TELETEXT) >= 0) {
@@ -1152,6 +1152,19 @@ class MainActivity : Activity() {
             if (prefs.bbcTeletext) items += MenuItem("Teletext server: ${prefs.teletextServer.ifEmpty { "none" }}") { teletextServerDialog() }
         }
         if (profile === BbcProfile) items += MenuItem("Sideways ROMs: ${sidewaysRoms().count { swSetting(it).first }} on…") { sidewaysRomMenu() }
+        if (profile === BbcProfile && emu.getOption(NativeMachine.OPT_MUSIC5000) >= 0)
+            items += MenuItem("Music 5000: ${onOff(prefs.bbcMusic5000)}") {
+                prefs.bbcMusic5000 = !prefs.bbcMusic5000
+                emu.setOptionValue(NativeMachine.OPT_MUSIC5000, if (prefs.bbcMusic5000) 1 else 0)
+                toast(if (prefs.bbcMusic5000) "Music 5000 fitted on the 1 MHz bus" else "Music 5000 removed")
+            }
+        if (profile === BbcProfile && emu.getOption(NativeMachine.OPT_FDC_8271) >= 0)
+            items += MenuItem("Disc interface: " + if (prefs.bbc8271) "8271 (the original)" else "1770") {
+                prefs.bbc8271 = !prefs.bbc8271
+                saveModifiedDisk()
+                emu.setOptionValue(NativeMachine.OPT_FDC_8271, if (prefs.bbc8271) 1 else 0)
+                toast(if (prefs.bbc8271) "The original 8271 disc interface, with Acorn's DFS for it (reset)" else "The 1770 disc interface, with DFS 2.26 (reset)")
+            }
         if (profile === BbcProfile && emu.getOption(NativeMachine.OPT_SIDEWAYS_RAM) >= 0)
             items += MenuItem("Sideways RAM: " + if (prefs.bbcSidewaysRam) "64K, banks 4-7" else "none") {
                 prefs.bbcSidewaysRam = !prefs.bbcSidewaysRam
@@ -1237,11 +1250,24 @@ class MainActivity : Activity() {
     private fun blankKinds() = BlankDisks.kindsFor(profile).filter { k -> k.asset?.let { hasAsset(it) } ?: true }
 
     private fun asset(name: String): ByteArray {
-        userRom(name).takeIf { it.isFile }?.let { return it.readBytes() }
-        assetOrNull(name)?.let { return it }
+        userRom(name).takeIf { it.isFile }?.let { return fitRom(name, it.readBytes()) }
+        assetOrNull(name)?.let { return fitRom(name, it) }
         FREE_ROMS[name]?.let { f -> assetOrNull(f)?.let { return it } }
         if (name !in OPTIONAL_ROMS) missingRoms += name
         return ByteArray(ROM_SIZES[name] ?: 0)
+    }
+
+    /**
+     * A ROM file of another size than its place in the machine's ROMs is made
+     * to fit, so the ROMs after it stay where they belong: a smaller one that
+     * divides the size is repeated (an 8K DFS in a 16K socket, as the hardware
+     * sees it), anything else is padded or cut.
+     */
+    private fun fitRom(name: String, b: ByteArray): ByteArray {
+        val size = ROM_SIZES[name] ?: return b
+        if (b.size == size || b.isEmpty()) return b
+        if (b.size < size && size % b.size == 0) return ByteArray(size) { b[it % b.size] }
+        return b.copyOf(size)
     }
 
     private enum class RomSource { YOURS, BUILT_IN, FREE, MISSING }
@@ -2498,6 +2524,8 @@ class MainActivity : Activity() {
         if (profile === BbcProfile) emu.setOptionValue(NativeMachine.OPT_SECOND_PROCESSOR, prefs.bbcCopro)
         if (profile === BbcProfile) {
             emu.setOptionValue(NativeMachine.OPT_SIDEWAYS_RAM, if (prefs.bbcSidewaysRam) 1 else 0)
+            emu.setOptionValue(NativeMachine.OPT_FDC_8271, if (prefs.bbc8271) 1 else 0)
+            emu.setOptionValue(NativeMachine.OPT_MUSIC5000, if (prefs.bbcMusic5000) 1 else 0)
             emu.setOptionValue(NativeMachine.OPT_TELETEXT, if (prefs.bbcTeletext) 1 else 0)
             applyTeletextServer()
         }
@@ -2590,7 +2618,7 @@ class MainActivity : Activity() {
     private fun coproItems(): List<MenuItem> {
         val have = emu.getOption(NativeMachine.OPT_SECOND_PROCESSORS)
         val now = emu.getOption(NativeMachine.OPT_SECOND_PROCESSOR)
-        return (0..5).filter { it == 0 || have and (1 shl (it - 1)) != 0 }.map { k ->
+        return (0..7).filter { it == 0 || have and (1 shl (it - 1)) != 0 }.map { k ->
             MenuItem((if (k == now) "✓ " else "") + COPRO_NAMES[k]) {
                 prefs.bbcCopro = k
                 saveModifiedDisk()
@@ -4189,7 +4217,7 @@ private val FREE_ROMS = mapOf(
 /** The usual size of each ROM file (a missing one is replaced by zeros of this size). */
 /** ROM files a computer can use but doesn't need (it starts without them, unannounced). */
 private val OPTIONAL_ROMS = setOf("atom-nfs.rom", "rm480z-mq2.rom", "nimbus-eeprom.bin")
-private val COPRO_NAMES = arrayOf("None", "6502 Second Processor", "32016 Second Processor", "Z80 Second Processor", "Torch Z80", "80186 Second Processor")
+private val COPRO_NAMES = arrayOf("None", "6502 Second Processor", "32016 Second Processor", "Z80 Second Processor", "Torch Z80 Communicator", "80186 Second Processor", "Master Turbo (65C102, 4 MHz)", "ARM Second Processor")
 private const val MDFS_ROM = "sj-mdfs103.rom"
 
-private val ROM_SIZES = mapOf("atom-nfs.rom" to 4096, "lynx.rom" to 73728, "newbrain.rom" to 185344, "coco-disk.rom" to 8192, "dragondos.rom" to 8192, "electron-adfs.rom" to 16384, "electron-dfs.rom" to 16384, "apple2-disk2.rom" to 256, "apple2-ssc.rom" to 2048, "apple2-video.rom" to 2048, "apple2.rom" to 12288, "apple2e-enh.rom" to 16384, "apple2e-video.rom" to 4096, "apple2e.rom" to 16384, "apple2gs.chr" to 4096, "apple2gs.rom" to 262144, "apple2plus.rom" to 12288, "apricot-bios.rom" to 16384, "archimedes-cmos.bin" to 256, "ataribas.rom" to 8192, "atarixl.rom" to 16384, "atom-basic.rom" to 4096, "atom-dos.rom" to 4096, "atom-float.rom" to 4096, "atom-kernel.rom" to 4096, "amcom-enet614b.rom" to 16384, "amcom-enet623m.rom" to 16384, "amcom-wfs634b.rom" to 16384, "bbc-adfs130.rom" to 16384, "bbc-dnfs.rom" to 16384, "bbcmaster-anfs425.rom" to 16384, "bbc-basic2.rom" to 16384, "bbc-dfs226.rom" to 16384, "bbc-os12.rom" to 16384, "bbc-teletext.rom" to 46080, "bbc-tube6502.rom" to 2048, "bbcbplus-mos200.rom" to 16384, "bbcmc-mos510.rom" to 65536, "bbc-pandora200.rom" to 32768, "bbcabc-mos200.rom" to 16384, "bbc-tubez80.rom" to 4096, "bbctorch-cccp102.rom" to 8192, "bbctorch-mcp121abl.rom" to 16384, "bbctorch-mcp121abw.rom" to 16384, "bbctorch-mcp122abm.rom" to 16384, "bbc-znos101.rom" to 8192, "bbc-m512bios.rom" to 16384, "bbc-ats30.rom" to 16384, "bbcmaster-mos320.cmos" to 64, "bbcmaster-mos320.rom" to 131072, "c128-basic.rom" to 32768, "c128-chargen.rom" to 8192, "c128-kernal.rom" to 16384, "c64-1541.rom" to 16384, "c64-basic.rom" to 8192, "c64-chargen.rom" to 4096, "c64-kernal.rom" to 8192, "cga-font.rom" to 2048, "coco2.rom" to 16384, "cpc-amsdos.rom" to 16384, "cpc-rs232.rom" to 8192, "cpc464.rom" to 32768, "cpc6128.rom" to 32768, "dragon32.rom" to 16384, "dragon64.rom" to 32768, "electron-os100.rom" to 16384, "emutos-192uk.img" to 196608, "kick13.rom" to 262144, "kick204.rom" to 524288, "kick31.rom" to 524288, "lisa.rom" to 16640, "mac-system3.img" to 819200, "mac-system608.img" to 819200, "macplus.rom" to 131072, "max80-boot.rom" to 512, "rm380z.rom" to 7680, "rm480z.rom" to 40960, "rm480z-mq2.rom" to 8192, "nimbus.rom" to 65536, "nimbus-hexec.rom" to 4096, "nimbus-eeprom.bin" to 32, "osborne1.rom" to 6144, "osbexec.rom" to 8192, "kayproii.rom" to 6144, "msx-disk.rom" to 16384, "msx-rs232.rom" to 16384, "msx1-bios.rom" to 32768, "msx2-bios.rom" to 32768, "msx2-sub.rom" to 16384, "oric-atmos.rom" to 16384, "oric-microdisc.rom" to 8192, "oric1.rom" to 16384, "pc-freedos.img" to 368640, "seabios.bin" to 131072, "vgabios-stdvga.bin" to 39424, "pcxt.rom" to 65536, "pc1512.rom" to 24576, "pc1640.rom" to 49152, "pet.rom" to 79872, "plexus-u15.rom" to 32768, "plexus-u17.rom" to 32768, "plus4-3plus1-hi.rom" to 16384, "plus4-3plus1-lo.rom" to 16384, "plus4-basic.rom" to 16384, "plus4-kernal.rom" to 16384, "ql-ipc.rom" to 2048, "ql-js.rom" to 49152, "ql-minerva.rom" to 49152, "ql-tk2.rom" to 16384, "rainbow.rom" to 37376, "riscos311.rom" to 2097152, "spectrum-if1.rom" to 8192, "spectrum-pentagon.rom" to 32768, "spectrum-plus2.rom" to 32768, "spectrum-plus3.rom" to 65536, "spectrum-trdos.rom" to 16384, "spectrum128-0.rom" to 16384, "spectrum128-1.rom" to 16384, "spectrum48.rom" to 16384, "tandy1000.rom" to 65536, "ti99-rs232.rom" to 4096, "ti99.rom" to 81920, "tos100uk.img" to 196608, "tos102uk.img" to 196608, "tos104uk.img" to 196608, "trs80-model1.rom" to 12288, "trs80-model3.rom" to 14336, "vic20-basic.rom" to 8192, "vic20-chargen.rom" to 4096, "vic20-kernal-ntsc.rom" to 8192, "vic20-kernal.rom" to 8192, "victor9k-bios.rom" to 8192, "victor9k-gcr.rom" to 2048, "victor9k-kb.rom" to 1024, "victor9k-scp.rom" to 1024, "zx81.rom" to 8192)
+private val ROM_SIZES = mapOf("atom-nfs.rom" to 4096, "lynx.rom" to 73728, "newbrain.rom" to 185344, "coco-disk.rom" to 8192, "dragondos.rom" to 8192, "electron-adfs.rom" to 16384, "electron-dfs.rom" to 16384, "apple2-disk2.rom" to 256, "apple2-ssc.rom" to 2048, "apple2-video.rom" to 2048, "apple2.rom" to 12288, "apple2e-enh.rom" to 16384, "apple2e-video.rom" to 4096, "apple2e.rom" to 16384, "apple2gs.chr" to 4096, "apple2gs.rom" to 262144, "apple2plus.rom" to 12288, "apricot-bios.rom" to 16384, "archimedes-cmos.bin" to 256, "ataribas.rom" to 8192, "atarixl.rom" to 16384, "atom-basic.rom" to 4096, "atom-dos.rom" to 4096, "atom-float.rom" to 4096, "atom-kernel.rom" to 4096, "amcom-enet614b.rom" to 16384, "amcom-enet623m.rom" to 16384, "amcom-wfs634b.rom" to 16384, "bbc-adfs130.rom" to 16384, "bbc-dnfs.rom" to 16384, "bbcmaster-anfs425.rom" to 16384, "bbc-basic2.rom" to 16384, "bbc-dfs226.rom" to 16384, "bbc-os12.rom" to 16384, "bbc-teletext.rom" to 46080, "bbc-tube6502.rom" to 2048, "bbcbplus-mos200.rom" to 16384, "bbcmc-mos510.rom" to 65536, "bbc-pandora200.rom" to 32768, "bbcabc-mos200.rom" to 16384, "bbc-tubez80.rom" to 4096, "bbctorch-cccp102.rom" to 8192, "bbctorch-mcp121abl.rom" to 16384, "bbctorch-mcp121abw.rom" to 16384, "bbctorch-mcp122abm.rom" to 16384, "bbc-znos101.rom" to 8192, "bbc-m512bios.rom" to 16384, "bbc-ats30.rom" to 16384, "bbc-dfs8271.rom" to 16384, "bbc-tube65c102.rom" to 4096, "bbc-armeval101.rom" to 16384, "bbcmaster-mos320.cmos" to 64, "bbcmaster-mos320.rom" to 131072, "c128-basic.rom" to 32768, "c128-chargen.rom" to 8192, "c128-kernal.rom" to 16384, "c64-1541.rom" to 16384, "c64-basic.rom" to 8192, "c64-chargen.rom" to 4096, "c64-kernal.rom" to 8192, "cga-font.rom" to 2048, "coco2.rom" to 16384, "cpc-amsdos.rom" to 16384, "cpc-rs232.rom" to 8192, "cpc464.rom" to 32768, "cpc6128.rom" to 32768, "dragon32.rom" to 16384, "dragon64.rom" to 32768, "electron-os100.rom" to 16384, "emutos-192uk.img" to 196608, "kick13.rom" to 262144, "kick204.rom" to 524288, "kick31.rom" to 524288, "lisa.rom" to 16640, "mac-system3.img" to 819200, "mac-system608.img" to 819200, "macplus.rom" to 131072, "max80-boot.rom" to 512, "rm380z.rom" to 7680, "rm480z.rom" to 40960, "rm480z-mq2.rom" to 8192, "nimbus.rom" to 65536, "nimbus-hexec.rom" to 4096, "nimbus-eeprom.bin" to 32, "osborne1.rom" to 6144, "osbexec.rom" to 8192, "kayproii.rom" to 6144, "msx-disk.rom" to 16384, "msx-rs232.rom" to 16384, "msx1-bios.rom" to 32768, "msx2-bios.rom" to 32768, "msx2-sub.rom" to 16384, "oric-atmos.rom" to 16384, "oric-microdisc.rom" to 8192, "oric1.rom" to 16384, "pc-freedos.img" to 368640, "seabios.bin" to 131072, "vgabios-stdvga.bin" to 39424, "pcxt.rom" to 65536, "pc1512.rom" to 24576, "pc1640.rom" to 49152, "pet.rom" to 79872, "plexus-u15.rom" to 32768, "plexus-u17.rom" to 32768, "plus4-3plus1-hi.rom" to 16384, "plus4-3plus1-lo.rom" to 16384, "plus4-basic.rom" to 16384, "plus4-kernal.rom" to 16384, "ql-ipc.rom" to 2048, "ql-js.rom" to 49152, "ql-minerva.rom" to 49152, "ql-tk2.rom" to 16384, "rainbow.rom" to 37376, "riscos311.rom" to 2097152, "spectrum-if1.rom" to 8192, "spectrum-pentagon.rom" to 32768, "spectrum-plus2.rom" to 32768, "spectrum-plus3.rom" to 65536, "spectrum-trdos.rom" to 16384, "spectrum128-0.rom" to 16384, "spectrum128-1.rom" to 16384, "spectrum48.rom" to 16384, "tandy1000.rom" to 65536, "ti99-rs232.rom" to 4096, "ti99.rom" to 81920, "tos100uk.img" to 196608, "tos102uk.img" to 196608, "tos104uk.img" to 196608, "trs80-model1.rom" to 12288, "trs80-model3.rom" to 14336, "vic20-basic.rom" to 8192, "vic20-chargen.rom" to 4096, "vic20-kernal-ntsc.rom" to 8192, "vic20-kernal.rom" to 8192, "victor9k-bios.rom" to 8192, "victor9k-gcr.rom" to 2048, "victor9k-kb.rom" to 1024, "victor9k-scp.rom" to 1024, "zx81.rom" to 8192)

@@ -1784,7 +1784,8 @@ object BbcProfile : MachineProfile() {
         "bbcmaster-mos320.rom", "bbcmaster-mos320.cmos", "bbc-adfs130.rom",
         "bbc-dnfs.rom", "bbcmaster-anfs425.rom", "amcom-enet614b.rom", "amcom-enet623m.rom", "bbc-tube6502.rom", "bbcbplus-mos200.rom", "bbcmc-mos510.rom",
         "bbc-pandora200.rom", "bbcabc-mos200.rom", "bbc-tubez80.rom",
-        "bbctorch-cccp102.rom", "bbctorch-mcp121abl.rom", "bbctorch-mcp121abw.rom", "bbctorch-mcp122abm.rom", "bbc-znos101.rom", "bbc-m512bios.rom", "bbc-ats30.rom")
+        "bbctorch-cccp102.rom", "bbctorch-mcp121abl.rom", "bbctorch-mcp121abw.rom", "bbctorch-mcp122abm.rom", "bbc-znos101.rom", "bbc-m512bios.rom", "bbc-ats30.rom",
+        "bbc-dfs8271.rom", "bbc-tube65c102.rom", "bbc-armeval101.rom")
     override val models = listOf(
         ModelInfo(1, "BBC Micro Model B", "32K with disc drive; SSD, DSD and UEF files"),
         ModelInfo(2, "BBC Micro Model A", "16K, modes 4 to 7; cassettes (UEF), or discs"),

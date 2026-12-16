@@ -10539,7 +10539,7 @@ static const GenJoy vic20_joys[] = {
 static const char* const vic20_pad[] = {"fire", "key:4", "key:57", "key:60", "save", "load", "none", "ff", "none", "none", "menu", "kbd"};
 static const GenKeyName vic20_keynames[] = {{-1, nullptr}};
 
-static const char* const bbc_roms[] = {"bbc-os12.rom", "bbc-basic2.rom", "bbc-dfs226.rom", "bbc-teletext.rom", "bbcmaster-mos320.rom", "bbcmaster-mos320.cmos", "bbc-adfs130.rom", "bbc-dnfs.rom", "bbcmaster-anfs425.rom", "amcom-enet614b.rom", "amcom-enet623m.rom", "bbc-tube6502.rom", "bbcbplus-mos200.rom", "bbcmc-mos510.rom", "bbc-pandora200.rom", "bbcabc-mos200.rom", "bbc-tubez80.rom", "bbctorch-cccp102.rom", "bbctorch-mcp121abl.rom", "bbctorch-mcp121abw.rom", "bbctorch-mcp122abm.rom", "bbc-znos101.rom", "bbc-m512bios.rom", "bbc-ats30.rom", nullptr};
+static const char* const bbc_roms[] = {"bbc-os12.rom", "bbc-basic2.rom", "bbc-dfs226.rom", "bbc-teletext.rom", "bbcmaster-mos320.rom", "bbcmaster-mos320.cmos", "bbc-adfs130.rom", "bbc-dnfs.rom", "bbcmaster-anfs425.rom", "amcom-enet614b.rom", "amcom-enet623m.rom", "bbc-tube6502.rom", "bbcbplus-mos200.rom", "bbcmc-mos510.rom", "bbc-pandora200.rom", "bbcabc-mos200.rom", "bbc-tubez80.rom", "bbctorch-cccp102.rom", "bbctorch-mcp121abl.rom", "bbctorch-mcp121abw.rom", "bbctorch-mcp122abm.rom", "bbc-znos101.rom", "bbc-m512bios.rom", "bbc-ats30.rom", "bbc-dfs8271.rom", "bbc-tube65c102.rom", "bbc-armeval101.rom", nullptr};
 static const char* const bbc_types[] = {"adf", "adl", "dsd", "imd", "ssd", "t42", "uef", nullptr};
 static const GenModel bbc_models[] = {
     {1, "BBC Micro Model B", "32K with disc drive; SSD, DSD and UEF files"},

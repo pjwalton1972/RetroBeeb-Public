@@ -433,10 +433,21 @@ private:
 
 // The user's own copy, else the one built into the app, else a free
 // replacement; a missing ROM becomes zeros of its usual size.
+// A ROM file of another size than its place is made to fit, so the ROMs after
+// it stay where they belong: a smaller one that divides the size is repeated
+// (an 8K DFS in a 16K socket), anything else is padded or cut.
+static Bytes fitRom(const std::string& name, Bytes b) {
+    size_t size = size_t(romSize(name));
+    if (!size || b.empty() || b.size() == size) return b;
+    if (b.size() < size && size % b.size() == 0) { Bytes r(size); for (size_t i = 0; i < size; i++) r[i] = b[i % b.size()]; return r; }
+    b.resize(size, 0);
+    return b;
+}
+
 Bytes App::romFile(const std::string& name, bool& found) {
     Bytes b;
     found = true;
-    if (readFile(userRomDir + name, b)) return b;
+    if (readFile(userRomDir + name, b)) return fitRom(name, b);
     // the C64's free Open ROMs, when chosen over the built-in Commodore ones
     bool openRoms = settings.geti("c64FreeRoms", 0) && (name == "c64-basic.rom" || name == "c64-kernal.rom" || name == "c64-chargen.rom");
     if (openRoms && freeRom(name) && (readFile(userRomDir + freeRom(name), b) || readFile(bundleDir + "roms/" + freeRom(name), b))) return b;
@@ -543,6 +554,8 @@ void App::applyOptions() {
     if (fam == "amiga") m->setOption(OPT_SECOND_DRIVE, settings.geti("amigaDf1", 1));
     if (fam == "bbc") m->setOption(OPT_SECOND_PROCESSOR, settings.geti("bbcCopro", settings.geti("bbcTube", 0)));
     if (fam == "bbc") m->setOption(OPT_SIDEWAYS_RAM, settings.geti("bbcSidewaysRam", 0));
+    if (fam == "bbc") m->setOption(OPT_FDC_8271, settings.geti("bbc8271", 0));
+    if (fam == "bbc") m->setOption(OPT_MUSIC5000, settings.geti("bbcMusic5000", 0));
     if (fam == "bbc") { m->setOption(OPT_TELETEXT, settings.geti("bbcTeletext", 0)); applyTeletext(); }
 }
 
@@ -1696,7 +1709,7 @@ static std::vector<MenuNode> retrobeebMenus(std::vector<MenuNode> in) {
         } else if (top.label == "Computer") {
             for (auto& n : top.children) {
                 if (n.separator) { machine.push_back(n); continue; }
-                if (starts(n.label, {"Second Processor", "Sideways ROMs", "Sideways RAM", "Teletext Adapter", "WiFi Modem", "Econet"})) exp.push_back(n);
+                if (starts(n.label, {"Second Processor", "Sideways ROMs", "Sideways RAM", "Disc Interface", "Music 5000", "Teletext Adapter", "WiFi Modem", "Econet"})) exp.push_back(n);
                 else if (starts(n.label, {"ROM Files"})) help.push_back(n);
                 else machine.push_back(n);
             }
@@ -1960,6 +1973,23 @@ std::vector<MenuNode> App::buildMenus() {
                 sw.push_back(N::sub(r.substr(4) + (rOn ? ": " + socketName(sock) : std::string(": off")), o));
             }
             comp.push_back(N::sub("Sideways ROMs (" + std::to_string(on) + " on)", sw));
+            if (m->getOption(OPT_MUSIC5000) >= 0) {
+                bool on = settings.geti("bbcMusic5000", 0);
+                comp.push_back(N::item("Music 5000", [this, on] {
+                    settings.seti("bbcMusic5000", !on);
+                    m->setOption(OPT_MUSIC5000, !on);
+                    toast(!on ? "Music 5000 fitted on the 1 MHz bus" : "Music 5000 removed");
+                }, 0, on));
+            }
+            if (m->getOption(OPT_FDC_8271) >= 0) {
+                bool on = settings.geti("bbc8271", 0);
+                comp.push_back(N::item("Disc Interface: 8271 (the Original)", [this, on] {
+                    settings.seti("bbc8271", !on);
+                    writeBackDisk(true);
+                    m->setOption(OPT_FDC_8271, !on);
+                    toast(!on ? "The original 8271 disc interface, with Acorn's DFS for it (reset)" : "The 1770 disc interface, with DFS 2.26 (reset)");
+                }, 0, on));
+            }
             if (m->getOption(OPT_SIDEWAYS_RAM) >= 0) {
                 bool ram = settings.geti("bbcSidewaysRam", 0);
                 comp.push_back(N::item("Sideways RAM (64K, Banks 4-7)", [this, ram] {
@@ -1984,10 +2014,10 @@ std::vector<MenuNode> App::buildMenus() {
             comp.push_back(N::sub("Turbo", sp));
         }
         if (std::string(prof->family) == "bbc" && m->getOption(OPT_SECOND_PROCESSOR) >= 0) {
-            static const char* const NAMES[] = {"None", "6502 Second Processor", "32016 Second Processor", "Z80 Second Processor", "Torch Z80", "80186 Second Processor"};
+            static const char* const NAMES[] = {"None", "6502 Second Processor", "32016 Second Processor", "Z80 Second Processor", "Torch Z80 Communicator", "80186 Second Processor", "Master Turbo (65C102, 4 MHz)", "ARM Second Processor"};
             int have = m->getOption(OPT_SECOND_PROCESSORS), now = m->getOption(OPT_SECOND_PROCESSOR);
             std::vector<N> cp;
-            for (int k = 0; k < 6; k++) {
+            for (int k = 0; k < 8; k++) {
                 if (k && !(have & (1 << (k - 1)))) continue;
                 cp.push_back(N::item(NAMES[k], [this, k] {
                     settings.seti("bbcCopro", k);

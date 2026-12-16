@@ -75,6 +75,19 @@ Bbc::Bbc(const uint8_t* roms, size_t len) : cpu(this) {
     if (len >= m + 0x4000) tube.set80186Rom(std::vector<uint8_t>(roms + m, roms + m + 0x4000));   // the 80186's BIOS
     m += 0x4000;
     if (len >= m + 0x4000) { ats.assign(roms + m, roms + m + 0x4000); if (blank(ats)) ats.clear(); }   // the Teletext System ROM
+    m += 0x4000;
+    if (len >= m + 0x4000) { dfs8271.assign(roms + m, roms + m + 0x4000); if (blank(dfs8271)) dfs8271.clear(); }   // the 8271's DFS
+    m += 0x4000;
+    if (len >= m + 0x1000) tube.setTurboRom(std::vector<uint8_t>(roms + m, roms + m + 0x1000));   // the 65C102's Tube OS
+    m += 0x1000;
+    if (len >= m + 0x4000) tube.setArmRom(std::vector<uint8_t>(roms + m, roms + m + 0x4000));   // the ARM Evaluation System
+    fdc8271.image = &disc;
+    fdc8271.sector = [this](int drive, int t, int h, int s) {
+        if (drive || disc.empty() || discAdfs || t >= 80 || s >= 10 || (h && !discDouble)) return -1;
+        return sectorOffset(t, h, s);
+    };
+    fdc8271.ready = [this](int drive) { return drive == 0 && !disc.empty(); };
+    fdc8271.written = [this] { discModified = !discFromImd; };
     scsi.disc = &hd;
     // The Compact's settings as MOS 5.10 sets them after "Options reset" (the rest erased).
     static const uint8_t EEPROM_DEFAULT[19] = {0x00, 0xFE, 0x00, 0xEB, 0x00, 0xED, 0xFF, 0xFF, 0x00, 0x00, 0xF7, 0xE3, 0x20, 0x08, 0x0A, 0x2C, 0x80, 0x00, 0x03};
@@ -148,12 +161,16 @@ void Bbc::applyCopro() {
     if (c == 3 && !tube.hasZ80()) c = 0;
     if (c == 4 && !hasTorch()) c = 0;
     if (c == 5 && !tube.has80186()) c = 0;
-    if (c < 1 || c > 5) c = 0;
+    if (c == 6 && !tube.has6502()) c = 0;
+    if (c == 7 && !tube.hasArm()) c = 0;
+    if (c < 1 || c > 7) c = 0;
     copro = c;
     torchOn = c == 4;
     tubeOn = c != 0 && !torchOn;
-    tube.setKind(c == 2 ? Tube::CPU32016 : c == 3 ? Tube::CPUZ80 : c == 5 ? Tube::CPU80186 : Tube::CPU6502);
+    tube.setKind(c == 2 ? Tube::CPU32016 : c == 3 ? Tube::CPUZ80 : c == 5 ? Tube::CPU80186 : c == 7 ? Tube::CPUARM : Tube::CPU6502);
     tube.set32016(acw ? 0x400000 : 0x100000, acw ? 8 : 6);
+    tube.set6502Mhz(c == 6 ? 4 : 3);      // the Master Turbo: a 65C102 at 4 MHz, with its own Tube OS when it's here
+    tube.useTurboRom(c == 6);
 }
 
 // Joining or leaving the network.
@@ -168,6 +185,7 @@ void Bbc::powerOn() {
     memset(ram, 0, sizeof ram);
     memset(lynne, 0, sizeof lynne); memset(andy, 0, sizeof andy); memset(hazel, 0, sizeof hazel);
     memset(swram, 0, sizeof swram);
+    m5000.reset();
     for (int b = 0; b < 16; b++)                 // ROM images loaded into sideways RAM
         if (!swImage[b].empty() && swBank(b) >= 0) memcpy(swram[swBank(b)], swImage[b].data(), 0x4000);
     memset(bpRam, 0, sizeof bpRam);
@@ -190,6 +208,7 @@ void Bbc::powerOn() {
 
 void Bbc::reset() {
     ttx.reset();
+    fdc8271.reset();
     sysVia.reset(); userVia.reset();
     sysVia.inB = 0xFF; userVia.inA = userVia.inB = 0xFF;
     ic32 = 0xFF;
@@ -230,6 +249,8 @@ int Bbc::swBank(int b) const {
 
 void Bbc::setOption(int id, int value) {
     if (id == OPT_SIDEWAYS_RAM && (value != 0) != swOn) { swOn = value != 0; powerOn(); }
+    if (id == OPT_MUSIC5000 && (value != 0) != m5000.fitted && !compact) { m5000.fitted = value != 0; m5000.reset(); }
+    if (id == OPT_FDC_8271 && (value != 0) != want8271) { want8271 = value != 0; powerOn(); }
     if (id == OPT_ROM_SOCKET) nextSocket = value >= 0 && value < 16 ? value : -1;
     if (id == OPT_FAST_LOAD) fastTape = value != 0;
     if (id == OPT_ECONET) {
@@ -269,15 +290,17 @@ int Bbc::getOption(int id) const {
         case OPT_TELETEXT: return compact ? -1 : ttx.fitted ? 1 : 0;
         case OPT_DISK_LOADED: return disc.empty() ? 0 : 1;
         case OPT_DISK_MODIFIED: return discModified ? 1 : 0;
-        case OPT_DRIVE_BUSY: return motorOn ? 1 : 0;
+        case OPT_DRIVE_BUSY: return motorOn || (on8271() && fdc8271.busy()) ? 1 : 0;
         case OPT_TAPE_MODIFIED: return tapeDirty ? 1 : 0;
         case OPT_HD_MODIFIED: return hd.dirty ? 1 : 0;
         case OPT_ECONET: return econetStation;
         case OPT_ECONET_ROM: return econetRomKind;
-        case OPT_SECOND_PROCESSOR: return (tube.has6502() || tube.hasPandora() || tube.hasZ80() || hasTorch() || tube.has80186()) && !compact && !acw && !torchModel ? copro : -1;
-        case OPT_SECOND_PROCESSORS: return compact || acw || torchModel ? 0 : (tube.has6502() ? 1 : 0) | (tube.hasPandora() ? 2 : 0) | (tube.hasZ80() ? 4 : 0) | (hasTorch() ? 8 : 0) | (tube.has80186() ? 16 : 0);
+        case OPT_SECOND_PROCESSOR: return (tube.has6502() || tube.hasPandora() || tube.hasZ80() || hasTorch() || tube.has80186() || tube.hasArm()) && !compact && !acw && !torchModel ? copro : -1;
+        case OPT_SECOND_PROCESSORS: return compact || acw || torchModel ? 0 : (tube.has6502() ? 1 : 0) | (tube.hasPandora() ? 2 : 0) | (tube.hasZ80() ? 4 : 0) | (hasTorch() ? 8 : 0) | (tube.has80186() ? 16 : 0) | (tube.has6502() ? 32 : 0) | (tube.hasArm() ? 64 : 0);
         case OPT_SIDEWAYS_RAM: return master || model == MODEL_BPLUS128 || acw ? -1 : swOn ? 1 : 0;
         case OPT_ROM_SOCKET: return nextSocket;
+        case OPT_MUSIC5000: return compact ? -1 : m5000.fitted ? 1 : 0;
+        case OPT_FDC_8271: return dfs8271.empty() || master || bplus || acw ? -1 : want8271 ? 1 : 0;
         case OPT_LEDS: return (motor ? 1 : 0) | ((ic32 & 0x40) ? 0 : 2) | ((ic32 & 0x80) ? 0 : 4);
         default: return 0;
     }
@@ -318,6 +341,7 @@ uint8_t Bbc::memRead(uint16_t a) {
         if (slot == 0 && atsOn()) return ats[a & 0x3FFF];
         const auto& r = romSlot[slot];
         if (slot == SLOT_DFS && !dfsFitted) return 0xFF;
+        if (slot == SLOT_DFS && on8271()) return dfs8271[a & 0x3FFF];
         if (slot == SLOT_ADFS && !adfsFitted()) return 0xFF;   // (fitted for a Winchester or an ADFS floppy)
         if (slot == 12) { if (auto* n = econetRom()) return (*n)[a & 0x3FFF]; }
         return r.empty() ? 0xFF : r[a & 0x3FFF];
@@ -388,12 +412,15 @@ void Bbc::masterWrite(uint16_t a, uint8_t v) {
 uint8_t Bbc::fredRead(uint16_t a) {
     if (a >= 0xFC40 && a < 0xFC44) return scsi.read(a & 3);
     if (a >= 0xFC10 && a < 0xFC14 && ttx.fitted) return ttx.read(a & 3);
+    if (m5000.selected()) { if (a == 0xFCFF) return m5000.page; if (a >= 0xFD00) return m5000.read(a); }
     return 0xFF;
 }
 
 void Bbc::fredWrite(uint16_t a, uint8_t v) {
     if (a >= 0xFC40 && a < 0xFC44) scsi.write(a & 3, v);
     if (a >= 0xFC10 && a < 0xFC14) ttx.write(a & 3, v);
+    if (a == 0xFCFF) m5000.writePage(v);
+    else if (a >= 0xFD00) m5000.write(a, v);
 }
 
 int Bbc::attachHardDiskFile(const std::string& path) {
@@ -529,7 +556,7 @@ uint8_t Bbc::sheilaRead(uint16_t a) {
             return 0xFE;
         case 0x40: updateSlowBus(); return sysVia.read(a & 15);
         case 0x60: return userVia.read(a & 15);
-        case 0x80: return (a & 4) ? fdcRead(a & 3) : 0xFE;
+        case 0x80: if (on8271()) return fdc8271.read(a & 7); return (a & 4) ? fdcRead(a & 3) : 0xFE;
         case 0xC0:
             switch (a & 3) {
                 case 0: return adcStatus;
@@ -625,6 +652,7 @@ void Bbc::sheilaWrite(uint16_t a, uint8_t v) {
             if ((a & 15) == 1 && printer) { printer(v); userVia.flagCA1(); }
             return;
         case 0x80:
+            if (on8271()) { fdc8271.write(a & 7, v); return; }
             if (a & 4) fdcWrite(a & 3, v);
             else {
                 fdcCtrl = v;
@@ -747,8 +775,12 @@ void Bbc::clock() {
     if (adcTime > 0 && --adcTime == 0) adcTick();
     if (serial.enabled && rs423()) rsTick();
     else if (rsTxTime > 0 && --rsTxTime == 0) aciaStatus |= 0x02;   // a byte to the cassette has gone
-    if (fdcTimer > 0 || motorOn) fdcTick();
-    bool n = fdcIntrq || fdcDrq;
+    bool n;
+    if (on8271()) { fdc8271.tick(); n = fdc8271.irq(); }
+    else {
+        if (fdcTimer > 0 || motorOn) fdcTick();
+        n = fdcIntrq || fdcDrq;
+    }
     if (n && !nmiLast) cpu.nmi();
     nmiLast = n;
     if (tubeOn && !(cycles & 7)) tube.run(8);
@@ -1019,6 +1051,7 @@ void Bbc::soundTick() {
         }
     }
     if (snLfsr & 1) sum += VOL[snVol[3]];
+    if (m5000.fitted) { m5000.run(8); sum += m5000.level() * 3.0f; }
     sampleAcc += sum;
     sampleTicks++;
     samplePos += 1.0;
@@ -1516,6 +1549,10 @@ std::vector<uint8_t> Bbc::saveState() {
     { std::vector<uint8_t> t; ttx.save(t); w.u32(uint32_t(t.size())); w.bytes(t.data(), t.size()); }   // the Teletext Adapter (newer states)
     w.u8(swOn && !master && model != MODEL_BPLUS128);                  // a Model B's sideways RAM (newer states)
     if (swOn && !master && model != MODEL_BPLUS128) w.bytes(&swram[0][0], sizeof swram);
+    w.u8(m5000.fitted);                                                // the Music 5000 (newer states)
+    if (m5000.fitted) { w.u8(m5000.page); w.bytes(m5000.ram, sizeof m5000.ram); for (uint32_t ph : m5000.phase) w.u32(ph); }
+    w.u8(on8271());                                                    // the 8271 (newer states)
+    if (on8271()) { std::vector<uint8_t> f; fdc8271.save(f); w.u32(uint32_t(f.size())); w.bytes(f.data(), f.size()); }
     return w.v;
 }
 
@@ -1566,8 +1603,11 @@ bool Bbc::loadState(const uint8_t* data, size_t len) {
     if (t == 3 && !tube.hasZ80()) return false;
     if (t == 4 && !torch.hasRom()) return false;
     if (t == 5 && !tube.has80186()) return false;
+    if (t == 6 && !tube.has6502()) return false;
+    if (t == 7 && !tube.hasArm()) return false;
     copro = t; torchOn = t == 4; tubeOn = t != 0 && !torchOn;
-    tube.setKind(t == 2 ? Tube::CPU32016 : t == 3 ? Tube::CPUZ80 : t == 5 ? Tube::CPU80186 : Tube::CPU6502);
+    tube.setKind(t == 2 ? Tube::CPU32016 : t == 3 ? Tube::CPUZ80 : t == 5 ? Tube::CPU80186 : t == 7 ? Tube::CPUARM : Tube::CPU6502);
+    tube.set6502Mhz(t == 6 ? 4 : 3);
     if (tubeOn) tube.load(r);
     if (torchOn) torch.load(r);
     setModel(r.i < r.n ? r.u8() : (master ? MODEL_MASTER : MODEL_B));
@@ -1594,6 +1634,16 @@ bool Bbc::loadState(const uint8_t* data, size_t len) {
     if (r.i < r.n && r.u8()) {               // a Model B's sideways RAM (newer states)
         if (!swOn) return false;
         r.bytes(&swram[0][0], sizeof swram);
+    }
+    if (r.i < r.n && r.u8()) {               // the Music 5000 (newer states)
+        if (!m5000.fitted) return false;
+        m5000.reset(); m5000.page = r.u8(); r.bytes(m5000.ram, sizeof m5000.ram); for (auto& ph : m5000.phase) ph = r.u32();
+    }
+    if (r.i < r.n && r.u8()) {               // the 8271 (newer states)
+        if (!on8271()) return false;
+        uint32_t n = r.u32();
+        if (r.i + n > r.n || !fdc8271.load(r.p + r.i, n)) return false;
+        r.i += n;
     }
     memset(keys, 0, sizeof keys);
     typeQueue.clear(); typeState = 0; bootShift = false;

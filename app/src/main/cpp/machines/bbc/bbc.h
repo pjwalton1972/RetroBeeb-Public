@@ -15,6 +15,8 @@
 #include "../../core/mc6854.h"
 #include "../../core/tube.h"
 #include "../../core/teletext.h"
+#include "i8271.h"
+#include "music5000.h"
 #include "../../core/torchz80.h"
 #include <string>
 #include <vector>
@@ -135,6 +137,13 @@ public:
     // its ATS ROM in sideways slot 0 (the Master's bank 0) while it's fitted.
     TeletextAdapter ttx;
     std::vector<uint8_t> ats;
+    // The original disc interface: the Intel 8271 with Acorn's DFS for it
+    // (0.90, 0.98 or 1.20), on the Model A and B when chosen.
+    std::vector<uint8_t> dfs8271;
+    I8271 fdc8271;
+    Music5000 m5000;
+    bool want8271 = false;
+    bool on8271() const { return want8271 && !dfs8271.empty() && !master && !bplus && !acw; }
     bool atsOn() const { return ttx.fitted && ats.size() == 0x4000; }
     bool tubeOn = false;
     // The second processor: 0 none, 1 the 6502, 2 the 32016, 3 the Z80, 4 the Torch, 5 the 80186. The Cambridge

@@ -29,6 +29,7 @@
 #include "ns32016.h"
 #include "z80.h"
 #include "i8088.h"
+#include "arm2.h"
 #include "state.h"
 #include <cstdint>
 #include <cstdio>
@@ -37,15 +38,16 @@
 
 class Tube : public Bus6502, public Bus32016 {
 public:
-    Tube() : cpu(this), ns(this), zbus(this), z80(&zbus), xbus(this), x86(&xbus) { cpu.cmos = true; x86.i186 = true; x86.wordPenalty = 0; }
+    Tube() : cpu(this), ns(this), zbus(this), z80(&zbus), xbus(this), x86(&xbus), abus(this), arm(&abus) { cpu.cmos = true; x86.i186 = true; x86.wordPenalty = 0; }
 
     // The second processor fitted: the 6502 (the default) or the 32016.
-    enum Kind : uint8_t { CPU6502, CPU32016, CPUZ80, CPU80186 };
+    enum Kind : uint8_t { CPU6502, CPU32016, CPUZ80, CPU80186, CPUARM };
     void setKind(Kind k) { kind = k; }
     Kind getKind() const { return kind; }
     void setPandora(const std::vector<uint8_t>& r) { pandora = r; }
     bool hasPandora() const { return pandora.size() >= 0x8000 && (pandora[0] || pandora[1]); }
     void set32016(uint32_t ramBytes, int mhz) { nsRamSize = ramBytes; nsMhz = mhz; }
+    void set6502Mhz(int mhz) { mhz6502 = mhz; }   // 3 for Acorn's 6502 Second Processor, 4 for the Master Turbo's 65C102
     // The Z80 Second Processor: 64K of RAM and a 4K ROM at &0000 from reset
     // until the Z80 runs code at &8000 or above (an NMI brings it back).
     void setZ80Rom(const std::vector<uint8_t>& r) { z80rom = r; }
@@ -57,18 +59,35 @@ public:
     void set80186Rom(const std::vector<uint8_t>& r) { x86rom = r; }
     bool has80186() const { return x86rom.size() >= 0x4000 && (x86rom[0x3FF0] || x86rom[0x3FF1]); }
 
-    void setRom(const std::vector<uint8_t>& r) {
-        rom = r;
+    void setRom(const std::vector<uint8_t>& r) { romStd = r; fixRom(romStd); rom = romStd; }
+    // The Master Turbo's 65C102 Tube OS (2K, the top half of its 4K chip): used for it when here.
+    void setTurboRom(const std::vector<uint8_t>& r) {
+        auto blank = [](const uint8_t* p) { for (int i = 0; i < 0x800; i++) if (p[i] != 0xFF && p[i]) return false; return true; };
+        romTurbo.clear();
+        if (r.size() >= 0x1000) romTurbo.assign(r.begin() + (blank(&r[0x800]) ? 0 : 0x800), r.begin() + (blank(&r[0x800]) ? 0x800 : 0x1000));
+        else if (r.size() >= 0x800) romTurbo.assign(r.begin(), r.begin() + 0x800);
+        fixRom(romTurbo);
+    }
+    void useTurboRom(bool on) { rom = on && has65C102() ? romTurbo : romStd; }
+    bool has65C102() const { return romTurbo.size() >= 0x800 && (romTurbo[0x7FC] || romTurbo[0x7FD]); }
+    static void fixRom(std::vector<uint8_t>& rom) {
         // Tube OS 1.10 patches its own start-up jump (in RAM) so that only the
         // first start prints the banner and waits for the host. Images saved
         // from a running machine carry the patched jump: put the original back.
         static const uint8_t PATCHED[] = {0x4C, 0x8D, 0xF8}, PATCHER[] = {0xA9, 0x8D, 0x8D, 0x5E, 0xF8};
         if (rom.size() >= 0x800 && !memcmp(&rom[0x5D], PATCHED, 3) && !memcmp(&rom[0x7C], PATCHER, 5)) rom[0x5E] = 0x60;
     }
-    bool has6502() const { return rom.size() >= 0x800 && (rom[0x7FC] || rom[0x7FD]); }   // a reset vector: not a blank pad
-    bool hasRom() const { return kind == CPU32016 ? hasPandora() : kind == CPUZ80 ? hasZ80() : kind == CPU80186 ? has80186() : has6502(); }
+    bool has6502() const { return romStd.size() >= 0x800 && (romStd[0x7FC] || romStd[0x7FD]); }   // a reset vector: not a blank pad
+    // The ARM Second Processor (Acorn's ARM Evaluation System): an ARM1 at
+    // 8 MHz with 4MB of RAM, its 16K ROM at &3000000 (copied to the bottom of
+    // RAM at reset, where it starts), the Tube's registers at &1000000 (a
+    // word apart), Tube interrupts on IRQ and R3's transfer requests on FIQ.
+    // The ARM2 core runs it: the ARM1 is the same less multiply.
+    void setArmRom(const std::vector<uint8_t>& r) { armRom = r; }
+    bool hasArm() const { return armRom.size() >= 0x4000 && (armRom[0] || armRom[1] || armRom[2] || armRom[3]); }
+    bool hasRom() const { return kind == CPUARM ? hasArm() : kind == CPU32016 ? hasPandora() : kind == CPUZ80 ? hasZ80() : kind == CPU80186 ? has80186() : rom.size() >= 0x800 && (rom[0x7FC] || rom[0x7FD]); }
     void reset();                      // ROM in, registers clear, processor reset
-    void clearRam() { nsRam.clear(); x86ram.clear(); } // power off: the 32016's RAM starts again from the next reset
+    void clearRam() { nsRam.clear(); x86ram.clear(); armRam.clear(); } // power off: the 32016's RAM starts again from the next reset
 
     // The host's side: reg = address & 7.
     uint8_t hostRead(int reg);
@@ -91,8 +110,9 @@ public:
     uint8_t peek(uint32_t a) const { return kind == CPU32016 ? (a < nsRam.size() ? nsRam[a] : 0) : ram[a & 0xFFFF]; }
     const Z80& z80ForTest() const { return z80; }
     bool romInForTest() const { return romIn; }
-    uint32_t pcForTest() const { return kind == CPU32016 ? ns.pc : kind == CPUZ80 ? z80.PC : kind == CPU80186 ? x86.linear(I8088::CS, x86.ip) : cpu.PC; }
+    uint32_t pcForTest() const { return kind == CPUARM ? arm.pc : kind == CPU32016 ? ns.pc : kind == CPUZ80 ? z80.PC : kind == CPU80186 ? x86.linear(I8088::CS, x86.ip) : cpu.PC; }
     const I8088& x86ForTest() const { return x86; }
+    const ARM2& armForTest() const { return arm; }
     const Ns32016& nsForTest() const { return ns; }
 
 private:
@@ -130,6 +150,35 @@ private:
     } xbus;
     I8088 x86;
     std::vector<uint8_t> x86rom, x86ram;
+    struct ABus : BusArm {
+        Tube* t;
+        explicit ABus(Tube* tube) : t(tube) {}
+        uint32_t read32(uint32_t a) override {
+            if (a < 0x1000000) { const uint8_t* p = &t->armRam[a & 0x3FFFFC]; return p[0] | p[1] << 8 | p[2] << 16 | uint32_t(p[3]) << 24; }
+            if ((a & ~0x1Fu) == 0x1000000) return t->parasiteRead((a >> 2) & 7);
+            if (a >= 0x3000000 && a < 0x3004000) { const uint8_t* p = &t->armRom[a & 0x3FFC]; return p[0] | p[1] << 8 | p[2] << 16 | uint32_t(p[3]) << 24; }
+            return 0xFFFFFFFF;
+        }
+        uint8_t read8(uint32_t a) override {
+            if (a < 0x1000000) return t->armRam[a & 0x3FFFFF];
+#ifdef TUBE_TRACE
+            if ((a & ~0x1Fu) == 0x1000000 && ((a >> 2) & 7) == 7) fprintf(stderr, "ARM R4 read pc %06X lr %08X psr %08X\n", t->arm.pc, t->arm.r[14], t->arm.psr);
+#endif
+            if ((a & ~0x1Fu) == 0x1000000) return t->parasiteRead((a >> 2) & 7);
+            if (a >= 0x3000000 && a < 0x3004000) return t->armRom[a & 0x3FFF];
+            return 0xFF;
+        }
+        void write32(uint32_t a, uint32_t v) override {
+            if (a < 0x1000000) { uint8_t* p = &t->armRam[a & 0x3FFFFC]; p[0] = uint8_t(v); p[1] = uint8_t(v >> 8); p[2] = uint8_t(v >> 16); p[3] = uint8_t(v >> 24); }
+            else if ((a & ~0x1Fu) == 0x1000000) t->parasiteWrite((a >> 2) & 7, uint8_t(v));
+        }
+        void write8(uint32_t a, uint8_t v) override {
+            if (a < 0x1000000) t->armRam[a & 0x3FFFFF] = v;
+            else if ((a & ~0x1Fu) == 0x1000000) t->parasiteWrite((a >> 2) & 7, v);
+        }
+    } abus;
+    ARM2 arm;
+    std::vector<uint8_t> armRom, armRam;
     // DMA channel 0: source and destination (20 bits; below &100 an I/O port), and its control word.
     uint16_t dmaSa = 0, dmaSs = 0, dmaDa = 0, dmaDs = 0, dmaCtl = 0;
     uint32_t dmaSrc = 0, dmaDst = 0;
@@ -142,8 +191,9 @@ private:
     std::vector<uint8_t> pandora, nsRam;
     uint32_t nsRamSize = 0x100000;
     int nsMhz = 6;
+    int mhz6502 = 3;
     uint8_t ram[0x10000] = {};
-    std::vector<uint8_t> rom;
+    std::vector<uint8_t> rom, romStd, romTurbo;
     bool romIn = true;
     uint8_t flags = 0;
     int budget = 0;                    // in half host cycles (the parasite runs 1.5 x faster)

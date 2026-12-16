@@ -49,6 +49,12 @@ void Tube::resetCpu() {
     zNmi = zInIrq = zInNmi = false;
     if (kind == CPU80186 && x86ram.empty()) x86ram.assign(0xE0000, 0);
     x86.reset();
+    if (kind == CPUARM) {
+        if (armRam.size() != 0x400000) armRam.assign(0x400000, 0);
+        if (hasArm()) memcpy(armRam.data(), armRom.data(), 0x4000);
+        arm.irqLine = arm.fiqLine = false;
+        arm.reset();
+    }
     dmaSa = dmaSs = dmaDa = dmaDs = dmaCtl = 0; dmaSrc = dmaDst = 0;
 }
 
@@ -59,7 +65,8 @@ void Tube::update() {
     // NMI: R3 holds data for the parasite (both bytes in two-byte mode), or
     // R3 to the host is empty; taken on the rising edge
     bool nmi = (flags & M) && (hp3n >= r3size() || ph3n == 0);
-    if (nmi && !nmiLast) { TT("NMI edge hp3n=%d ph3n=%d\n", hp3n, ph3n); if (kind == CPU32016) ns.nmi(); else if (kind == CPUZ80) zNmi = true; else cpu.nmi(); }
+    arm.setIrq(irq); arm.setFiq(nmi);
+    if (nmi && !nmiLast) { TT("NMI edge hp3n=%d ph3n=%d\n", hp3n, ph3n); if (kind == CPUARM) {} else if (kind == CPU32016) ns.nmi(); else if (kind == CPUZ80) zNmi = true; else cpu.nmi(); }
     nmiLast = nmi;
 }
 
@@ -203,6 +210,11 @@ template <class F> void Tube::catchUp(F done) {
             if (!c) break;
             clocks += c; budget -= c;
         }
+    } else if (kind == CPUARM) {
+        for (int c = 0; c < 8000 && !done(); ) {
+            int n = arm.step();
+            c += n; budget -= n;
+        }
     } else if (kind == CPU80186) {
         for (int c = 0; c < 8000 && !done(); ) {
             int n = step80186();
@@ -265,12 +277,17 @@ void Tube::run(int hostCycles) {
         while (budget > 0) budget -= stepZ80();
         return;
     }
+    if (kind == CPUARM) {
+        budget += hostCycles * 4;               // 8 MHz against 2 MHz
+        while (budget > 0) budget -= arm.step();
+        return;
+    }
     if (kind == CPU80186) {
         budget += hostCycles * 4;               // 8 MHz against 2 MHz
         while (budget > 0) budget -= step80186();
         return;
     }
-    budget += hostCycles * 3;                   // in half host cycles: 3 MHz against 2 MHz
+    budget += hostCycles * mhz6502;             // in half host cycles: 3 (or 4) MHz against 2 MHz
     while (budget > 0) budget -= cpu.step() * 2;
 }
 
@@ -333,7 +350,15 @@ int Tube::stepZ80() {
 // ---------------------------------------------------------------- state
 
 void Tube::save(StateWriter& w) const {
-    if (kind == CPU32016) {
+    if (kind == CPUARM) {
+        for (uint32_t v : arm.r) w.u32(v);
+        w.u32(arm.pc); w.u32(arm.psr);
+        for (uint32_t v : arm.usrBank) w.u32(v);
+        for (uint32_t v : arm.fiqBank) w.u32(v);
+        for (uint32_t v : arm.irqBank) w.u32(v);
+        for (uint32_t v : arm.svcBank) w.u32(v);
+        w.bytes(armRam.data(), armRam.size());
+    } else if (kind == CPU32016) {
         ns.save(w);
         w.u32(uint32_t(nsRam.size()));
         w.bytes(nsRam.data(), nsRam.size());
@@ -363,7 +388,16 @@ void Tube::save(StateWriter& w) const {
 }
 
 void Tube::load(StateReader& r) {
-    if (kind == CPU32016) {
+    if (kind == CPUARM) {
+        for (uint32_t& v : arm.r) v = r.u32();
+        arm.pc = r.u32(); arm.psr = r.u32();
+        for (uint32_t& v : arm.usrBank) v = r.u32();
+        for (uint32_t& v : arm.fiqBank) v = r.u32();
+        for (uint32_t& v : arm.irqBank) v = r.u32();
+        for (uint32_t& v : arm.svcBank) v = r.u32();
+        armRam.assign(0x400000, 0);
+        r.bytes(armRam.data(), armRam.size());
+    } else if (kind == CPU32016) {
         ns.load(r);
         nsRam.assign(r.u32(), 0);
         r.bytes(nsRam.data(), nsRam.size());

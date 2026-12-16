@@ -35,10 +35,12 @@ enum MachineOption {
     OPT_ECONET = 16,        // Acorn: Econet station number (1-254), 0 = no Econet module (resets)
     OPT_ECONET_ROM = 17,    // Acorn: the network ROM, 0 = Acorn NFS/ANFS, 1 = Amcom E-Net (resets)
     OPT_SECOND_DRIVE = 18,  // Amiga: 1 = an external DF1: drive connected (seen from the next reset)
-    OPT_SECOND_PROCESSOR = 19, // BBC: the second processor on the Tube, 0 none, 1 the 6502, 2 the 32016, 3 the Z80, 4 the Torch Z80, 5 the 80186 (resets); -1 when it can't be chosen
-    OPT_SECOND_PROCESSORS = 20, // BBC, read-only: the second processors whose ROMs are here, bit 0 the 6502, bit 1 the 32016, bit 2 the Z80, bit 3 the Torch, bit 4 the 80186
+    OPT_SECOND_PROCESSOR = 19, // BBC: the second processor on the Tube, 0 none, 1 the 6502, 2 the 32016, 3 the Z80, 4 the Torch Z80, 5 the 80186, 6 the Master Turbo's 65C102, 7 the ARM (resets); -1 when it can't be chosen
+    OPT_SECOND_PROCESSORS = 20, // BBC, read-only: the second processors whose ROMs are here, bit 0 the 6502, bit 1 the 32016, bit 2 the Z80, bit 3 the Torch, bit 4 the 80186, bit 5 the 65C102, bit 6 the ARM
     OPT_TELETEXT = 21,      // BBC: 1 = Acorn's Teletext Adapter fitted, with its ATS ROM if it's here (resets); -1 when it can't be
     OPT_SIDEWAYS_RAM = 22,  // BBC Model A, B and B+: 1 = 64K of sideways RAM in banks 4-7, as on Watford's and Solidisk's boards (resets); -1 on the models with their own
+    OPT_FDC_8271 = 24,      // BBC Model A and B: 1 = the original Intel 8271 disc interface with Acorn's 8271 DFS (resets); -1 when it can't be
+    OPT_MUSIC5000 = 25,     // BBC: 1 = Hybrid's Music 5000 synthesiser on the 1 MHz bus; -1 when it can't be (the Compact)
     OPT_ROM_SOCKET = 23,    // BBC: the socket (0-15) for the next sideways ROM loaded, -1 = the highest free one; a sideways RAM bank takes the ROM's image
 };
 
