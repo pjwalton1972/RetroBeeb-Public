@@ -10,8 +10,8 @@ plugins {
 // identifiers, folder and version.
 val product = (project.findProperty("product") as String?) ?: "kilobyte"
 val retrobeeb = product == "retrobeeb"
-val retrobeebVersion = "0.4.12"
-val retrobeebVersionCode = 19
+val retrobeebVersion = "0.4.13"
+val retrobeebVersionCode = 20
 
 android {
     namespace = "uk.kilobyteduo"
@@ -21,8 +21,8 @@ android {
         applicationId = "uk.kilobyteduo"
         minSdk = 30
         targetSdk = 36
-        versionCode = 218
-        versionName = "0.99.50"
+        versionCode = 222
+        versionName = "0.99.54"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
@@ -99,7 +99,7 @@ android {
             // Left out of the released Android app: computers that are only of
             // interest with their original software (better suited to a
             // desktop version). Family names from Machines.kt.
-            buildConfigField("String", "HIDDEN_MACHINES", "\"lisa,apricot,victor9k,rainbow,plexus,max80,rm380z,rm480z,nimbus,osborne1,osbexec,kaypro\"")
+            buildConfigField("String", "HIDDEN_MACHINES", "\"\"")
             buildConfigField("boolean", "PLAY", "false")
         }
         // The Google Play edition: the public edition's computers and ROMs,
@@ -112,7 +112,7 @@ android {
             applicationId = if (retrobeeb) "uk.retrobeeb" else "uk.kilobyte"
             manifestPlaceholders["appLabel"] = if (retrobeeb) "RetroBeeb" else "Kilobyte"
             signingConfig = signingConfigs.findByName("public") ?: signingConfigs.findByName("shared")
-            buildConfigField("String", "HIDDEN_MACHINES", "\"lisa,apricot,victor9k,rainbow,plexus,max80,rm380z,rm480z,nimbus,osborne1,osbexec,kaypro\"")
+            buildConfigField("String", "HIDDEN_MACHINES", "\"\"")
             buildConfigField("boolean", "PLAY", "true")
         }
     }
