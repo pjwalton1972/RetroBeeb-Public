@@ -2268,6 +2268,8 @@ class MainActivity : Activity() {
 
     /** The switch above the keys: one of the keyboards, or the trackpad. */
     private fun showKeysOrPad(classic: Boolean, pad: Boolean) {
+        // (for now, to find where taps on the switch go: what each one asked for, and what was showing)
+        toast("Switch: ${if (pad) "trackpad" else if (classic) "classic" else "large"} (was ${if (prefs.trackpad(profile)) "trackpad" else if (prefs.classicKeyboard(profile)) "classic" else "large"})")
         if (profile.hasMouse && prefs.trackpad(profile) != pad) {
             prefs.setTrackpad(profile, pad)
             applyMouseMode()
