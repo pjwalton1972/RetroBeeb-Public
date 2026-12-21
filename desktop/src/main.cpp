@@ -2943,6 +2943,9 @@ void App::drawWindows() {
             ImGui::Text("%s", APP_SITE);
 #ifdef KB_RETROBEEB
             ImGui::Text("On iPhone and iPad: https://apps.apple.com/app/retrobeeb/id6848874536");
+#ifndef KB_IOS
+            ImGui::Text("On Android: https://play.google.com/store/apps/details?id=uk.retrobeeb");      // (Apple doesn't allow other shops' names in an app)
+#endif
 #endif
         }
         ImGui::End();

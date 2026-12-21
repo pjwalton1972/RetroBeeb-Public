@@ -5,9 +5,14 @@ name: Switch
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Put it on this version's release (once it's been tried on a Switch)
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   switch:
@@ -39,6 +44,20 @@ jobs:
           name: RetroBeeb-Switch
           path: out
           retention-days: 7
+      - name: Onto the release
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          command -v python3 >/dev/null || { apt-get update -q; apt-get install -y -q python3; }
+          python3 - <<'PY'
+          import os, zipfile
+          with zipfile.ZipFile("RetroBeeb-Switch.zip", "w", zipfile.ZIP_DEFLATED) as z:
+              for d, _, files in os.walk("out"):
+                  for f in files:
+                      z.write(os.path.join(d, f), os.path.relpath(os.path.join(d, f), "out"))
+          PY
+          python3 tools/retrobeeb/release-upload.py "app-v$(sed -n 's/^val retrobeebVersion = "\(.*\)".*/\1/p' app/build.gradle.kts)" RetroBeeb-Switch.zip
       - name: Give the workspace back
         # (the container works as root: the runner's own user must be able to clear it for the next job)
         if: always()

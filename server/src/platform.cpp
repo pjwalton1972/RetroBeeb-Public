@@ -104,19 +104,16 @@ std::string defaultBundleDir() {
 #endif
 }
 
+#ifndef __APPLE__        // (the Mac's are in tray_mac.mm)
 void openUrl(const std::string& url) {
 #ifdef _WIN32
     ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-#elif defined(__APPLE__)
-    std::string c = "open '" + url + "'";
-    if (system(c.c_str()) != 0) {}
 #else
     std::string c = "xdg-open '" + url + "' >/dev/null 2>&1 &";
     if (system(c.c_str()) != 0) {}
 #endif
 }
 
-#ifndef __APPLE__
 void alert(const std::string& message) {
     fprintf(stderr, "%s\n", message.c_str());
 #ifdef _WIN32
