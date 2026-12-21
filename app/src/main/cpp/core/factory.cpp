@@ -43,6 +43,8 @@
 #include "machines/pcw/pcw.h"
 #include "machines/lynx/lynx.h"
 #include "machines/newbrain/newbrain.h"
+#include "machines/s100/s100.h"
+#include "machines/s100/sol20.h"
 #include "machines/rm/nimbus.h"
 
 Machine* createMachine(int id, const std::vector<uint8_t>& r) {
@@ -63,9 +65,11 @@ Machine* createMachine(int id, const std::vector<uint8_t>& r) {
         case MACHINE_TRS80: m = new Trs80(r.data(), r.size()); break;
         case MACHINE_PC: m = new Pc(r.data(), r.size()); break;
         case MACHINE_PC1512: m = new Pc(r.data(), r.size(), 1512); break;
-        case MACHINE_PCW: m = new Pcw(); break;
+        case MACHINE_PCW: m = new Pcw(r.data(), r.size()); break;
         case MACHINE_LYNX: m = new Lynx(r.data(), r.size()); break;
         case MACHINE_NEWBRAIN: m = new NewBrain(r.data(), r.size()); break;
+        case MACHINE_ALTAIR: m = new S100(); break;
+        case MACHINE_SOL20: m = new Sol20(r.data(), r.size()); break;
         case MACHINE_PC1640: m = new Pc(r.data(), r.size(), 1640); break;
         case MACHINE_ATARIST: m = new AtariST(r.data(), r.size()); break;
         case MACHINE_MAC: m = new Mac(r.data(), r.size()); break;

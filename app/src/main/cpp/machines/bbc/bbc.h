@@ -18,6 +18,8 @@
 #include "i8271.h"
 #include "music5000.h"
 #include "../../core/torchz80.h"
+#include "../../core/livedisc.h"
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -28,7 +30,7 @@ public:
     // roms: MOS 1.20 (16K), BASIC II (16K), DFS (16K), teletext font (3 x 96 x 10 x 16),
     // then for the Master 128: MOS 3.20 (128K: the MOS and ROMs 9-15) and its default CMOS (64).
     Bbc(const uint8_t* roms, size_t romLen);
-    ~Bbc() override { Econet::net().detach(&adlc); }
+    ~Bbc() override { liveDiscDisconnect(); Econet::net().detach(&adlc); }   // a real disc: written back while the image is still here
     static constexpr int MODEL_B = 1, MODEL_A = 2, MODEL_BPLUS = 3, MODEL_BPLUS128 = 4, MODEL_ACW = 5, MODEL_TORCH = 6, MODEL_MASTER = 128, MODEL_COMPACT = 129;
 
     static constexpr int W = 768, H = 272;
@@ -55,8 +57,20 @@ public:
     void tapeEject() override { tapeEvents.clear(); tapePos = 0; tapeDeckPlay = false; tapeDirty = false; }
     std::vector<uint8_t> tapeImage() override { return tapeDirty ? uefWrite(tapeEvents) : std::vector<uint8_t>(); }
     std::string tapeImageExt() const override { return "uef"; }
-    std::vector<uint8_t> diskImage() override { return discModified ? disc : std::vector<uint8_t>(); }
-    void diskEject() override { disc.clear(); discModified = false; }
+    std::vector<uint8_t> diskImage() override { return discModified && !live ? disc : std::vector<uint8_t>(); }
+    void diskEject() override { liveDiscDisconnect(); disc.clear(); discModified = false; }
+    // a real disc through a Greaseweazle in drive 0
+    bool liveDiscConnect(const std::string& port, int bus, int unit, bool drive80, std::string& err) override;
+    void liveDiscDisconnect() override;
+    std::string liveDiscStatus() const override { return live ? live->status() : std::string(); }
+    bool liveDiscConnected() const override { return live != nullptr; }
+    void liveDiscReread() override { if (live) live->reread(); }
+    // a Domesday LaserVision disc side in the VP415
+    bool laserDiscInsert(const std::string& path, std::string& err) override;
+    void laserDiscEject() override { vp.eject(); scsi.lv = nullptr; scsi.reset(); }
+    std::string laserDiscStatus() const override;
+    bool hasMouse() const override { return amxOn(); }
+    void setMouse(int dx, int dy, int buttons) override;
     // Acorn Winchester (SASI) hard disc on the 1 MHz bus, for ADFS.
     int attachHardDiskFile(const std::string& path) override;
     int flushHardDiskFile(const std::string& path) override { (void)path; return hd.flush() ? 0 : 1; }
@@ -77,9 +91,8 @@ public:
     uint64_t cyclesForTest() const { return cycles; }
     void typeForTest(const std::string& s) { typeQueue += s; }
     bool typingForTest() const { return !typeQueue.empty(); }
-    // A printer on the parallel port: each byte the BBC prints (none if unset,
-    // as with no printer plugged in).
-    std::function<void(uint8_t)> printer;
+    // The printer on the parallel port (user VIA port A, ACK on CA1)
+    bool hasPrinter() const override { return true; }
     // Type this in once the machine has started (a frame count from now).
     void typeLater(const std::string& s, int frames) { typeQueue += s; typeAtFrame = frameCount + uint32_t(frames); }
     const uint8_t* crtcForTest() const { return crtc; }
@@ -113,6 +126,16 @@ private:
     // Winchester: on the Model B, ADFS 1.30 goes in ROM slot 13 while a hard disc is attached.
     DiskImage hd;
     AcornScsi scsi;
+    // The Domesday system's LaserVision player on that SCSI bus (Master AIV)
+    Vp415 vp;
+    // A trackball (AMX mouse wiring) on the user port: X pulses on CB1 with the
+    // direction on PB0, Y on CB2 with PB2, buttons on PB5 (left) and PB7 (right), low when pressed.
+    bool amxOn() const { return scsi.lv != nullptr || amxWanted; }
+    bool amxWanted = false;
+    int amxDx = 0, amxDy = 0, amxButtons = 0, amxTimer = 0;
+    double amxFracX = 0, amxFracY = 0;
+    uint8_t amxPB = 0xFF;
+    void amxStep();
 
     // Econet module: the ADLC at &FEA0, the station links read at &FE18 (Master
     // &FE38, both INTOFF), INTON at &FE20 (Master &FE3C). The network ROM goes in
@@ -197,6 +220,7 @@ private:
     uint8_t mosAbc[0x4000];
     void applyCopro();
     bool discFromImd = false;
+    std::unique_ptr<LiveDisc> live;
     static bool imdToRaw(const uint8_t* d, size_t n, std::vector<uint8_t>& out, std::string& kind);
     uint8_t bpRam[0x3000];
     uint8_t bpShadow = 0;
@@ -328,6 +352,13 @@ private:
     bool fdcIntrq = false, fdcDrq = false, fdcType1 = true, motorOn = false, nmiLast = false;
     int32_t motorTimer = 0;
     uint8_t fdcBuf[256];
+    std::vector<uint8_t> fdcTrackData;             // a track being written (formatted), as the computer sends it
+    int fdcWait = 0;                            // how long the 1770 has waited for the computer's next byte
+    void fdcFormatted(int side, bool fm);       // that track's sectors to the disc
+public:
+    void formatForTest(const std::vector<uint8_t>& stream, int track, int side, bool fm) { fdcCtrl = uint8_t(1 | (side << 2) | (fm ? 8 : 0)); headTrack = uint8_t(track); fdcTrackData = stream; fdcFormatted(side, fm); }
+    uint8_t fdcStatusForTest() const { return fdcStatus; }
+private:
     void fdcWrite(int reg, uint8_t v);
     uint8_t fdcRead(int reg);
     void fdcCommand(uint8_t v);

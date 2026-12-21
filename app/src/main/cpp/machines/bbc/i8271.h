@@ -22,6 +22,14 @@ public:
     std::function<bool(int drive)> ready;             // a disc in that drive
     std::vector<uint8_t>* image = nullptr;            // drive 0's disc (the only one written)
     std::function<void()> written;                    // the disc has been written to
+    // A real disc (through a Greaseweazle): wait says the track isn't here yet (ask again
+    // shortly); writable says whether the track can be written; wroteTrack follows each write.
+    std::function<bool(int drive, int t, int h)> wait, writable;
+    std::function<void(int drive, int t, int h)> wroteTrack;
+    // Formatting a real disc: the IDs (4 bytes a sector) and the sector size; returns -1
+    // to leave it to the image, 0 when done, 1 when the disc is write protected.
+    std::function<int(int drive, int t, int h, const uint8_t* ids, int count, int size)> formatTrack;
+    std::function<bool(int drive, int t, int h)> settled;   // the formatted track is on the real disc
 
     void reset() {
         status = result = data = 0;
@@ -170,6 +178,11 @@ private:
         }
     }
 
+    bool waiting() {                                  // a real disc's track still being read
+        if (wait && wait(drive(), physical(track), side())) { timer = 2000; return true; }
+        return false;
+    }
+
     bool fetch() {                                    // sector sec into buf, false if it isn't there
         int off = sector ? sector(drive(), physical(track), side(), sec) : -1;
         if (off < 0 || !image) return false;
@@ -179,9 +192,14 @@ private:
 
     void step() {
         switch (phase) {
-            case FINISH: finish(0); break;
+            case FINISH:
+                if (settling && settled && !settled(drive(), physical(track), side())) { timer = 2000; break; }
+                settling = false;
+                finish(0);
+                break;
             case READING:
                 if (status & 0x04) { timer = 16; break; }       // the BBC hasn't taken the last byte
+                if (pos == 0 && waiting()) break;
                 if (pos == 0 && !fetch()) { finish(0x18); break; }      // sector not found
                 data = buf[pos++];
                 status |= 0x0C;
@@ -191,6 +209,7 @@ private:
                 phase = FINISH; timer = 200;
                 break;
             case VERIFYING:
+                if (waiting()) break;
                 if (!fetch()) { finish(0x18); break; }
                 sec++;
                 if (--count) { timer = size * 128; break; }
@@ -198,6 +217,8 @@ private:
                 break;
             case WRITING: {
                 if (pos == 0 && !dataIn && !(status & 0x04)) {           // ask for the first byte
+                    if (waiting()) break;
+                    if (writable && !writable(drive(), physical(track), side())) { finish(0x12); break; }    // write protected
                     int off = sector ? sector(drive(), physical(track), side(), sec) : -1;
                     if (off < 0) { finish(0x18); break; }
                     status |= 0x0C; timer = 128; break;
@@ -209,6 +230,7 @@ private:
                 if ((int)image->size() < off + size) image->resize(off + size, 0);
                 memcpy(image->data() + off, buf, size);
                 if (written) written();
+                if (wroteTrack) wroteTrack(drive(), physical(track), side());
                 pos = 0; sec++;
                 if (--count) { timer = 600; break; }
                 phase = FINISH; timer = 200;
@@ -224,6 +246,11 @@ private:
                 if (status & 0x04) { timer = 16; break; }
                 ids[pos++ & 127] = data; dataIn = false;
                 if (pos < count * 4) { status |= 0x0C; timer = 128; break; }
+                if (formatTrack) {
+                    int r = formatTrack(drive(), physical(track), side(), ids, count, size);
+                    if (r == 1) { finish(0x12); break; }                 // write protected
+                    if (r == 0) { settling = true; phase = FINISH; timer = 2000; break; }
+                }
                 for (int i = 0; i < count; i++) {
                     int off = sector(drive(), physical(track), side(), ids[i * 4 + 2]);
                     if (off < 0) continue;
@@ -232,11 +259,13 @@ private:
                     memset(image->data() + off, 0xE5, n);
                 }
                 if (written) written();
+                if (wroteTrack) wroteTrack(drive(), physical(track), side());
                 phase = FINISH; timer = 2000;
                 break;
             }
             case READ_ID:
                 if (status & 0x04) { timer = 16; break; }
+                if (pos == 0 && waiting()) break;
                 if (pos == 0 && !(ready && ready(drive()) && sector && sector(drive(), physical(track), side(), 0) >= 0)) { finish(0x18); break; }
                 {
                     int i = pos++;
@@ -262,5 +291,6 @@ public:
     int track = 0, sec = 0, count = 0, size = 128, pos = 0;
     uint8_t ids[128] = {};
     uint8_t endState = 0;
+    bool settling = false;                            // a formatted track still going onto a real disc (not saved)
     uint8_t buf[2048] = {};
 };

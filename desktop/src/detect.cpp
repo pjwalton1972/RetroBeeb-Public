@@ -9,6 +9,8 @@
 #include <cstring>
 #include <set>
 #include <zlib.h>
+#include "../../app/src/main/cpp/machines/s100/s100.h"
+#include "../../app/src/main/cpp/machines/s100/helios.h"
 
 namespace {
 
@@ -23,27 +25,30 @@ uint32_t be32(const Bytes& d, size_t o) { return uint32_t(u8(d, o)) << 24 | uint
 
 bool isOricDisk(const Bytes& d) { return d.size() >= 256 && (starts(d, "MFM_DISK") || starts(d, "ORICDISK")); }
 bool isCpcDsk(const Bytes& d) { return d.size() >= 0x200 && (starts(d, "MV - CPC") || starts(d, "EXTENDED")); }
-// A PCW start-up disc: track 0 sector 1 adds up to FFh, as the PCW's loader wants.
-bool isPcwBootDisk(const Bytes& d) {
-    if (!isCpcDsk(d) || d.size() < 0x300) return false;
+// The sum of a PCW start-up disc's track 0 sector 1, or -1 if it isn't an Amstrad DSK with one.
+int pcwBootSum(const Bytes& d) {
+    if (!isCpcDsk(d) || d.size() < 0x300) return -1;
     bool ext = memcmp(d.data(), "EXTENDED", 8) == 0;
     size_t t = 0x100;
-    if (memcmp(d.data() + t, "Track-Info", 10) != 0) return false;
+    if (memcmp(d.data() + t, "Track-Info", 10) != 0) return -1;
     int n = u8(d, t + 0x15);
     size_t off = t + 0x100;
     for (int i = 0; i < n && i < 29; i++) {
         size_t e = t + 0x18 + size_t(i) * 8;
         size_t size = ext ? size_t(u8(d, e + 6) | (u8(d, e + 7) << 8)) : size_t(128) << std::min(u8(d, t + 0x14) & 7, 6);
         if (u8(d, e + 2) == 1) {
-            if (size < 512 || off + 512 > d.size()) return false;
+            if (size < 512 || off + 512 > d.size()) return -1;
             unsigned sum = 0;
             for (size_t k = 0; k < 512; k++) sum += d[off + k];
-            return (sum & 0xFF) == 0xFF;
+            return int(sum & 0xFF);
         }
         off += size;
     }
-    return false;
+    return -1;
 }
+// A PCW start-up disc: track 0 sector 1 adds up to FFh, as the PCW's loader wants
+// (01h for the 9512's).
+bool isPcwBootDisk(const Bytes& d) { int s = pcwBootSum(d); return s == 0xFF || s == 0x01; }
 // A NewBrain tape file: blocks of 00, a 16-bit length, the data and a 12-byte trailer, the first naming the file.
 bool isNewBrainTape(const Bytes& d) {
     if (d.size() < 16 || d.size() > 1000000 || d[0] != 0) return false;
@@ -185,11 +190,15 @@ const char* detectFamily(const std::string& ext, const std::vector<uint8_t>& d, 
     if (ext == "vdk") return "dragon";
     if (ext == "jv1" || ext == "jv3") return "trs80";
     if (ext == "dsk") {
+        if (is("newbrain")) return h();
+        if (is("pcw") || isPcwBootDisk(d)) return "pcw";                // a PCW start-up disc, as on Android
         if (is("msx") || is("atom") || is("apricot") || is("ti99") || is("dragon") || is("coco") || is("trs80") || is("oric") || is("newbrain")) return h();
+        // an Altair disc: 77 tracks of 32 sectors of 137 bytes, or the minidisk's 35 of 16 (give or take 4K)
+        auto near = [&](size_t n) { return d.size() + 4096 >= n && d.size() <= n + 4096; };
+        if (is("altair") || near(337568) || near(76720)) return "altair";
         if (isOricDisk(d)) return "oric";
         if (isTiDisk(d)) return "ti99";
         if (starts(d, "ACT Apricot disk image")) return "apricot";
-        if (is("pcw") || isPcwBootDisk(d)) return "pcw";
         if (isCpcDsk(d) && (is("spectrum") || (!is("cpc") && isPlus3Disk(d)))) return "spectrum";
         if (is("mac") || isMacDisk(d)) return "mac";
         if ((is("pc1512") || is("pc1640"))) return h();
@@ -207,16 +216,25 @@ const char* detectFamily(const std::string& ext, const std::vector<uint8_t>& d, 
     if (ext == "atm" || ext == "40t" || ext == "atd") return "atom";
     if (ext == "ssd" || ext == "dsd") return is("electron") ? "electron" : "bbc";
     if (ext == "t42") return "bbc";
+#ifdef KB_RETROBEEB
+    // RetroBeeb has only the BBC family: ADFS discs are the BBC's (or the Electron's)
+    if (ext == "adf" || ext == "adl") return is("electron") ? "electron" : "bbc";
+#endif
     if (ext == "adf") {
         if (is("electron")) return "electron";
+        if (is("bbc")) return "bbc";
         if (is("archimedes") || (!is("amiga") && isArchimedesDisk(d.size()))) return "archimedes";
         return "amiga";
     }
-    if (ext == "adl") return is("electron") ? "electron" : "archimedes";
+    if (ext == "adl") return is("electron") ? "electron" : is("bbc") ? "bbc" : "archimedes";
     if (ext == "ldf") return "lynx";
     if (ext == "nbt") return "newbrain";
+    if (ext == "hex") return is("sol20") ? "sol20" : "altair";
+    if (ext == "nsi") return is("altair") ? "altair" : "sol20";      // North Star discs
+    if (ext == "svh" || (ext == "raw" && Helios::isRaw(d.data(), d.size()))) return "sol20";     // Helios discs
     if ((ext == "bas" || ext == "dat") && (is("newbrain") || isNewBrainTape(d))) return "newbrain";
     if (ext == "tap" && (is("lynx") || isLynxTap(d))) return "lynx";
+    if (ext == "tap" && (is("altair") || S100::isMitsTape(d.data(), d.size()))) return "altair";
     if (ext == "tap") {
         if (is("atom")) return "atom";
         bool c64raw = starts(d, "C64-TAPE-RAW");
@@ -286,6 +304,9 @@ const char* detectFamily(const std::string& ext, const std::vector<uint8_t>& d, 
         while (p < d.size() && d[p] != 0x1A) p++;
         p++;
         bool acorn = p + 5 <= d.size() && d[p + 4] == 1 && (d[p + 3] == 10 || d[p + 3] == 16);
+        // the Rainbow's RX50: 80 tracks of 10 sectors of 512 bytes (the Kaypro's have 40)
+        bool rx50 = p + 5 <= d.size() && d[p + 4] == 2 && d[p + 3] == 10 && d.size() > 300000;
+        if (rx50 && !is("bbc") && !is("max80")) return "rainbow";
         return is("bbc") || acorn ? "bbc" : "max80";
     }
     if (ext == "dmk") return "max80";
@@ -305,6 +326,8 @@ const char* detectFamily(const std::string& ext, const std::vector<uint8_t>& d, 
         switch (uefTarget(d)) { case 1: return "electron"; case 4: return "atom"; default: return "bbc"; }
     }
     if (ext == "crt") return d.size() >= 16 && starts(d, "C64 CARTRIDGE") ? "c64" : "vic20";
-    if (ext == "bin") return is("ti99") ? "ti99" : byType(ext);
+    if (ext == "bin") return is("ti99") || is("altair") ? hint.c_str() : byType(ext);
     return byType(ext);
 }
+
+bool isPcw9512Disk(const std::vector<uint8_t>& d) { return pcwBootSum(d) == 0x01; }

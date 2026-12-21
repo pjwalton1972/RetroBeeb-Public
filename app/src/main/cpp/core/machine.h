@@ -9,8 +9,9 @@
 #include <string>
 #include <vector>
 #include <deque>
+#include "printer.h"
 
-enum MachineId { MACHINE_SPECTRUM = 0, MACHINE_CPC = 1, MACHINE_C64 = 2, MACHINE_VIC20 = 3, MACHINE_BBC = 4, MACHINE_APPLE2 = 5, MACHINE_ZX81 = 6, MACHINE_ATARI = 7, MACHINE_ELECTRON = 8, MACHINE_ORIC = 9, MACHINE_DRAGON = 10, MACHINE_TRS80 = 11, MACHINE_COCO = 12, MACHINE_PC = 13, MACHINE_ATARIST = 14, MACHINE_MAC = 15, MACHINE_AMIGA = 16, MACHINE_MSX = 17, MACHINE_ATOM = 18, MACHINE_PLUS4 = 19, MACHINE_C128 = 20, MACHINE_VICTOR9K = 21, MACHINE_MAX80 = 22, MACHINE_APRICOT = 23, MACHINE_PLEXUS = 24, MACHINE_ARCHIMEDES = 25, MACHINE_APPLE2GS = 26, MACHINE_LISA = 27, MACHINE_TI99 = 28, MACHINE_PET = 29, MACHINE_RAINBOW = 30, MACHINE_QL = 31, MACHINE_PC486 = 32, MACHINE_RM380Z = 33, MACHINE_RM480Z = 34, MACHINE_NIMBUS = 35, MACHINE_OSBORNE1 = 36, MACHINE_OSBEXEC = 37, MACHINE_KAYPRO = 38, MACHINE_PC1512 = 39, MACHINE_PC1640 = 40, MACHINE_PCW = 41, MACHINE_LYNX = 42, MACHINE_NEWBRAIN = 43 };
+enum MachineId { MACHINE_SPECTRUM = 0, MACHINE_CPC = 1, MACHINE_C64 = 2, MACHINE_VIC20 = 3, MACHINE_BBC = 4, MACHINE_APPLE2 = 5, MACHINE_ZX81 = 6, MACHINE_ATARI = 7, MACHINE_ELECTRON = 8, MACHINE_ORIC = 9, MACHINE_DRAGON = 10, MACHINE_TRS80 = 11, MACHINE_COCO = 12, MACHINE_PC = 13, MACHINE_ATARIST = 14, MACHINE_MAC = 15, MACHINE_AMIGA = 16, MACHINE_MSX = 17, MACHINE_ATOM = 18, MACHINE_PLUS4 = 19, MACHINE_C128 = 20, MACHINE_VICTOR9K = 21, MACHINE_MAX80 = 22, MACHINE_APRICOT = 23, MACHINE_PLEXUS = 24, MACHINE_ARCHIMEDES = 25, MACHINE_APPLE2GS = 26, MACHINE_LISA = 27, MACHINE_TI99 = 28, MACHINE_PET = 29, MACHINE_RAINBOW = 30, MACHINE_QL = 31, MACHINE_PC486 = 32, MACHINE_RM380Z = 33, MACHINE_RM480Z = 34, MACHINE_NIMBUS = 35, MACHINE_OSBORNE1 = 36, MACHINE_OSBEXEC = 37, MACHINE_KAYPRO = 38, MACHINE_PC1512 = 39, MACHINE_PC1640 = 40, MACHINE_PCW = 41, MACHINE_LYNX = 42, MACHINE_NEWBRAIN = 43, MACHINE_ALTAIR = 44, MACHINE_SOL20 = 45 };
 
 // Joystick bits passed to setJoystick (Kempston order).
 enum : uint8_t { JOY_RIGHT = 1, JOY_LEFT = 2, JOY_DOWN = 4, JOY_UP = 8, JOY_FIRE = 16 };
@@ -41,6 +42,9 @@ enum MachineOption {
     OPT_SIDEWAYS_RAM = 22,  // BBC Model A, B and B+: 1 = 64K of sideways RAM in banks 4-7, as on Watford's and Solidisk's boards (resets); -1 on the models with their own
     OPT_FDC_8271 = 24,      // BBC Model A and B: 1 = the original Intel 8271 disc interface with Acorn's 8271 DFS (resets); -1 when it can't be
     OPT_MUSIC5000 = 25,     // BBC: 1 = Hybrid's Music 5000 synthesiser on the 1 MHz bus; -1 when it can't be (the Compact)
+    OPT_VDM1 = 26,          // Altair/IMSAI: 1 = Processor Technology's VDM-1 display at CC00h, shown in place of the terminal
+    OPT_ELK_ADFS = 27,      // Electron: the Plus 3's ADFS, 0 Acorn 1.00, 1 PRES 1.13, 2 PRES 1.15 (resets); -1 when only 1.00 is here
+    OPT_ELK_DFS = 28,       // Electron: the Plus 3's DFS, 0 ACP 1770 DFS 2.10, 1 ACP Advanced 1770 DFS 2.00 (resets); -1 when only 2.10 is here
     OPT_ROM_SOCKET = 23,    // BBC: the socket (0-15) for the next sideways ROM loaded, -1 = the highest free one; a sideways RAM bank takes the ROM's image
 };
 
@@ -62,6 +66,10 @@ public:
     // The serial port wired to the WiFi modem (machines that have one say so).
     SerialLink serial;
     virtual bool hasSerialPort() const { return false; }
+    // The printer on the machine's printer port (machines that have one say so
+    // and put() each byte it prints); the frontends save or print its pages.
+    Printer printer;
+    virtual bool hasPrinter() const { return false; }
     virtual ~Machine() = default;
 
     virtual int width() const = 0;
@@ -101,6 +109,19 @@ public:
     virtual std::vector<uint8_t> tapeImage() { return {}; }
     virtual std::string tapeImageExt() const { return ""; }
     virtual void diskEject() {}
+    // A real floppy through a Greaseweazle in place of drive 0's image (BBC):
+    // port "" finds one; bus 1 IBM/PC (unit 0 A, 1 B) or 2 Shugart (units 0-3).
+    virtual bool liveDiscConnect(const std::string& port, int bus, int unit, bool drive80, std::string& err) {
+        (void)port; (void)bus; (void)unit; (void)drive80; err = "Not on this computer"; return false;
+    }
+    virtual void liveDiscDisconnect() {}
+    virtual std::string liveDiscStatus() const { return ""; }
+    virtual bool liveDiscConnected() const { return false; }
+    virtual void liveDiscReread() {}
+    // A LaserVision disc side in a Philips VP415 (BBC Domesday): a BeebSCSI LUN image.
+    virtual bool laserDiscInsert(const std::string& path, std::string& err) { (void)path; err = "Not on this computer"; return false; }
+    virtual void laserDiscEject() {}
+    virtual std::string laserDiscStatus() const { return ""; }
     // Further floppy drives, for machines with more than one: d = 0 is drive
     // A (as load() and diskImage()), 1 is B and so on.
     virtual int floppyDrives() const { return 1; }

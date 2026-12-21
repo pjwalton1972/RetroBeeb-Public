@@ -33,8 +33,8 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_IMPORT = 4711
         private val SUPPORTED get() = Machines.allFileTypes
-        private val MEDIA = setOf("adl", "tap", "tzx", "cdt", "dsk", "prg", "t64", "d64", "nib", "g64", "ssd", "dsd", "uef", "atm", "40t", "atd", "do", "po", "woz", "atr", "cas", "img", "ima", "vfd", "flp", "st", "msa", "image", "dc42", "diskcopy", "dc", "adf", "adz", "dms", "imd", "dmk", "2mg", "2img", "hdv", "d80", "d82", "td0", "imd", "pzx", "csw", "trd", "scl", "mdv", "mdr")
-        private val WRITABLE_DISKS = setOf("adl", "dsk", "vdk", "d64", "d80", "d82", "40t", "atd", "ssd", "dsd", "do", "po", "woz", "atr", "img", "ima", "vfd", "flp", "st", "image", "dc42", "diskcopy", "dc", "adf", "imd", "2mg", "2img", "trd", "mdv", "mdr")
+        private val MEDIA = setOf("adl", "nsi", "svh", "raw", "tap", "tzx", "cdt", "dsk", "prg", "t64", "d64", "nib", "g64", "ssd", "dsd", "uef", "atm", "40t", "atd", "do", "po", "woz", "atr", "cas", "img", "ima", "vfd", "flp", "st", "msa", "image", "dc42", "diskcopy", "dc", "adf", "adz", "dms", "imd", "dmk", "2mg", "2img", "hdv", "d80", "d82", "td0", "imd", "pzx", "csw", "trd", "scl", "mdv", "mdr")
+        private val WRITABLE_DISKS = setOf("adl", "nsi", "svh", "dsk", "vdk", "d64", "d80", "d82", "40t", "atd", "ssd", "dsd", "do", "po", "woz", "atr", "img", "ima", "vfd", "flp", "st", "image", "dc42", "diskcopy", "dc", "adf", "imd", "2mg", "2img", "trd", "mdv", "mdr")
         private val PC_HARD_DISKS = setOf("hdd", "vhd", "hdf")
         /** File types that are tapes: computers without any have no tape button. */
         private val TAPE_TYPES = setOf("tap", "tzx", "pzx", "csw", "cdt", "cas", "uef", "atm", "p", "81", "p81", "t64")
@@ -147,6 +147,8 @@ class MainActivity : Activity() {
             "pcw", "pcw8256", "pcw8512", "8256", "8512", "amstradpcw" -> PcwProfile
             "lynx", "camputers", "camputerslynx", "lynx48", "lynx96", "lynx128" -> LynxProfile
             "newbrain", "grundy", "grundynewbrain" -> NewBrainProfile
+            "altair", "altair8800", "imsai", "imsai8080", "s100", "mits" -> AltairProfile
+            "sol20", "sol-20", "sol", "proctec", "processortechnology" -> Sol20Profile
             "atarist", "st", "atari_st", "atari-st", "ataristf", "atari520st", "atari1040st", "tos" -> AtariStProfile
             "mac", "macintosh", "macplus", "mac512", "mac512k", "mac512ke", "macos", "classicmac" -> MacProfile
             "amiga", "amiga500", "a500", "amiga500plus", "a500plus", "a500+", "amigaocs" -> AmigaProfile
@@ -1125,7 +1127,60 @@ class MainActivity : Activity() {
                 applyFastLoad()
             }
         }
+        items += printerItems()
         return items
+    }
+
+    // ---- the printer: what the computer has printed, printed for real, or saved as a PDF or text
+    private fun printerItems(): List<MenuItem> {
+        if (!emu.hasPrinter) return emptyList()
+        val pages = emu.printerPages
+        if (pages == 0) return listOf(MenuItem("Printer: nothing printed yet") { toast("Print from the computer, then come back here") })
+        val n = if (pages == 1) "1 page" else "$pages pages"
+        return listOf(
+            MenuItem("Print the printout ($n)…") { printPrintout() },
+            MenuItem("Save the printout as a PDF") { savePrintout(false) },
+            MenuItem("Save the printout as text") { savePrintout(true) },
+            MenuItem("Tear off the printout (start a new one)") { emu.printerClear(); toast("New paper in the printer") })
+    }
+
+    private fun printoutName(): String =
+        "${profile.familyName} printout " + java.text.SimpleDateFormat("yyyy-MM-dd HHmmss", java.util.Locale.UK).format(java.util.Date())
+
+    private fun savePrintout(text: Boolean) {
+        withStorageAccess {
+            try {
+                val folder = profile.familyName.replace(Regex("[^A-Za-z0-9+ -]"), "").trim()
+                val base = File(Storage.root, "$folder/Printouts")
+                val dir = if (Storage.ready() && (base.isDirectory || base.mkdirs())) base else File(filesDir, "printouts").apply { mkdirs() }
+                val f = File(dir, printoutName() + if (text) ".txt" else ".pdf")
+                if (text) f.writeText(emu.printerText()) else f.writeBytes(emu.printerPdf())
+                toast("Saved ${f.name} in $folder/Printouts")
+            } catch (e: Exception) {
+                toast("Couldn't save the printout: ${e.message}")
+            }
+        }
+    }
+
+    private fun printPrintout() {
+        val pdf = emu.printerPdf()
+        val name = printoutName()
+        val pm = getSystemService(PRINT_SERVICE) as android.print.PrintManager
+        pm.print(name, object : android.print.PrintDocumentAdapter() {
+            override fun onLayout(old: android.print.PrintAttributes?, new: android.print.PrintAttributes, cancel: android.os.CancellationSignal?,
+                                  cb: android.print.PrintDocumentAdapter.LayoutResultCallback, extras: Bundle?) {
+                if (cancel?.isCanceled == true) { cb.onLayoutCancelled(); return }
+                cb.onLayoutFinished(android.print.PrintDocumentInfo.Builder("$name.pdf")
+                    .setContentType(android.print.PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).build(), true)
+            }
+            override fun onWrite(pages: Array<out android.print.PageRange>, dest: android.os.ParcelFileDescriptor,
+                                 cancel: android.os.CancellationSignal?, cb: android.print.PrintDocumentAdapter.WriteResultCallback) {
+                try {
+                    java.io.FileOutputStream(dest.fileDescriptor).use { it.write(pdf) }
+                    cb.onWriteFinished(arrayOf(android.print.PageRange.ALL_PAGES))
+                } catch (e: Exception) { cb.onWriteFailed(e.message) }
+            }
+        }, android.print.PrintAttributes.Builder().setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4).build())
     }
 
     private fun computerItems(): List<MenuItem> {
@@ -1181,6 +1236,30 @@ class MainActivity : Activity() {
                 saveModifiedDisk()
                 emu.setOptionValue(NativeMachine.OPT_FDC_8271, if (prefs.bbc8271) 1 else 0)
                 toast(if (prefs.bbc8271) "The original 8271 disc interface, with Acorn's DFS for it (reset)" else "The 1770 disc interface, with DFS 2.26 (reset)")
+            }
+        if (profile === ElectronProfile && emu.getOption(NativeMachine.OPT_ELK_ADFS) >= 0)
+            items += MenuItem("Plus 3 ADFS: ${ELK_ADFS[prefs.elkAdfs.coerceIn(0, 2)]}…") {
+                show(dialog().setTitle("Plus 3 ADFS").setItems(ELK_ADFS) { _, i ->
+                    prefs.elkAdfs = i
+                    saveModifiedDisk()
+                    emu.setOptionValue(NativeMachine.OPT_ELK_ADFS, i)
+                    toast("${ELK_ADFS[i]} (reset)")
+                })
+            }
+        if (profile === ElectronProfile && emu.getOption(NativeMachine.OPT_ELK_DFS) >= 0)
+            items += MenuItem("Plus 3 DFS: ${ELK_DFS[prefs.elkDfs.coerceIn(0, 1)]}…") {
+                show(dialog().setTitle("Plus 3 DFS").setItems(ELK_DFS) { _, i ->
+                    prefs.elkDfs = i
+                    saveModifiedDisk()
+                    emu.setOptionValue(NativeMachine.OPT_ELK_DFS, i)
+                    toast("${ELK_DFS[i]} (reset)")
+                })
+            }
+        if (profile === AltairProfile)
+            items += MenuItem("VDM-1 display: " + if (prefs.altairVdm1) "on, at CC00h" else "off (the terminal)") {
+                prefs.altairVdm1 = !prefs.altairVdm1
+                emu.setOptionValue(NativeMachine.OPT_VDM1, if (prefs.altairVdm1) 1 else 0)
+                toast(if (prefs.altairVdm1) "The VDM-1's screen shows in place of the terminal: its 1K at CC00h" else "The terminal again")
             }
         if (profile === BbcProfile && emu.getOption(NativeMachine.OPT_SIDEWAYS_RAM) >= 0)
             items += MenuItem("Sideways RAM: " + if (prefs.bbcSidewaysRam) "64K, banks 4-7" else "none") {
@@ -2348,6 +2427,7 @@ class MainActivity : Activity() {
         "An emulator of the BBC Micro and the computers built round it.\n" +
             "© 2026 Pete Walton\n" +
             "Free software under the GNU GPL v3 or later: ${Product.SITE}\n" +
+            "On iPhone and iPad: https://apps.apple.com/app/retrobeeb/id6848874536\n" +
             "Made using AI from Claude\n\n" +
             "COMPUTERS\n" +
             "• BBC Micro Model A and Model B\n" +
@@ -2405,6 +2485,8 @@ class MainActivity : Activity() {
                     "• Amstrad CPC 464 and 6128, PC1512 and PC1640, and PCW8256 and PCW8512\n" +
                     "• Camputers Lynx 48K, 96K and 128K\n" +
                     "• Grundy NewBrain\n" +
+                    "• MITS Altair 8800 and IMSAI 8080, with their front panels\n" +
+                    "• Processor Technology Sol-20\n" +
                     "• Commodore 64 (with 1541 drive) and VIC-20\n" +
                     "• Acorn BBC Micro Model B and BBC Master 128\n" +
                     "• Apple ][, ][ plus, //e, enhanced //e and //c\n" +
@@ -2560,6 +2642,11 @@ class MainActivity : Activity() {
         emu.setOptionValue(NativeMachine.OPT_JOY_PORT, prefs.joyPort)
         emu.setOption(NativeMachine.OPT_TRUE_DRIVE, prefs.trueDrive)
         if (profile === AmigaProfile) emu.setOption(NativeMachine.OPT_SECOND_DRIVE, prefs.amigaDf1)
+        if (profile === AltairProfile) emu.setOptionValue(NativeMachine.OPT_VDM1, if (prefs.altairVdm1) 1 else 0)
+        if (profile === ElectronProfile) {
+            emu.setOptionValue(NativeMachine.OPT_ELK_ADFS, prefs.elkAdfs)
+            emu.setOptionValue(NativeMachine.OPT_ELK_DFS, prefs.elkDfs)
+        }
         if (profile === BbcProfile) emu.setOptionValue(NativeMachine.OPT_SECOND_PROCESSOR, prefs.bbcCopro)
         if (profile === BbcProfile) {
             emu.setOptionValue(NativeMachine.OPT_SIDEWAYS_RAM, if (prefs.bbcSidewaysRam) 1 else 0)
@@ -2967,6 +3054,12 @@ class MainActivity : Activity() {
                 loadBytes(name.substringBeforeLast('.'), bytes)
                 return
             }
+            if (name.substringAfterLast('.', "").lowercase() == "zip" && isSolTapeZip(bytes)) {
+                // A Sol-20 tape that lists its programs as ENT files beside it: the computer takes the whole ZIP.
+                mediaSet = emptyList()
+                loadBytes(name.substringBeforeLast('.') + ".svz", bytes)
+                return
+            }
             if (name.substringAfterLast('.', "").lowercase() == "zip" && isNewBrainTapeZip(bytes)) {
                 // A NewBrain tape kept as its files and their order (_dir.txt): the computer takes the whole ZIP.
                 mediaSet = emptyList()
@@ -3002,6 +3095,21 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             error(e.message ?: e.toString())
         }
+    }
+
+    /** A ZIP holding a Sol-20 tape (.SVT) and the ENT files it may name. */
+    private fun isSolTapeZip(zip: ByteArray): Boolean {
+        var svt = false; var ent = false
+        try {
+            ZipInputStream(ByteArrayInputStream(zip)).use { z ->
+                while (true) {
+                    val e = z.nextEntry ?: break
+                    val n = e.name.substringAfterLast('/').lowercase()
+                    if (n.endsWith(".svt")) svt = true else if (n.endsWith(".ent")) ent = true
+                }
+            }
+        } catch (_: Exception) { return false }
+        return svt && ent
     }
 
     /** A ZIP holding a NewBrain tape: a _dir.txt and the tape files it lists. */
@@ -3115,6 +3223,7 @@ class MainActivity : Activity() {
             // Switch computer if needed. Tapes and disks start on the chosen model;
             // snapshots choose their own.
             if (target === AmigaProfile && ext == "hdf" && (profile !== AmigaProfile || emu.model != 1200)) switchTo(AmigaProfile, 1200)
+            else if (target === PcwProfile && Machines.isPcw9512Disk(bytes) && (profile !== PcwProfile || emu.model != 9512)) switchTo(PcwProfile, 9512)
             else if (target !== profile) switchTo(target, prefs.model(target))
             else if (ext in MEDIA && emu.model != prefs.model(target)) emu.model = prefs.model(target)
             if (target.hasTvStandard) {
@@ -4354,8 +4463,11 @@ private val FREE_ROMS = mapOf(
 
 /** The usual size of each ROM file (a missing one is replaced by zeros of this size). */
 /** ROM files a computer can use but doesn't need (it starts without them, unannounced). */
-private val OPTIONAL_ROMS = setOf("atom-nfs.rom", "rm480z-mq2.rom", "nimbus-eeprom.bin")
+private val OPTIONAL_ROMS = setOf("pcw-printer.rom", "atom-nfs.rom", "rm480z-mq2.rom", "nimbus-eeprom.bin")
 private val COPRO_NAMES = arrayOf("None", "6502 Second Processor", "32016 Second Processor", "Z80 Second Processor", "Torch Z80 Communicator", "80186 Second Processor", "Master Turbo (65C102, 4 MHz)", "ARM Second Processor")
 private const val MDFS_ROM = "sj-mdfs103.rom"
 
-private val ROM_SIZES = mapOf("atom-nfs.rom" to 4096, "lynx.rom" to 73728, "newbrain.rom" to 185344, "coco-disk.rom" to 8192, "dragondos.rom" to 8192, "electron-adfs.rom" to 16384, "electron-dfs.rom" to 16384, "apple2-disk2.rom" to 256, "apple2-ssc.rom" to 2048, "apple2-video.rom" to 2048, "apple2.rom" to 12288, "apple2e-enh.rom" to 16384, "apple2e-video.rom" to 4096, "apple2e.rom" to 16384, "apple2gs.chr" to 4096, "apple2gs.rom" to 262144, "apple2plus.rom" to 12288, "apricot-bios.rom" to 16384, "archimedes-cmos.bin" to 256, "ataribas.rom" to 8192, "atarixl.rom" to 16384, "atom-basic.rom" to 4096, "atom-dos.rom" to 4096, "atom-float.rom" to 4096, "atom-kernel.rom" to 4096, "amcom-enet614b.rom" to 16384, "amcom-enet623m.rom" to 16384, "amcom-wfs634b.rom" to 16384, "bbc-adfs130.rom" to 16384, "bbc-dnfs.rom" to 16384, "bbcmaster-anfs425.rom" to 16384, "bbc-basic2.rom" to 16384, "bbc-dfs226.rom" to 16384, "bbc-os12.rom" to 16384, "bbc-teletext.rom" to 46080, "bbc-tube6502.rom" to 2048, "bbcbplus-mos200.rom" to 16384, "bbcmc-mos510.rom" to 65536, "bbc-pandora200.rom" to 32768, "bbcabc-mos200.rom" to 16384, "bbc-tubez80.rom" to 4096, "bbctorch-cccp102.rom" to 8192, "bbctorch-mcp121abl.rom" to 16384, "bbctorch-mcp121abw.rom" to 16384, "bbctorch-mcp122abm.rom" to 16384, "bbc-znos101.rom" to 8192, "bbc-m512bios.rom" to 16384, "bbc-ats30.rom" to 16384, "bbc-dfs8271.rom" to 16384, "bbc-tube65c102.rom" to 4096, "bbc-armeval101.rom" to 16384, "bbcmaster-mos320.cmos" to 64, "bbcmaster-mos320.rom" to 131072, "c128-basic.rom" to 32768, "c128-chargen.rom" to 8192, "c128-kernal.rom" to 16384, "c64-1541.rom" to 16384, "c64-basic.rom" to 8192, "c64-chargen.rom" to 4096, "c64-kernal.rom" to 8192, "cga-font.rom" to 2048, "coco2.rom" to 16384, "cpc-amsdos.rom" to 16384, "cpc-rs232.rom" to 8192, "cpc464.rom" to 32768, "cpc6128.rom" to 32768, "dragon32.rom" to 16384, "dragon64.rom" to 32768, "electron-os100.rom" to 16384, "emutos-192uk.img" to 196608, "kick13.rom" to 262144, "kick204.rom" to 524288, "kick31.rom" to 524288, "lisa.rom" to 16640, "mac-system3.img" to 819200, "mac-system608.img" to 819200, "macplus.rom" to 131072, "max80-boot.rom" to 512, "rm380z.rom" to 7680, "rm480z.rom" to 40960, "rm480z-mq2.rom" to 8192, "nimbus.rom" to 65536, "nimbus-hexec.rom" to 4096, "nimbus-eeprom.bin" to 32, "osborne1.rom" to 6144, "osbexec.rom" to 8192, "kayproii.rom" to 6144, "msx-disk.rom" to 16384, "msx-rs232.rom" to 16384, "msx1-bios.rom" to 32768, "msx2-bios.rom" to 32768, "msx2-sub.rom" to 16384, "oric-atmos.rom" to 16384, "oric-microdisc.rom" to 8192, "oric1.rom" to 16384, "pc-freedos.img" to 368640, "seabios.bin" to 131072, "vgabios-stdvga.bin" to 39424, "pcxt.rom" to 65536, "pc1512.rom" to 24576, "pc1640.rom" to 49152, "pet.rom" to 79872, "plexus-u15.rom" to 32768, "plexus-u17.rom" to 32768, "plus4-3plus1-hi.rom" to 16384, "plus4-3plus1-lo.rom" to 16384, "plus4-basic.rom" to 16384, "plus4-kernal.rom" to 16384, "ql-ipc.rom" to 2048, "ql-js.rom" to 49152, "ql-minerva.rom" to 49152, "ql-tk2.rom" to 16384, "rainbow.rom" to 37376, "riscos311.rom" to 2097152, "spectrum-if1.rom" to 8192, "spectrum-pentagon.rom" to 32768, "spectrum-plus2.rom" to 32768, "spectrum-plus3.rom" to 65536, "spectrum-trdos.rom" to 16384, "spectrum128-0.rom" to 16384, "spectrum128-1.rom" to 16384, "spectrum48.rom" to 16384, "tandy1000.rom" to 65536, "ti99-rs232.rom" to 4096, "ti99.rom" to 81920, "tos100uk.img" to 196608, "tos102uk.img" to 196608, "tos104uk.img" to 196608, "trs80-model1.rom" to 12288, "trs80-model3.rom" to 14336, "vic20-basic.rom" to 8192, "vic20-chargen.rom" to 4096, "vic20-kernal-ntsc.rom" to 8192, "vic20-kernal.rom" to 8192, "victor9k-bios.rom" to 8192, "victor9k-gcr.rom" to 2048, "victor9k-kb.rom" to 1024, "victor9k-scp.rom" to 1024, "zx81.rom" to 8192)
+private val ELK_ADFS = arrayOf("Acorn ADFS 1.00", "PRES ADFS 1.13", "PRES ADFS 1.15")
+private val ELK_DFS = arrayOf("ACP 1770 DFS 2.10", "ACP Advanced 1770 DFS 2.00")
+
+private val ROM_SIZES = mapOf("atom-nfs.rom" to 4096, "lynx.rom" to 73728, "newbrain.rom" to 185344, "sol20.rom" to 8192, "coco-disk.rom" to 8192, "dragondos.rom" to 8192, "electron-adfs.rom" to 16384, "electron-dfs.rom" to 16384, "electron-plus1.rom" to 4096, "pcw-printer.rom" to 1024, "electron-adfs113.rom" to 16384, "electron-adfs115.rom" to 16384, "electron-dfs200.rom" to 16384, "apple2-disk2.rom" to 256, "apple2-ssc.rom" to 2048, "apple2-video.rom" to 2048, "apple2.rom" to 12288, "apple2e-enh.rom" to 16384, "apple2e-video.rom" to 4096, "apple2e.rom" to 16384, "apple2gs.chr" to 4096, "apple2gs.rom" to 262144, "apple2plus.rom" to 12288, "apricot-bios.rom" to 16384, "archimedes-cmos.bin" to 256, "ataribas.rom" to 8192, "atarixl.rom" to 16384, "atom-basic.rom" to 4096, "atom-dos.rom" to 4096, "atom-float.rom" to 4096, "atom-kernel.rom" to 4096, "amcom-enet614b.rom" to 16384, "amcom-enet623m.rom" to 16384, "amcom-wfs634b.rom" to 16384, "bbc-adfs130.rom" to 16384, "bbc-dnfs.rom" to 16384, "bbcmaster-anfs425.rom" to 16384, "bbc-basic2.rom" to 16384, "bbc-dfs226.rom" to 16384, "bbc-os12.rom" to 16384, "bbc-teletext.rom" to 46080, "bbc-tube6502.rom" to 2048, "bbcbplus-mos200.rom" to 16384, "bbcmc-mos510.rom" to 65536, "bbc-pandora200.rom" to 32768, "bbcabc-mos200.rom" to 16384, "bbc-tubez80.rom" to 4096, "bbctorch-cccp102.rom" to 8192, "bbctorch-mcp121abl.rom" to 16384, "bbctorch-mcp121abw.rom" to 16384, "bbctorch-mcp122abm.rom" to 16384, "bbc-znos101.rom" to 8192, "bbc-m512bios.rom" to 16384, "bbc-ats30.rom" to 16384, "bbc-dfs8271.rom" to 16384, "bbc-tube65c102.rom" to 4096, "bbc-armeval101.rom" to 16384, "bbcmaster-mos320.cmos" to 64, "bbcmaster-mos320.rom" to 131072, "c128-basic.rom" to 32768, "c128-chargen.rom" to 8192, "c128-kernal.rom" to 16384, "c64-1541.rom" to 16384, "c64-basic.rom" to 8192, "c64-chargen.rom" to 4096, "c64-kernal.rom" to 8192, "cga-font.rom" to 2048, "coco2.rom" to 16384, "cpc-amsdos.rom" to 16384, "cpc-rs232.rom" to 8192, "cpc464.rom" to 32768, "cpc6128.rom" to 32768, "dragon32.rom" to 16384, "dragon64.rom" to 32768, "electron-os100.rom" to 16384, "emutos-192uk.img" to 196608, "kick13.rom" to 262144, "kick204.rom" to 524288, "kick31.rom" to 524288, "lisa.rom" to 16640, "mac-system3.img" to 819200, "mac-system608.img" to 819200, "macplus.rom" to 131072, "max80-boot.rom" to 512, "rm380z.rom" to 7680, "rm480z.rom" to 40960, "rm480z-mq2.rom" to 8192, "nimbus.rom" to 65536, "nimbus-hexec.rom" to 4096, "nimbus-eeprom.bin" to 32, "osborne1.rom" to 6144, "osbexec.rom" to 8192, "kayproii.rom" to 6144, "msx-disk.rom" to 16384, "msx-rs232.rom" to 16384, "msx1-bios.rom" to 32768, "msx2-bios.rom" to 32768, "msx2-sub.rom" to 16384, "oric-atmos.rom" to 16384, "oric-microdisc.rom" to 8192, "oric1.rom" to 16384, "pc-freedos.img" to 368640, "seabios.bin" to 131072, "vgabios-stdvga.bin" to 39424, "pcxt.rom" to 65536, "pc1512.rom" to 24576, "pc1640.rom" to 49152, "pet.rom" to 79872, "plexus-u15.rom" to 32768, "plexus-u17.rom" to 32768, "plus4-3plus1-hi.rom" to 16384, "plus4-3plus1-lo.rom" to 16384, "plus4-basic.rom" to 16384, "plus4-kernal.rom" to 16384, "ql-ipc.rom" to 2048, "ql-js.rom" to 49152, "ql-minerva.rom" to 49152, "ql-tk2.rom" to 16384, "rainbow.rom" to 37376, "riscos311.rom" to 2097152, "spectrum-if1.rom" to 8192, "spectrum-pentagon.rom" to 32768, "spectrum-plus2.rom" to 32768, "spectrum-plus3.rom" to 65536, "spectrum-trdos.rom" to 16384, "spectrum128-0.rom" to 16384, "spectrum128-1.rom" to 16384, "spectrum48.rom" to 16384, "tandy1000.rom" to 65536, "ti99-rs232.rom" to 4096, "ti99.rom" to 81920, "tos100uk.img" to 196608, "tos102uk.img" to 196608, "tos104uk.img" to 196608, "trs80-model1.rom" to 12288, "trs80-model3.rom" to 14336, "vic20-basic.rom" to 8192, "vic20-chargen.rom" to 4096, "vic20-kernal-ntsc.rom" to 8192, "vic20-kernal.rom" to 8192, "victor9k-bios.rom" to 8192, "victor9k-gcr.rom" to 2048, "victor9k-kb.rom" to 1024, "victor9k-scp.rom" to 1024, "zx81.rom" to 8192)

@@ -19,12 +19,15 @@
 #include "../../core/machine.h"
 #include "../../core/z80.h"
 #include "../../core/fdc765.h"
+#include "../../core/mcs48.h"
+#include <memory>
 #include <string>
 #include <vector>
 
 class Pcw : public Machine, public Z80Bus {
 public:
-    Pcw();
+    // rom: the 8256/8512 printer controller's 8041 program (1K), if it's here
+    explicit Pcw(const uint8_t* rom = nullptr, size_t romLen = 0);
 
     static constexpr int BORDER = 8;
     static constexpr int W = 720 + 2 * BORDER, H = 256 + 2 * BORDER;
@@ -32,6 +35,7 @@ public:
     static constexpr int FRAME_T = CLOCK / 50;
     static constexpr int SAMPLE_RATE = 44100;
 
+    bool hasPrinter() const override { return true; }
     int width() const override { return W; }
     int height() const override { return H; }
     double frameRate() const override { return 50.0; }
@@ -71,6 +75,39 @@ public:
 
     // test access
     uint16_t pcForTest() const { return cpu.PC; }
+private:
+    uint16_t biosBase = 0;
+    bool listTrap();
+
+    // The 8256/8512's printer: an 8041 with Amstrad's program (40026) runs the
+    // 9-pin head. P1 and P2 bit 0 are the needles (low fires), P2 bits 1-3
+    // clock, data and strobe a shift register whose outputs drive the two
+    // stepper motors (head: high nibble, paper: low nibble), P2 bits 4 and 5
+    // power the motors, bit 6 strikes the needles; T0 is high away from the
+    // left margin.
+    uint8_t prnRom[0x400] = {};
+    std::unique_ptr<Mcs48> prn;
+    double prnAcc = 0;
+    uint8_t prnP2 = 0xFF, prnP2Prev = 0xFF, prnShift = 0, prnShiftOut = 0;
+    uint16_t prnPins = 0x1FF;
+    int headPos = 0, headPhase = 0, feedPhase = 0;
+    uint8_t cenLatch = 0;
+    int64_t feedPos = 0;
+    void prnRun(int zt);
+    void prnP2Write(uint8_t v);
+    void prnFire();
+    void prnStep(bool head);
+
+    // The 9512's daisywheel printer, at the level of the commands its
+    // controller takes (John Elliott's PCW hardware notes): 16-bit commands
+    // (high byte out 01FCh, low byte out 00FCh), status in 00FDh, printer
+    // status in 01FCh, replies in 00FCh. The characters struck are placed on
+    // the paper where the carriage (1/120 inch steps) and paper (1/192) put them.
+    uint8_t dwHi = 0, dwReply = 0;
+    bool dwHasReply = false, dwIntOn = false, dwIrq = false;
+    int dwX = 0, dwY = 0;                  // the carriage and paper, in 1/120 and 1/192 inch
+    void dwCommand(uint16_t c);
+public:
     void typeForTest(const std::string& s) { typeQueue += s; }
     uint8_t peekBank(int bank, int off) const { return ram[(size_t(bank % banksFitted()) << 14) | (off & 0x3FFF)]; }
 

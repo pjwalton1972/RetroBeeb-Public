@@ -83,11 +83,29 @@ Bbc::Bbc(const uint8_t* roms, size_t len) : cpu(this) {
     if (len >= m + 0x4000) tube.setArmRom(std::vector<uint8_t>(roms + m, roms + m + 0x4000));   // the ARM Evaluation System
     fdc8271.image = &disc;
     fdc8271.sector = [this](int drive, int t, int h, int s) {
+        if (live) discAdfs = live->mfm();
         if (drive || disc.empty() || discAdfs || t >= 80 || s >= 10 || (h && !discDouble)) return -1;
+        if (live && !live->hasSector(t, h, s)) return -1;
         return sectorOffset(t, h, s);
     };
     fdc8271.ready = [this](int drive) { return drive == 0 && !disc.empty(); };
-    fdc8271.written = [this] { discModified = !discFromImd; };
+    fdc8271.written = [this] { discModified = !discFromImd && !live; };
+    fdc8271.wait = [this](int drive, int t, int h) { return live && drive == 0 && !live->ready(t, h); };
+    fdc8271.writable = [this](int drive, int t, int h) { return !live || (drive == 0 && live->canWrite(t, h)); };
+    fdc8271.wroteTrack = [this](int drive, int t, int h) { if (live && drive == 0) live->wrote(t, h); };
+    fdc8271.formatTrack = [this](int drive, int t, int h, const uint8_t* ids, int count, int size) {
+        if (!live || drive) return -1;
+        std::vector<flux::Sector> secs;
+        for (int i = 0; i < count; i++) {
+            flux::Sector x;
+            x.c = ids[i * 4]; x.h = ids[i * 4 + 1]; x.r = ids[i * 4 + 2]; x.n = ids[i * 4 + 3] & 3;
+            x.data.assign(size_t(128) << x.n, 0xE5);
+            (void)size;
+            secs.push_back(std::move(x));
+        }
+        return live->formatTrack(t, h, secs, false) ? 0 : 1;
+    };
+    fdc8271.settled = [this](int drive, int t, int h) { return !live || drive || live->settled(t, h); };
     scsi.disc = &hd;
     // The Compact's settings as MOS 5.10 sets them after "Options reset" (the rest erased).
     static const uint8_t EEPROM_DEFAULT[19] = {0x00, 0xFE, 0x00, 0xEB, 0x00, 0xED, 0xFF, 0xFF, 0x00, 0x00, 0xF7, 0xE3, 0x20, 0x08, 0x0A, 0x2C, 0x80, 0x00, 0x03};
@@ -96,6 +114,78 @@ Bbc::Bbc(const uint8_t* roms, size_t len) : cpu(this) {
     eeprom[127] = 0x30;
     memset(fb, 0, sizeof fb);
     powerOn();
+}
+
+// A real disc through a Greaseweazle: drive 0 shows it as a DSD/SSD or an
+// ADFS image, read and written a track at a time (see livedisc.h).
+bool Bbc::liveDiscConnect(const std::string& port, int bus, int unit, bool drive80, std::string& err) {
+    liveDiscDisconnect();
+    auto l = std::make_unique<LiveDisc>();
+    LiveDisc::Config c;
+    c.port = port; c.bus = bus; c.unit = unit; c.drive80 = drive80;
+    if (!l->connect(c, &disc, err)) return false;
+    discFromImd = false;
+    discAdfs = l->mfm();
+    discDouble = true;
+    discModified = false;
+    live = std::move(l);
+    return true;
+}
+
+bool Bbc::laserDiscInsert(const std::string& path, std::string& err) {
+    if (!vp.log) {                          // a log beside the disc images of what Domesday asks the player
+        size_t slash = path.find_last_of("/\\");
+        vp.log = fopen(((slash == std::string::npos ? std::string() : path.substr(0, slash + 1)) + "laserdisc.log").c_str(), "a");
+    }
+    if (!vp.insert(path, err)) return false;
+    scsi.lv = &vp;
+    scsi.reset();
+    return true;
+}
+
+// The host's mouse, as trackball movements: a pulse a step, one every half
+// millisecond or so, so that each is a separate interrupt to the trackball's software.
+void Bbc::setMouse(int dx, int dy, int buttons) {
+    if (!amxOn()) return;
+    amxFracX += dx / 2.0; amxFracY += dy / 2.0;
+    int sx = int(amxFracX), sy = int(amxFracY);
+    amxFracX -= sx; amxFracY -= sy;
+    amxDx += sx; amxDy += sy;
+    if (amxDx > 200) amxDx = 200; else if (amxDx < -200) amxDx = -200;
+    if (amxDy > 200) amxDy = 200; else if (amxDy < -200) amxDy = -200;
+    amxButtons = buttons;
+    amxPB = uint8_t((amxPB | 0xA0) & ~(((buttons & 1) ? 0x20 : 0) | ((buttons & 2) ? 0x80 : 0)));
+    userVia.inB = amxPB;
+}
+
+void Bbc::amxStep() {
+    if (amxDx) {
+        if (amxDx > 0) { amxPB |= 0x01; amxDx--; } else { amxPB &= 0xFE; amxDx++; }
+        userVia.inB = amxPB;
+        userVia.flagCB1();
+    }
+    if (amxDy) {                            // screen down is the trackball's "down"
+        if (amxDy > 0) { amxPB &= 0xFB; amxDy--; } else { amxPB |= 0x04; amxDy++; }
+        userVia.inB = amxPB;
+        userVia.flagCB2();
+    }
+}
+
+std::string Bbc::laserDiscStatus() const {
+    if (!scsi.lv || !vp.disc.present()) return "";
+    std::string n = vp.discPath.substr(vp.discPath.find_last_of("/\\") + 1);
+    char b[160];
+    snprintf(b, sizeof b, "%s, picture %d%s%s", n.c_str(), vp.picture, vp.playDir ? " (playing)" : "",
+             vp.haveUserCode ? (std::string(", user code ") + std::string(vp.userCode, 5)).c_str() : "");
+    return b;
+}
+
+void Bbc::liveDiscDisconnect() {
+    if (!live) return;
+    live->disconnect();
+    live.reset();
+    disc.clear();
+    discModified = false;
 }
 
 // An ImageDisk image with 256-byte sectors: its sectors in order of
@@ -655,7 +745,7 @@ void Bbc::sheilaWrite(uint16_t a, uint8_t v) {
             userVia.write(a & 15, v);
             // The parallel printer on port A: a byte written with the handshake
             // (register 1) is printed, and the printer's ACK comes back on CA1.
-            if ((a & 15) == 1 && printer) { printer(v); userVia.flagCA1(); }
+            if ((a & 15) == 1) { printer.put(v); userVia.flagCA1(); }
             return;
         case 0x80:
             if (on8271()) { fdc8271.write(a & 7, v); return; }
@@ -720,7 +810,8 @@ void Bbc::updateSlowBus() {
         // PB4: the EEPROM's data line (open collector: low if either end pulls it low); PB5 its clock.
         sysVia.inB = uint8_t(0xCF | ((i2c.sda && i2c.out) ? 0x10 : 0));
         // The joystick on the user port: PB0 fire, PB1 left, PB2 down, PB3 up, PB4 right, low when pressed.
-        userVia.inB = uint8_t(0xFF & ~(((joy & JOY_FIRE) ? 1 : 0) | ((joy & JOY_LEFT) ? 2 : 0) | ((joy & JOY_DOWN) ? 4 : 0) |
+        if (amxOn()) userVia.inB = amxPB;          // the trackball has the user port
+        else userVia.inB = uint8_t(0xFF & ~(((joy & JOY_FIRE) ? 1 : 0) | ((joy & JOY_LEFT) ? 2 : 0) | ((joy & JOY_DOWN) ? 4 : 0) |
                                        ((joy & JOY_UP) ? 8 : 0) | ((joy & JOY_RIGHT) ? 16 : 0)));
         return;
     }
@@ -774,6 +865,7 @@ void Bbc::clock() {
     if (!(cycles & 1)) {
         sysVia.tick(1);
         userVia.tick(1);
+        if ((amxDx || amxDy) && ++amxTimer >= 500) { amxTimer = 0; amxStep(); }
     }
     if ((ulaCtrl & 0x10) || (cycles & 1)) crtcTick();
     if (!(cycles & 7)) soundTick();
@@ -1153,6 +1245,7 @@ void Bbc::tapeRecord(uint8_t b) {
 // ---------------------------------------------------------------- 1770 disc controller
 
 int Bbc::sectorOffset(int track, int side, int sector) const {
+    if (live) return live->offset(track, side, sector);     // a real disc: its own layout
     int spt = discAdfs ? 16 : 10;
     if (discAdfs) return ((track * (discDouble ? 2 : 1) + side) * spt + sector) * 256;
     if (discDouble) return ((track * 2 + side) * 10 + sector) * 256;
@@ -1239,7 +1332,8 @@ void Bbc::fdcCommand(uint8_t v) {
         case 0x8: case 0x9: fdcPhase = 2; break;
         case 0xA: case 0xB: fdcPhase = 3; break;
         case 0xC: fdcPhase = 4; break;
-        default: fdcPhase = 5; break;                 // read / write track: not supported
+        case 0xF: fdcPhase = 6; break;                // write track (formatting)
+        default: fdcPhase = 5; break;                 // read track: not supported
     }
     fdcPos = -1;
     fdcTimer = delay + 1000;
@@ -1248,6 +1342,7 @@ void Bbc::fdcCommand(uint8_t v) {
 void Bbc::fdcTick() {
     if (motorOn && fdcPhase == 0 && --motorTimer <= 0) motorOn = false;
     if (fdcTimer <= 0 || --fdcTimer > 0) return;
+    if (live) discAdfs = live->mfm();                 // a real disc: another kind may have gone in
     int side = (fdcCtrl >> 2) & 1;
     bool fm = fdcCtrl & 0x08;
     bool drive0 = (fdcCtrl & 3) == 1;
@@ -1267,7 +1362,11 @@ void Bbc::fdcTick() {
 #ifdef FDC_TRACE
                 fprintf(stderr, "read t%d(reg %d) s%d sec%d fm%d drive%d ok%d\n", headTrack, fdcTrack, side, fdcSector, fm, fdcCtrl & 3, sectorOk());
 #endif
+                // a real disc: wait for the track (and to know what kind of disc it is) first
+                if (live && drive0 && !live->ready(headTrack, side)) { fdcTimer = 2000; break; }
+                if (live) discAdfs = live->mfm();
                 if (!sectorOk()) { fdcDone(0x10); break; }
+                if (live && !live->hasSector(headTrack, side, fdcSector)) { fdcDone(0x10); break; }
                 int off = sectorOffset(headTrack, side, fdcSector);
                 for (int i = 0; i < 256; i++) fdcBuf[i] = (off + i < (int)disc.size()) ? disc[off + i] : 0;
                 fdcPos = 0;
@@ -1285,7 +1384,10 @@ void Bbc::fdcTick() {
             break;
         case 3:                                        // write sector
             if (fdcPos < 0) {
+                if (live && drive0 && !live->ready(headTrack, side)) { fdcTimer = 2000; break; }
+                if (live) discAdfs = live->mfm();
                 if (!sectorOk()) { fdcDone(0x10); break; }
+                if (live && !live->canWrite(headTrack, side)) { fdcDone(0x40); break; }  // write protected
                 fdcPos = 0;
                 fdcDrq = true;
                 fdcTimer = 256;
@@ -1298,13 +1400,16 @@ void Bbc::fdcTick() {
                 int off = sectorOffset(headTrack, side, fdcSector);
                 if ((int)disc.size() < off + 256) disc.resize(off + 256, 0);
                 memcpy(disc.data() + off, fdcBuf, 256);
-                discModified = !discFromImd;     // an .IMD isn't written back (it's kept as raw sectors here)
+                discModified = !discFromImd && !live;     // an .IMD isn't written back (it's kept as raw sectors here)
+                if (live) live->wrote(headTrack, side);
             }
             if (fdcCmd & 0x10) { fdcSector++; fdcPos = -1; fdcTimer = 2000; }
             else fdcDone(0);
             break;
         case 4:                                        // read address
             if (fdcPos < 0) {
+                if (live && drive0 && !live->ready(headTrack, side)) { fdcTimer = 2000; break; }
+                if (live) discAdfs = live->mfm();
                 if (disc.empty() || !drive0 || fm == discAdfs || headTrack >= 80) { fdcDone(0x10); break; }
                 static int next = 0;
                 next = (next + 1) % (discAdfs ? 16 : 10);
@@ -1316,15 +1421,87 @@ void Bbc::fdcTick() {
             if (fdcPos < 6) { fdcData = fdcBuf[fdcPos++]; fdcDrq = true; fdcTimer = 128; }
             else { fdcSector = fdcBuf[0]; fdcDone(0); }
             break;
+        case 6:                                        // write track: the computer sends the whole track, gaps and all
+            if (fdcPos < 0) {
+                if (!drive0 || (disc.empty() && !live)) { fdcDone(0x10); break; }
+                if (live && live->writeProtected()) { fdcDone(0x40); break; }
+                fdcTrackData.clear();
+                fdcPos = 0; fdcWait = 0;
+                fdcDrq = true;
+                fdcTimer = 256;
+                break;
+            }
+            if (fdcDrq && fdcWait < 4000) { fdcWait += 16; fdcTimer = 16; break; }   // give the computer time
+            fdcTrackData.push_back(fdcDrq ? 0x00 : fdcData);    // (a byte it missed goes as 00, as on the chip)
+            fdcDrq = false; fdcWait = 0;
+            if ((int)fdcTrackData.size() < (fm ? 3125 : 6250)) { fdcDrq = true; fdcTimer = fm ? 128 : 64; break; }
+            fdcFormatted(side, fm);
+            break;
+        case 7:                                        // a formatted track still going onto the real disc
+            if (live && !live->settled(headTrack, side)) { fdcTimer = 2000; break; }
+            fdcDone(0);
+            break;
         default:
             fdcDone(0);
             break;
     }
 }
 
+// A whole track written by the 1770 (Write Track): find its ID fields (FE, the
+// four ID bytes, F7 for the CRC) and data fields (FB or F8, the data, F7) as the
+// chip would lay them down; in MFM each mark follows F5s (the A1 syncs).
+void Bbc::fdcFormatted(int side, bool fm) {
+    std::vector<flux::Sector> secs;
+    const std::vector<uint8_t>& b = fdcTrackData;
+    bool haveId = false;
+    flux::Sector id;
+    bool sync = fm;                                   // FM marks need no sync
+    for (size_t i = 0; i < b.size(); i++) {
+        uint8_t v = b[i];
+        if (!fm && v == 0xF5) { sync = true; continue; }
+        bool mark = sync && (v == 0xFE || (v >= 0xF8 && v <= 0xFB));
+        if (!fm) sync = false;
+        if (!mark) continue;
+        if (v == 0xFE) {
+            if (i + 4 >= b.size()) break;
+            id = flux::Sector();
+            id.c = b[i + 1]; id.h = b[i + 2]; id.r = b[i + 3]; id.n = b[i + 4] & 3;
+            haveId = true;
+            i += 4;
+        } else if (haveId) {
+            size_t n = size_t(128) << id.n;
+            if (i + n >= b.size()) break;
+            id.deleted = v == 0xF8 || v == 0xF9;
+            id.data.assign(b.begin() + long(i) + 1, b.begin() + long(i + 1 + n));
+            secs.push_back(id);
+            haveId = false;
+            i += n;
+        }
+    }
+    if (live) {
+        if (!live->formatTrack(headTrack, side, secs, !fm)) { fdcDone(0x40); return; }
+        // as on a real drive, the command ends once the track is really on the disc
+        fdcPhase = 7; fdcTimer = 2000;
+        return;
+    }
+    // an image: the sectors that fit its layout
+    if (fm != discAdfs) {
+        int spt = discAdfs ? 16 : 10;
+        for (auto& x : secs) {
+            if (x.n != 1 || x.r >= spt || (side && !discDouble) || headTrack >= 80) continue;
+            int off = sectorOffset(headTrack, side, x.r);
+            if ((int)disc.size() < off + 256) disc.resize(off + 256, 0);
+            memcpy(disc.data() + off, x.data.data(), 256);
+        }
+        discModified = !discFromImd;
+    }
+    fdcDone(0);
+}
+
 // ---------------------------------------------------------------- frame
 
 int Bbc::runFrame(uint32_t* pixels, int16_t* audio, int maxSamples) {
+    if (scsi.lv) vp.advance(0.02);          // the LaserVision player keeps time with the frames
     typeStep();
     audioCount = 0;
     frameDone = false;
@@ -1438,6 +1615,7 @@ bool Bbc::load(const uint8_t* data, size_t len, const std::string& ext, bool aut
         return true;
     }
     if (ext == "ssd" || ext == "dsd") {
+        liveDiscDisconnect();
         discFromImd = false;
         if (len < 512 || len > 2 * 80 * 10 * 256) { err = "Not a .SSD / .DSD disc image"; return false; }
         disc.assign(data, data + len);
@@ -1474,6 +1652,7 @@ bool Bbc::load(const uint8_t* data, size_t len, const std::string& ext, bool aut
         return true;
     }
     if (ext == "adf" || ext == "adl") {
+        liveDiscDisconnect();
         discFromImd = false;
         // ADFS floppies: .adf one side of 80 tracks (320K), .adl both sides (640K), each track's
         // sides one after the other; 16 sectors of 256 bytes a track, double density.
@@ -1621,6 +1800,7 @@ bool Bbc::loadState(const uint8_t* data, size_t len) {
     if (acw && !hasAcw) return false;
     if (torchModel && !hasTorch()) return false;
     discAdfs = r.i < r.n ? r.u8() != 0 : false;
+    if (live) { discAdfs = live->mfm(); discDouble = live->sides() == 2; }   // the real disc stays
     if (compact) {
         if (!hasCompact) return false;
         r.bytes(eeprom, sizeof eeprom); i2c.scl = r.u8(); i2c.sda = r.u8(); i2c.out = r.u8(); i2c.state = r.u8(); i2c.bits = r.u8();

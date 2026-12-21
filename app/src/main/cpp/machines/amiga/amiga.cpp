@@ -34,6 +34,7 @@ Amiga::Amiga(const uint8_t* roms, size_t len) : cpu(this) {
     if (len >= 0x40000 + 0x80000) kick204.assign(roms + 0x40000, roms + 0xC0000);
     if (len >= 0xC0000 + 0x80000) kick31.assign(roms + 0xC0000, roms + 0x140000);
     chip.assign(0x200000, 0);
+    printer.autoLineFeed = false;      // printer.device ends lines with LF CR itself
     slow.assign(0x80000, 0);
     for (auto& p : fb) p = 0xFF000000;
     powerOn();
@@ -549,6 +550,9 @@ void Amiga::lineFetchSetup() {
     // DDFSTOP is finished.
     int block = 8 * fetchMult;
     int blocks = (stop - start) / block + 1;
+    // Hires at 1x runs half a block further: (stop - start) / 4 + 2 words, in whole
+    // blocks (DDFSTRT 3C, DDFSTOP D0 is Workbench's 640 pixels: 40 words, not 38)
+    if (fetchRes == 1 && fetchMult == 1) blocks = ((stop - start) / 4 + 3) / 2;
     fetchStart = start;
     fetchWords = blocks * (block / fetchUnit);                  // units, each fetchMult words a plane
 }
@@ -1023,7 +1027,8 @@ uint8_t Amiga::ciaRead(int n, int reg) {
     Cia& c = cia[n];
     switch (reg) {
         case 0: {
-            uint8_t in = n == 0 ? ciaAPortA() : 0xFF;
+            // (CIA-B port A bits 0-2: the printer's BUSY and POUT low, SEL high: ready)
+            uint8_t in = n == 0 ? ciaAPortA() : 0xFC;
             // CIA-B port A: the serial port's /CD, /CTS and /DSR (low = active) from the modem.
             if (n == 1 && serial.enabled) in = uint8_t(in & ~(0x10 | 0x08 | (serial.carrier ? 0x20 : 0)));
             return uint8_t((c.pra & c.ddra) | (in & ~c.ddra));
@@ -1054,7 +1059,11 @@ void Amiga::ciaWrite(int n, int reg, uint8_t v) {
     Cia& c = cia[n];
     switch (reg) {
         case 0: c.pra = v; break;
-        case 1: c.prb = v; break;
+        case 1:
+            c.prb = v;
+            // CIA-A port B is the parallel port: a write strobes the printer, whose ACK comes back on FLAG
+            if (n == 0 && c.ddrb == 0xFF) { printer.put(v); c.icr |= 0x10; ciaIrqCheck(); }
+            break;
         case 2: c.ddra = v; break;
         case 3: c.ddrb = v; break;
         case 4: c.taLatch = uint16_t((c.taLatch & 0xFF00) | v); break;

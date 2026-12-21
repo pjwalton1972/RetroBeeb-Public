@@ -21,6 +21,8 @@
 #include "detect.h"
 #ifdef KB_RETROBEEB
 #include "../products/retrobeeb/icon_gen.h"
+#include "core/greaseweazle.h"
+#include "core/livedisc.h"
 #else
 #include "gen/icon_gen.h"
 #endif
@@ -39,6 +41,7 @@
 #include <deque>
 #include <functional>
 #include <cstdio>
+#include <ctime>
 #include <cstring>
 #include <fstream>
 #include <map>
@@ -56,11 +59,11 @@ namespace {
 
 using Bytes = std::vector<uint8_t>;
 
-const std::set<std::string> WRITABLE_DISKS = {"adl", "dsk", "vdk", "d64", "d80", "d82", "40t", "atd", "ssd", "dsd", "do", "po", "woz",
+const std::set<std::string> WRITABLE_DISKS = {"adl", "nsi", "svh", "dsk", "vdk", "d64", "d80", "d82", "40t", "atd", "ssd", "dsd", "do", "po", "woz",
     "atr", "img", "ima", "vfd", "flp", "st", "image", "dc42", "diskcopy", "dc", "adf", "imd", "2mg", "2img", "trd", "mdv", "mdr"};
 const std::set<std::string> TAPE_TYPES = {"tap", "tzx", "pzx", "csw", "cdt", "cas", "uef", "atm", "p", "81", "p81", "t64"};
 // What a ZIP can hold to swap between (disks, tapes, cartridges)
-const std::set<std::string> MEDIA = {"adl", "tap", "tzx", "cdt", "dsk", "prg", "t64", "d64", "nib", "g64", "ssd", "dsd", "uef", "atm", "40t",
+const std::set<std::string> MEDIA = {"adl", "nsi", "svh", "raw", "tap", "tzx", "cdt", "dsk", "prg", "t64", "d64", "nib", "g64", "ssd", "dsd", "uef", "atm", "40t",
     "atd", "do", "po", "woz", "atr", "cas", "img", "ima", "vfd", "flp", "st", "msa", "image", "dc42", "diskcopy", "dc", "adf", "adz", "dms",
     "imd", "dmk", "2mg", "2img", "hdv", "d80", "d82", "td0", "pzx", "csw", "trd", "scl", "mdv", "mdr"};
 // The monitor colours (Android's Monitor in Looks.kt): each pixel's brightness
@@ -201,7 +204,7 @@ static const KeyStyle KEY_STYLES[] = {
     {"Amber Screen", 0xFF080400, 0xFF1C1103, 0xFFFFB000, 0xFF332006, 0xFFFFB000, 0xFF4A2E08, 0xFFFFD27A, 0xFFB87C00, 0xFFFFD27A, 0xFFFFB000, 0xFFB87C00},
 };
 
-enum { DLG_OPEN = 1, DLG_ROM = 2, DLG_HD = 3, DLG_CD = 4, DLG_MDFS_ROM = 5, DLG_MDFS_DISC = 6, DLG_MDFS_HD = 7, DLG_ENET_HD = 8, DLG_DRIVE = 20 /* + drive number */, DLG_SIDEWAYS = 30, DLG_ECONET_ZIP = 31 };
+enum { DLG_OPEN = 1, DLG_ROM = 2, DLG_HD = 3, DLG_CD = 4, DLG_MDFS_ROM = 5, DLG_MDFS_DISC = 6, DLG_MDFS_HD = 7, DLG_ENET_HD = 8, DLG_DRIVE = 20 /* + drive number */, DLG_SIDEWAYS = 30, DLG_ECONET_ZIP = 31, DLG_LASERDISC = 32 };
 
 class App {
 public:
@@ -278,6 +281,7 @@ private:
     std::string driveName(int d);
     void ejectDrive(int d);
     void newBlankTape();
+    void printoutAction(int what);       // 0 print, 1 save a PDF, 2 save text
     void insertNewDisk(const std::string& ext, const std::function<Bytes(int)>& make, const std::string& message, bool eject = true);
     void showDiskContents();
     void swapMedia(size_t i);
@@ -372,6 +376,10 @@ private:
     void restart() { if (prof) { const GenProfile* p = prof; prof = nullptr; switchTo(p, model); } }
     void applyOptions();
     void installIncludedDiscs();
+#ifdef KB_RETROBEEB
+    MenuNode greaseweazleMenu();
+    MenuNode laserDiscMenu();
+#endif
     void openData(const std::string& name, const Bytes& data, const std::string& sourcePath);
     void writeBackDisk(bool force);
     void flushHardDisk();
@@ -420,7 +428,9 @@ private:
     float edgeX = 0, edgeY = 0;
     float switchRowTop = 0, switchRowH = 0;
     bool toolbarShown() { return prof && settings.geti("toolbar", KB_TOUCH) != 0; }
-    bool trackpadWanted() { return prof && prof->hasMouse && settings.geti("trackpad_" + std::string(prof->family), 0); }
+    // A mouse: the machine's own, or one plugged in (the BBC's trackball for Domesday)
+    bool machineMouse() const { return prof && (prof->hasMouse || (m && m->hasMouse())); }
+    bool trackpadWanted() { return prof && machineMouse() && settings.geti("trackpad_" + std::string(prof->family), 0); }
     bool trackpadShown = false;
     int trackButtons = 0, trackClick = 0;
     bool trackTouch = false;
@@ -580,6 +590,8 @@ void App::applyOptions() {
     if (fam == "amiga") m->setOption(OPT_SECOND_DRIVE, settings.geti("amigaDf1", 1));
     if (fam == "bbc") m->setOption(OPT_SECOND_PROCESSOR, settings.geti("bbcCopro", settings.geti("bbcTube", 0)));
     if (fam == "bbc") m->setOption(OPT_SIDEWAYS_RAM, settings.geti("bbcSidewaysRam", 0));
+    if (fam == "altair") m->setOption(OPT_VDM1, settings.geti("altairVdm1", 0));
+    if (fam == "electron") { m->setOption(OPT_ELK_ADFS, settings.geti("elkAdfs", 0)); m->setOption(OPT_ELK_DFS, settings.geti("elkDfs", 0)); }
     if (fam == "bbc") m->setOption(OPT_FDC_8271, settings.geti("bbc8271", 0));
     if (fam == "bbc") m->setOption(OPT_MUSIC5000, settings.geti("bbcMusic5000", 0));
     if (fam == "bbc") { m->setOption(OPT_TELETEXT, settings.geti("bbcTeletext", 0)); applyTeletext(); }
@@ -737,6 +749,25 @@ void App::writeBackTape(bool force) {
 }
 
 // Take the tape out: the next SAVE starts a new tape file.
+// The printout: printed through the system (iOS) or opened in the PDF viewer to print,
+// or saved in the computer's folder under Printouts.
+void App::printoutAction(int what) {
+    if (!m || !m->printer.used()) return;
+    char stamp[32];
+    time_t now = time(nullptr);
+    strftime(stamp, sizeof stamp, "%Y-%m-%d %H%M%S", localtime(&now));
+    std::string name = std::string(prof->familyName) + " printout " + stamp;
+    std::string dir = documentsDir(prof->familyName) + "Printouts/";
+    SDL_CreateDirectory(dir.c_str());
+    std::string path = dir + name + (what == 2 ? ".txt" : ".pdf");
+    Bytes data;
+    if (what == 2) { std::string t = m->printer.text(); data.assign(t.begin(), t.end()); }
+    else data = m->printer.pdf();
+    if (!writeFileAtomic(path, data)) { toast("Couldn't save the printout"); return; }
+    if (what == 0) kbPrintPdf(path, name);
+    else toast("Saved " + baseName(path) + " in Printouts");
+}
+
 void App::newBlankTape() {
     writeBackTape(true);
     m->tapeEject();
@@ -1165,6 +1196,15 @@ void App::openPath(const std::string& path) {
     if (ext == "zip") {
         std::vector<ZipEntry> files;
         if (!readZip(data, files)) { toast(baseName(path) + " isn't a ZIP this can read"); return; }
+        // a Sol-20 tape with the ENT files it names: the computer takes the whole ZIP
+        bool svt = false, ent = false;
+        for (auto& e : files) { std::string x = extOf(baseName(e.name)); if (x == "svt") svt = true; else if (x == "ent") ent = true; }
+        if (svt && ent) {
+            std::string stem = baseName(path); size_t dot = stem.rfind('.'); if (dot != std::string::npos) stem.erase(dot);
+            openData(stem + ".svz", data, path);
+            mediaSet.clear();
+            return;
+        }
         // a NewBrain tape kept as its files and their order (_dir.txt): the computer takes the whole ZIP
         bool nbDir = false, nbFiles = false;
         for (auto& e : files) { std::string n = baseName(e.name); for (auto& ch : n) ch = char(tolower(uint8_t(ch))); if (n == "_dir.txt") nbDir = true; else if (extOf(n) == "bas" || extOf(n) == "dat") nbFiles = true; }
@@ -1214,7 +1254,9 @@ void App::openData(const std::string& name, const Bytes& data, const std::string
     if (!fam) { toast("Unsupported file type: ." + ext); return; }
     const GenProfile* p = findProfile(fam);
     if (!p) { toast("Unsupported file type: ." + ext); return; }
-    if (p != prof) switchTo(p, settings.geti("model_" + std::string(fam), defaultModel(p)));
+    int want = settings.geti("model_" + std::string(fam), defaultModel(p));
+    if (std::string(fam) == "pcw" && isPcw9512Disk(data)) want = 9512;          // only the 9512 starts its discs
+    if (p != prof || (std::string(fam) == "pcw" && want == 9512 && model != 9512)) switchTo(p, want);
     else writeBackDisk(true);
     std::string err;
     if (!m->load(data.data(), data.size(), ext, true, err)) { toast(err.empty() ? "Couldn't load " + name : err); return; }
@@ -1292,10 +1334,10 @@ void App::runOne(bool withAudio) {
 #ifdef KB_IOS
     if (touching && !(mouseButtons & 1) && touchMoved < 10 && SDL_GetTicks() - touchStart > 450) mouseButtons |= 1;
     if (clickFrames > 0 && --clickFrames == 0) mouseButtons &= ~1;
-    if (prof->hasMouse && (mouseDx != 0 || mouseDy != 0 || touching || clickFrames >= 0 || padMouseButtons || stickMouse > 0 || trackpadShown)) {
+    if (machineMouse() && (mouseDx != 0 || mouseDy != 0 || touching || clickFrames >= 0 || padMouseButtons || stickMouse > 0 || trackpadShown)) {
         if (clickFrames == 0 && !touching) clickFrames = -1;  // send the button's release once
 #else
-    if (prof->hasMouse && (mouseDx != 0 || mouseDy != 0 || mouseCaptured || padMouseButtons || stickMouse > 0 || trackpadShown)) {
+    if (machineMouse() && (mouseDx != 0 || mouseDy != 0 || mouseCaptured || padMouseButtons || stickMouse > 0 || trackpadShown)) {
 #endif
         m->setMouse(int(mouseDx), int(mouseDy), mouseButtons | padMouseButtons | trackButtons);
         mouseDx -= int(mouseDx); mouseDy -= int(mouseDy);
@@ -1616,7 +1658,7 @@ void App::updateJoystick() {
         if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > dz) bits |= JOY_DOWN;
         if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -dz) bits |= JOY_UP;
         for (int b = 0; b < 12; b++) if (padHeld[b] && padAction(b) == "fire") bits |= JOY_FIRE;
-        bool asMouse = prof->hasMouse && (stickMouse < 0 ? prof->stickMouseByDefault : stickMouse > 0);
+        bool asMouse = machineMouse() && (stickMouse < 0 ? prof->stickMouseByDefault : stickMouse > 0);
         if (asMouse) {
             // the stick (or d-pad) moves the pointer, faster the further it's pushed
             float fx = std::abs(x) > dz ? float(x) / 32767.0f : 0, fy = std::abs(y) > dz ? float(y) / 32767.0f : 0;
@@ -1648,7 +1690,7 @@ void App::updateJoystick() {
 }
 
 void App::setMouseCapture(bool on) {
-    if (on && (!prof || !prof->hasMouse)) return;
+    if (on && (!prof || !machineMouse())) return;
     mouseCaptured = on;
     SDL_SetWindowRelativeMouseMode(win, on);
 #ifdef KB_MACOS
@@ -1719,7 +1761,7 @@ void App::handleEvent(const SDL_Event& e) {
 #ifdef KB_IOS
             // a finger on the picture: drag moves the pointer, a tap clicks,
             // and a press held still holds the button down (to drag things)
-            if (down && !io.WantCaptureMouse && prof && prof->hasMouse && e.button.y < io.DisplaySize.y - kbHeight) {
+            if (down && !io.WantCaptureMouse && prof && machineMouse() && e.button.y < io.DisplaySize.y - kbHeight) {
                 touching = true; touchStart = SDL_GetTicks(); touchMoved = 0;
                 break;
             }
@@ -1734,7 +1776,7 @@ void App::handleEvent(const SDL_Event& e) {
             if (mouseCaptured) {
                 int bit = e.button.button == SDL_BUTTON_LEFT ? 1 : e.button.button == SDL_BUTTON_RIGHT ? 2 : 0;
                 mouseButtons = down ? mouseButtons | bit : mouseButtons & ~bit;
-            } else if (down && !io.WantCaptureMouse && prof && prof->hasMouse && e.button.button == SDL_BUTTON_LEFT &&
+            } else if (down && !io.WantCaptureMouse && prof && machineMouse() && e.button.button == SDL_BUTTON_LEFT &&
                        e.button.y < io.DisplaySize.y - kbHeight) setMouseCapture(true);
             break;
         }
@@ -1822,6 +1864,97 @@ static std::vector<MenuNode> retrobeebMenus(std::vector<MenuNode> in) {
 }
 #endif
 
+#ifdef KB_RETROBEEB
+// A real disc drive through a Greaseweazle, in place of drive 0's image.
+MenuNode App::greaseweazleMenu() {
+    using N = MenuNode;
+    std::vector<N> g;
+    bool on = m->liveDiscConnected();
+    std::string bus = settings.get("gwDrive"), port = settings.get("gwPort");
+    if (bus.empty()) bus = "A";
+    bool forty = settings.get("gwTracks") == "40";
+    std::string st = m->liveDiscStatus();
+    if (!st.empty()) g.push_back(N::item(st, nullptr, 0, false, false));
+    if (!on) {
+        g.push_back(N::item("Connect", [this, bus, port, forty] {
+            int b = (bus == "A" || bus == "B") ? 1 : 2;
+            int u = bus == "A" ? 0 : bus == "B" ? 1 : atoi(bus.c_str());
+            std::string err;
+            if (m->liveDiscConnect(port, b, u, !forty, err)) {
+                drivePath[0].clear();
+                toast("Greaseweazle: " + m->liveDiscStatus());
+            } else toast("Greaseweazle: " + err);
+        }));
+    } else {
+        g.push_back(N::item("Disc Changed (Read It Again)", [this] { m->liveDiscReread(); toast("The disc will be read again"); }));
+        g.push_back(N::item("Disconnect", [this] { m->liveDiscDisconnect(); toast("Greaseweazle disconnected"); }));
+    }
+    g.push_back(N::sep());
+    std::vector<N> d;
+    for (const char* x : {"A", "B", "0", "1", "2", "3"}) {
+        std::string lab = std::string(x) == "A" ? "Drive A (PC cable, after the twist)" : std::string(x) == "B" ? "Drive B (PC cable, before the twist)"
+                                                 : std::string("Shugart Drive ") + x;
+        d.push_back(N::item(lab, [this, x] { settings.set("gwDrive", x); }, 0, bus == x, !on));
+    }
+    g.push_back(N::sub("Drive", d));
+    g.push_back(N::sub("Drive Type", {
+        N::item("80 Track (40-track discs double-stepped)", [this] { settings.set("gwTracks", "80"); }, 0, !forty, !on),
+        N::item("40 Track", [this] { settings.set("gwTracks", "40"); }, 0, forty, !on),
+    }));
+    std::vector<N> p;
+    p.push_back(N::item("Find It", [this] { settings.set("gwPort", ""); }, 0, port.empty(), !on));
+    for (auto& c : Greaseweazle::candidatePorts())
+        p.push_back(N::item(c, [this, c] { settings.set("gwPort", c); }, 0, port == c, !on));
+    g.push_back(N::sub("Port", p));
+    g.push_back(N::sep());
+    g.push_back(N::item("Show Log", [] {
+        std::string f = LiveDisc::logFile();
+        std::string u;
+        for (char c : f) { if (c == ' ') u += "%20"; else u += c; }
+        if (!f.empty()) SDL_OpenURL(("file://" + u).c_str());
+    }));
+    g.push_back(N::item("Clear Log", [this] {
+        std::string f = LiveDisc::logFile();
+        if (!f.empty()) { remove(f.c_str()); toast("Greaseweazle log cleared"); }
+    }));
+    return N::sub("Greaseweazle", g);
+}
+#endif
+
+#ifdef KB_RETROBEEB
+// The Domesday system's LaserVision player (a Master with the VFS ROM): a disc
+// side is a BeebSCSI LUN image, with its .dsc and .ucd beside it.
+MenuNode App::laserDiscMenu() {
+    using N = MenuNode;
+    std::vector<N> g;
+    std::string st = m->laserDiscStatus();
+    if (!st.empty()) g.push_back(N::item(st, nullptr, 0, false, false));
+    g.push_back(N::item("Insert Disc Side...", [this] {
+        static SDL_DialogFileFilter f[] = {{"LaserVision disc images (BeebSCSI LUN)", "dat;DAT;img;IMG"}, {"All files", "*"}};
+        kbShowOpenFileDialog([](void* ud, const char* const* list, int) {
+            if (list && list[0]) static_cast<DialogResult*>(ud)->put(DLG_LASERDISC, list[0]);
+        }, &dialogs, win, f, 2, nullptr, false);
+    }));
+    if (!st.empty()) g.push_back(N::item("Eject", [this] { m->laserDiscEject(); toast("LaserDisc ejected"); }));
+    std::string last = settings.get("lvDisc");
+    if (st.empty() && !last.empty())
+        g.push_back(N::item("Insert " + baseName(last), [this, last] {
+            std::string err;
+            if (m->laserDiscInsert(last, err)) toast("LaserDisc: " + m->laserDiscStatus()); else toast(err);
+        }));
+    if (!last.empty()) {
+        g.push_back(N::sep());
+        g.push_back(N::item("Show Log", [last] {
+            size_t sl = last.find_last_of("/\\");
+            std::string f = (sl == std::string::npos ? std::string() : last.substr(0, sl + 1)) + "laserdisc.log", u;
+            for (char c : f) { if (c == ' ') u += "%20"; else u += c; }
+            SDL_OpenURL(("file://" + u).c_str());
+        }));
+    }
+    return N::sub("LaserDisc (Domesday)", g);
+}
+#endif
+
 std::vector<MenuNode> App::buildMenus() {
     using N = MenuNode;
     std::vector<N> menus;
@@ -1887,6 +2020,9 @@ std::vector<MenuNode> App::buildMenus() {
                 insertNewDisk("img", [](int) { return Bytes(409600, 0xE5); }, "in drive A: format it with FORMAT A:");
             }));
         if (!nd.empty()) file.push_back(N::sub("New Blank Disk", nd));
+#ifdef KB_RETROBEEB
+        if (fam == "bbc") { file.push_back(greaseweazleMenu()); file.push_back(laserDiscMenu()); }
+#endif
         for (int d = 1; d < std::min(4, m->floppyDrives()); d++) {
             std::vector<N> dm;
             bool in = m->driveLoaded(d);
@@ -1964,6 +2100,19 @@ std::vector<MenuNode> App::buildMenus() {
             cd.push_back(N::item("Start from the CD", [this, boot] { m->setOption(OPT_BOOT_CD, !boot); m->reset(); }, 0, boot));
             file.push_back(N::sub("CD-ROM Drive", cd));
         }
+    }
+    if (m && m->hasPrinter()) {
+        // the printer: what the computer has printed
+        std::vector<N> pr;
+        int pages = m->printer.used() ? m->printer.pageCount() : 0;
+        bool any = pages > 0;
+        pr.push_back(N::item(any ? (pages == 1 ? std::string("1 page printed") : std::to_string(pages) + " pages printed") : "Nothing printed yet",
+                             nullptr, 0, false, false));
+        pr.push_back(N::item(KB_TOUCH ? "Print..." : "Print (opens the PDF)...", [this] { printoutAction(0); }, 0, false, any));
+        pr.push_back(N::item("Save as PDF", [this] { printoutAction(1); }, 0, false, any));
+        pr.push_back(N::item("Save as Text", [this] { printoutAction(2); }, 0, false, any));
+        pr.push_back(N::item("Tear Off (Start a New Printout)", [this] { m->printer.clear(); toast("New paper in the printer"); }, 0, false, any));
+        file.push_back(N::sub("Printer", pr));
     }
     file.push_back(N::sep());
     file.push_back(N::item("Save State", [this] { saveState(); }, 's'));
@@ -2096,6 +2245,33 @@ std::vector<MenuNode> App::buildMenus() {
                 }, 0, ram));
             }
         }
+        if (std::string(prof->family) == "electron") {
+            static const char* const ADFS[] = {"Acorn ADFS 1.00", "PRES ADFS 1.13", "PRES ADFS 1.15"};
+            static const char* const DFS[] = {"ACP 1770 DFS 2.10", "ACP Advanced 1770 DFS 2.00"};
+            auto pick = [&](const char* title, const char* key, int opt, const char* const* names, int n) {
+                if (m->getOption(opt) < 0) return;
+                int cur = m->getOption(opt);
+                std::vector<N> o;
+                for (int i = 0; i < n; i++)
+                    o.push_back(N::item(names[i], [this, key, opt, names, i] {
+                        settings.seti(key, i);
+                        writeBackDisk(true);
+                        m->setOption(opt, i);
+                        toast(std::string(names[i]) + " (reset)");
+                    }, 0, cur == i));
+                comp.push_back(N::sub(title, o));
+            };
+            pick("Plus 3 ADFS", "elkAdfs", OPT_ELK_ADFS, ADFS, 3);
+            pick("Plus 3 DFS", "elkDfs", OPT_ELK_DFS, DFS, 2);
+        }
+        if (std::string(prof->family) == "altair") {
+            bool on = settings.geti("altairVdm1", 0);
+            comp.push_back(N::item("VDM-1 Display (at CC00h)", [this, on] {
+                settings.seti("altairVdm1", !on);
+                m->setOption(OPT_VDM1, !on);
+                toast(!on ? "The VDM-1's screen shows in place of the terminal: its 1K at CC00h" : "The terminal again");
+            }, 0, on));
+        }
         if (std::string(prof->family) == "pc") {
             // only the processor speeds up: the timer, sound and screen keep their real speed
             std::vector<N> sp;
@@ -2187,7 +2363,7 @@ std::vector<MenuNode> App::buildMenus() {
             bool ntsc = settings.geti("ntsc_" + std::string(prof->family), 0);
             comp.push_back(N::item("NTSC (60 Hz)", [this, ntsc] { settings.seti("ntsc_" + std::string(prof->family), !ntsc); m->setOption(OPT_VIDEO, !ntsc); }, 0, ntsc));
         }
-        if (prof->hasMouse && !KB_TOUCH) {
+        if (machineMouse() && !KB_TOUCH) {
             comp.push_back(N::item("Capture Mouse", [this] { setMouseCapture(true); }, 0, mouseCaptured, !mouseCaptured));
             N rel = N::item(
 #ifdef KB_MACOS
@@ -2722,6 +2898,9 @@ void App::drawWindows() {
             ImGui::Text("(c) 2026 Pete Walton. Made using AI from Claude.");
             ImGui::Text("Free software under the GNU GPL v3 or later.");
             ImGui::Text("%s", APP_SITE);
+#ifdef KB_RETROBEEB
+            ImGui::Text("On iPhone and iPad: https://apps.apple.com/app/retrobeeb/id6848874536");
+#endif
         }
         ImGui::End();
     }
@@ -2804,7 +2983,7 @@ void App::drawToolbar() {
     const GenModelLayout* ml = findLayouts(prof, model);
     if (ml && ml->compact && ml->full && !trackpadWanted())
         bs.push_back({"Layout", [this] { kbRelease(); std::string k = "oskFull_" + std::string(prof->family); settings.seti(k, !settings.geti(k, 1)); }});
-    if (prof->hasMouse) bs.push_back({trackpadWanted() ? "Keys" : "Pad", [this] {
+    if (machineMouse()) bs.push_back({trackpadWanted() ? "Keys" : "Pad", [this] {
         kbRelease(); std::string k = "trackpad_" + std::string(prof->family); settings.seti(k, !settings.geti(k, 0)); }});
     int joys = 0;
     while (prof->joysticks[joys].label) joys++;
@@ -2940,7 +3119,7 @@ void App::drawSwitchRow() {
     bool both = ml && ml->compact && ml->full;
     if (ml && (ml->compact || ml->full)) cs.push_back({"Large", 0});
     if (both) cs.push_back({"Classic", 1});
-    if (prof->hasMouse) cs.push_back({"Trackpad", 2});
+    if (machineMouse()) cs.push_back({"Trackpad", 2});
     bool full = settings.geti("oskFull_" + std::string(prof->family), 1);
     int cur = trackpadShown ? 2 : (both && full) ? 1 : 0;
     float sw = 0, seg = fs * 0.9f;
@@ -2970,7 +3149,7 @@ void App::drawSwitchRow() {
                 int to = on ? cs[(size_t(&c - cs.data()) + 1) % cs.size()].id : c.id;
                 kbRelease();
                 std::string fam = prof->family;
-                if (prof->hasMouse) settings.seti("trackpad_" + fam, to == 2);
+                if (machineMouse()) settings.seti("trackpad_" + fam, to == 2);
                 if (to != 2 && both) settings.seti("oskFull_" + fam, to == 1);
             }
             ImGui::PopID();
@@ -3432,7 +3611,9 @@ void App::drawScreen(float top) {
             last = dst;
         }
     }
-    bool smooth = settings.geti("smooth", 0) || curve;
+    // (shrunk, as a big picture with the keyboard up in a small window is, sharp
+    // scaling drops whole columns, the thin strokes of a letter among them)
+    bool smooth = settings.geti("smooth", 0) || curve || dst.w < src.w - 0.5f || dst.h < src.h - 0.5f;
     (void)sharp;
     SDL_SetTextureScaleMode(tex, smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_PIXELART);
 
@@ -3643,6 +3824,9 @@ bool App::init() {
     library.ren = ren;
     library.win = win;
     library.prefDir = prefDir;
+#ifdef KB_RETROBEEB
+    LiveDisc::setLogFile(prefDir + "greaseweazle.log");       // what the real disc drive did, for finding faults
+#endif
     library.openGame = [this](const std::string& p) { openPath(p); };
     library.openOther = [this] { showGames = false; showOpenDialog(); };
     library.toast = [this](const std::string& t) { toast(t); };
@@ -3702,6 +3886,10 @@ static void pushKey(char c, bool down) {
     else if (l >= 'a' && l <= 'z') { e.key.key = SDL_Keycode(l); e.key.scancode = SDL_Scancode(SDL_SCANCODE_A + (l - 'a')); }
     else if (c >= '1' && c <= '9') { e.key.key = SDL_Keycode(c); e.key.scancode = SDL_Scancode(SDL_SCANCODE_1 + (c - '1')); }
     else if (c == '0') { e.key.key = SDLK_0; e.key.scancode = SDL_SCANCODE_0; }
+    else if (c == '.') { e.key.key = SDLK_PERIOD; e.key.scancode = SDL_SCANCODE_PERIOD; }
+    else if (c == '!') { e.key.key = SDLK_F1; e.key.scancode = SDL_SCANCODE_F1; }        // tests: F1
+    else if (c == '^') { e.key.key = SDLK_F9; e.key.scancode = SDL_SCANCODE_F9; }        // tests: F9
+    else if (c == '~') { e.key.key = SDLK_ESCAPE; e.key.scancode = SDL_SCANCODE_ESCAPE; } // tests: Escape
     else return;
     SDL_PushEvent(&e);
 }
@@ -3712,6 +3900,10 @@ void App::run() {
         if (test.at >= 0) {
             test.frame++;
             int t0 = test.at, per = 6;
+            if (const char* fk = SDL_getenv("KILOBYTE_F1")) {          // tests: F1 pressed at that frame (the QL's start-up screen)
+                int f = atoi(fk);
+                if (test.frame == f || test.frame == f + 8) pushKey('!', test.frame == f);
+            }
             if (const char* click = SDL_getenv("KILOBYTE_CLICK")) {     // "x,y[,frame]": a click there (at frame 100 unless given)
                 float cx = float(atof(click)), cy = float(atof(strchr(click, ',') + 1));
                 const char* third = strchr(strchr(click, ',') + 1, ',');
@@ -3790,6 +3982,11 @@ void App::run() {
                     }
                     printf("aspect %g\n", m->pixelAspect());
                 }
+                if (const char* po = SDL_getenv("KILOBYTE_PRINTOUT"); po && m) {     // the printout, as text and PDF
+                    std::string t = m->printer.text();
+                    writeFileAtomic(std::string(po) + ".txt", Bytes(t.begin(), t.end()));
+                    writeFileAtomic(std::string(po) + ".pdf", m->printer.pdf());
+                }
                 quit = true;
             }
         }
@@ -3823,6 +4020,10 @@ void App::run() {
                 settings.set("enetDisk", path); applyEconet();
             } else if (purpose == DLG_CD && m) {
                 insertCd(path);
+            } else if (purpose == DLG_LASERDISC && m) {
+                std::string err;
+                if (m->laserDiscInsert(path, err)) { settings.set("lvDisc", path); toast("LaserDisc: " + m->laserDiscStatus()); }
+                else toast(err);
             } else if (purpose == DLG_ROM && !pendingRomName.empty()) {
                 Bytes b;
                 if (readFile(path, b) && writeFileAtomic(userRomDir + pendingRomName, b)) { toast("Using your " + pendingRomName); restart(); }

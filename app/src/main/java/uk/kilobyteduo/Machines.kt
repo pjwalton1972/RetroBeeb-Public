@@ -119,12 +119,14 @@ object PcwProfile : MachineProfile() {
     override val family = "pcw"
     override val nativeId = NativeMachine.PCW
     override val familyName = "Amstrad PCW"
-    // No ROM: the start-up loader the printer controller feeds the Z80 is done by the emulator.
-    override val roms = emptyList<String>()
+    // No boot ROM: the start-up loader the printer controller feeds the Z80 is done by the
+    // emulator. The printer controller's own program runs the 8256/8512's printer; the 9512's
+    // daisywheel is followed at the level of its controller's commands.
+    override val roms = listOf("pcw-printer.rom")
     override val models = listOf(
         ModelInfo(8256, "PCW8256", "Z80, 256K, one 180K 3\" drive"),
         ModelInfo(8512, "PCW8512", "Z80, 512K, a 180K drive A and a 720K drive B"),
-        // PCW9512 (9512): in the core, untested until a 9512 start-up disc turns up
+        ModelInfo(9512, "PCW9512", "Z80, 512K, a 720K drive, a daisywheel printer"),
     )
     override val fileTypes = setOf("dsk", "td0", "imd")
     private val layout8512 by lazy { PcwLayout.layout.rebranded(Themes.AMSTRAD_PCW.copy(brandAccent = "PCW8512")) }
@@ -260,6 +262,161 @@ object NewBrainProfile : MachineProfile() {
     }
 }
 
+object AltairProfile : MachineProfile() {
+    override val family = "altair"
+    override val nativeId = NativeMachine.ALTAIR
+    override val familyName = "Altair 8800 and IMSAI 8080"
+    // No ROMs: the front panel starts them. The disc boot loader at FF00h is the emulator's own.
+    override val roms = emptyList<String>()
+    override val models = listOf(
+        ModelInfo(1, "Altair 8800", "8080, 64K, front panel; terminal on an 88-2SIO, 8-inch drives on an 88-DCDD: CP/M and Altair BASIC from .DSK; North Star DOS from .NSI"),
+        ModelInfo(2, "IMSAI 8080", "8080, 64K, front panel with programmed output lights; the same terminal and Altair disc cards"))
+    // .DSK disc images (8-inch or minidisk), North Star discs (.NSI), Intel HEX, and binaries loaded at 0000h.
+    override val fileTypes = setOf("dsk", "nsi", "tap", "hex", "ihx", "bin")
+    override fun layoutFor(model: Int) = if (model == 2) AltairLayout.imsaiTerminal else AltairLayout.altairTerminal
+    // "Classic": the front panel's switches
+    override fun classicLayoutFor(model: Int) = if (model == 2) AltairLayout.imsaiPanel else AltairLayout.altairPanel
+    override fun physicalKey(keyCode: Int, model: Int): IntArray? = when (keyCode) {
+        KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> intArrayOf(AltairLayout.RETURN)
+        KeyEvent.KEYCODE_SPACE -> intArrayOf(AltairLayout.SPACE)
+        KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> intArrayOf(AltairLayout.SHIFT)
+        KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT -> intArrayOf(AltairLayout.CTRL)
+        KeyEvent.KEYCODE_CAPS_LOCK -> intArrayOf(AltairLayout.CAPS)
+        KeyEvent.KEYCODE_ESCAPE -> intArrayOf(AltairLayout.ESC)
+        KeyEvent.KEYCODE_TAB -> intArrayOf(AltairLayout.TAB)
+        KeyEvent.KEYCODE_DEL -> intArrayOf(AltairLayout.BACKSPACE)
+        KeyEvent.KEYCODE_FORWARD_DEL -> intArrayOf(AltairLayout.DELETE)
+        KeyEvent.KEYCODE_DPAD_UP -> intArrayOf(AltairLayout.UP)
+        KeyEvent.KEYCODE_DPAD_DOWN -> intArrayOf(AltairLayout.DOWN)
+        KeyEvent.KEYCODE_DPAD_LEFT -> intArrayOf(AltairLayout.LEFT)
+        KeyEvent.KEYCODE_DPAD_RIGHT -> intArrayOf(AltairLayout.RIGHT)
+        KeyEvent.KEYCODE_MINUS -> intArrayOf('-'.code)
+        KeyEvent.KEYCODE_EQUALS -> intArrayOf('='.code)
+        KeyEvent.KEYCODE_GRAVE -> intArrayOf('`'.code)
+        KeyEvent.KEYCODE_LEFT_BRACKET -> intArrayOf('['.code)
+        KeyEvent.KEYCODE_RIGHT_BRACKET -> intArrayOf(']'.code)
+        KeyEvent.KEYCODE_BACKSLASH -> intArrayOf('\\'.code)
+        KeyEvent.KEYCODE_SEMICOLON -> intArrayOf(';'.code)
+        KeyEvent.KEYCODE_APOSTROPHE -> intArrayOf('\''.code)
+        KeyEvent.KEYCODE_COMMA -> intArrayOf(','.code)
+        KeyEvent.KEYCODE_PERIOD -> intArrayOf('.'.code)
+        KeyEvent.KEYCODE_SLASH -> intArrayOf('/'.code)
+        else -> byLabel(keyCode, AltairLayout.altairTerminal)
+    }
+    override fun defaultAction(b: PadButton) = when (b) {
+        PadButton.A -> "key:${AltairLayout.RETURN}"
+        PadButton.B -> "key:${AltairLayout.BACKSPACE}"
+        PadButton.X -> "key:${AltairLayout.ESC}"
+        PadButton.Y -> "key:${AltairLayout.CTRL_C}"
+        else -> commonDefault(b)
+    }
+    // the cursor keys, or the Dazzler's D+7A joystick (the machine's own: no keys)
+    override val joystickTypes = listOf(JoystickType.BBC_CURSOR, JoystickType.BBC_ANALOGUE)
+    override fun joystickKeys(type: JoystickType, bits: Int): List<Int> = if (type != JoystickType.BBC_CURSOR) emptyList() else buildList {
+        if (bits and NativeMachine.JOY_UP != 0) add(AltairLayout.UP)
+        if (bits and NativeMachine.JOY_DOWN != 0) add(AltairLayout.DOWN)
+        if (bits and NativeMachine.JOY_LEFT != 0) add(AltairLayout.LEFT)
+        if (bits and NativeMachine.JOY_RIGHT != 0) add(AltairLayout.RIGHT)
+        if (bits and NativeMachine.JOY_FIRE != 0) add(AltairLayout.RETURN)
+    }
+
+    /**
+     * A MITS tape (Altair BASIC and its kind): records of 3Ch, a count, the address, the bytes and a
+     * checksum that adds up, ending in a 78h record. (A 3Ch whose checksum doesn't add up is the
+     * loader's own code: passed over.)
+     */
+    fun isMitsTape(d: ByteArray): Boolean {
+        var p = 0
+        var records = 0
+        while (p < d.size) {
+            val b = d[p].toInt() and 0xFF
+            if (b == 0x3C && p + 4 < d.size) {
+                val n = (d[p + 1].toInt() and 0xFF).let { if (it == 0) 256 else it }
+                if (p + 4 + n < d.size) {
+                    var sum = (d[p + 2].toInt() and 0xFF) + (d[p + 3].toInt() and 0xFF)
+                    for (k in 0 until n) sum += d[p + 4 + k].toInt() and 0xFF
+                    if ((sum and 0xFF) == (d[p + 4 + n].toInt() and 0xFF)) { p += 5 + n; records++; continue }
+                }
+            } else if (b == 0x78 && records > 0 && p + 2 < d.size) return true
+            p++
+        }
+        return false
+    }
+
+    /** An Altair disc image: 77 tracks of 32 sectors of 137 bytes, or the minidisk's 35 of 16 (give or take 4K). */
+    fun isAltairDisk(size: Int) = size in (337568 - 4096)..(337568 + 4096) || size in (76720 - 4096)..(76720 + 4096)
+}
+
+object Sol20Profile : MachineProfile() {
+    override val family = "sol20"
+    override val nativeId = NativeMachine.SOL20
+    override val familyName = "Processor Technology Sol-20"
+    // The personality modules SOLOS and DPMON (2K each), then the 6574 and 6575 character ROMs.
+    override val roms = listOf("sol20.rom")
+    override val models = listOf(
+        ModelInfo(1, "Sol-20 (SOLOS)", "8080, 48K, 64 x 16 screen, SOLOS: games and BASIC from tape (.SVT) or ENT files, North Star DOS and CP/M (.NSI) and PTDOS on the Helios (.SVH) from disc"),
+        ModelInfo(2, "Sol-20 (DPMON)", "The same Sol with the DPMON monitor"))
+    // (.svz: a ZIP of a tape and the ENT files its F lines name, as the app passes it on;
+    // .nsi: North Star discs, on its controller at E800h; .svh and .raw: Helios discs,
+    // Solace's and Catweasel captures)
+    override val fileTypes = setOf("svt", "svz", "ent", "hex", "nsi", "svh", "raw")
+    /** A Catweasel capture of a Helios disc: "HELIOS raw" after any comment lines. */
+    fun isHeliosRaw(d: ByteArray): Boolean {
+        var i = 0
+        while (i < d.size && i < 4096) {
+            if (d[i] == '#'.code.toByte()) { while (i < d.size && d[i] != '\n'.code.toByte()) i++; i++; continue }
+            return d.size - i >= 10 && String(d, i, 10, Charsets.ISO_8859_1) == "HELIOS raw"
+        }
+        return false
+    }
+    override fun layoutFor(model: Int) = Sol20Layout.layout
+    override fun physicalKey(keyCode: Int, model: Int): IntArray? = when (keyCode) {
+        KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> intArrayOf(Sol20Layout.RETURN)
+        KeyEvent.KEYCODE_SPACE -> intArrayOf(Sol20Layout.SPACE)
+        KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> intArrayOf(Sol20Layout.SHIFT)
+        KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT -> intArrayOf(Sol20Layout.CTRL)
+        KeyEvent.KEYCODE_CAPS_LOCK -> intArrayOf(Sol20Layout.UPPER)
+        KeyEvent.KEYCODE_ESCAPE -> intArrayOf(Sol20Layout.ESC)
+        KeyEvent.KEYCODE_TAB -> intArrayOf(Sol20Layout.TAB)
+        KeyEvent.KEYCODE_DEL -> intArrayOf(Sol20Layout.BACKSPACE)
+        KeyEvent.KEYCODE_FORWARD_DEL -> intArrayOf(Sol20Layout.DELETE)
+        KeyEvent.KEYCODE_MOVE_HOME -> intArrayOf(Sol20Layout.HOME)
+        KeyEvent.KEYCODE_F1 -> intArrayOf(Sol20Layout.MODE)
+        KeyEvent.KEYCODE_F2 -> intArrayOf(Sol20Layout.CLEAR)
+        KeyEvent.KEYCODE_DPAD_UP -> intArrayOf(Sol20Layout.UP)
+        KeyEvent.KEYCODE_DPAD_DOWN -> intArrayOf(Sol20Layout.DOWN)
+        KeyEvent.KEYCODE_DPAD_LEFT -> intArrayOf(Sol20Layout.LEFT)
+        KeyEvent.KEYCODE_DPAD_RIGHT -> intArrayOf(Sol20Layout.RIGHT)
+        KeyEvent.KEYCODE_MINUS -> intArrayOf('-'.code)
+        KeyEvent.KEYCODE_EQUALS -> intArrayOf('='.code)
+        KeyEvent.KEYCODE_LEFT_BRACKET -> intArrayOf('['.code)
+        KeyEvent.KEYCODE_RIGHT_BRACKET -> intArrayOf(']'.code)
+        KeyEvent.KEYCODE_BACKSLASH -> intArrayOf('\\'.code)
+        KeyEvent.KEYCODE_SEMICOLON -> intArrayOf(';'.code)
+        KeyEvent.KEYCODE_APOSTROPHE -> intArrayOf('\''.code)
+        KeyEvent.KEYCODE_COMMA -> intArrayOf(','.code)
+        KeyEvent.KEYCODE_PERIOD -> intArrayOf('.'.code)
+        KeyEvent.KEYCODE_SLASH -> intArrayOf('/'.code)
+        else -> byLabel(keyCode, Sol20Layout.layout)
+    }
+    override fun defaultAction(b: PadButton) = when (b) {
+        PadButton.A -> "key:${Sol20Layout.RETURN}"
+        PadButton.B -> "key:${Sol20Layout.SPACE}"
+        PadButton.X -> "key:${Sol20Layout.MODE}"
+        PadButton.Y -> "key:${'Y'.code}"
+        else -> commonDefault(b)
+    }
+    // The Sol's games steer with 8, 2, 4 and 6 (the numeric pad's arrows)
+    override val joystickTypes = listOf(JoystickType.BBC_CURSOR)
+    override fun joystickKeys(type: JoystickType, bits: Int): List<Int> = buildList {
+        if (bits and NativeMachine.JOY_UP != 0) add('8'.code)
+        if (bits and NativeMachine.JOY_DOWN != 0) add('2'.code)
+        if (bits and NativeMachine.JOY_LEFT != 0) add('4'.code)
+        if (bits and NativeMachine.JOY_RIGHT != 0) add('6'.code)
+        if (bits and NativeMachine.JOY_FIRE != 0) add(Sol20Layout.SPACE)
+    }
+}
+
 object Zx81Profile : MachineProfile() {
     override val family = "zx81"
     override val nativeId = NativeMachine.ZX81
@@ -341,11 +498,11 @@ object ElectronProfile : MachineProfile() {
     override val family = "electron"
     override val nativeId = NativeMachine.ELECTRON
     override val familyName = "Acorn Electron"
-    override val roms = listOf("electron-os100.rom", "bbc-basic2.rom", "electron-adfs.rom", "electron-dfs.rom")
+    override val roms = listOf("electron-os100.rom", "bbc-basic2.rom", "electron-adfs.rom", "electron-dfs.rom", "electron-plus1.rom", "electron-adfs113.rom", "electron-adfs115.rom", "electron-dfs200.rom")
     override val models = listOf(ModelInfo(1, "Acorn Electron", "32K; UEF tapes"))
     override val fileTypes = setOf("uef", "ssd", "dsd", "adf", "adl")
     override fun layoutFor(model: Int) = ElectronLayout.layout
-    override val joystickTypes = listOf(JoystickType.BBC_ZX_RETURN, JoystickType.BBC_ZX_SPACE, JoystickType.BBC_CURSOR)
+    override val joystickTypes = listOf(JoystickType.BBC_ZX_RETURN, JoystickType.BBC_ZX_SPACE, JoystickType.BBC_CURSOR, JoystickType.BBC_ANALOGUE)
     override fun joystickKeys(type: JoystickType, bits: Int): List<Int> {
         val (up, down, left, right, fire) = when (type) {
             JoystickType.BBC_ZX_RETURN -> listOf(10, 15, 51, 47, ElectronLayout.RETURN)
@@ -2329,7 +2486,7 @@ object Machines {
         return sz == 1 && (ns == 10 || ns == 16)
     }
 
-    private val everything: List<MachineProfile> = listOf(SpectrumProfile, CpcProfile, C64Profile, Vic20Profile, BbcProfile, Apple2Profile, Zx81Profile, AtariProfile, ElectronProfile, OricProfile, DragonProfile, CocoProfile, Trs80Profile, PcProfile, AtariStProfile, MacProfile, AmigaProfile, MsxProfile, AtomProfile, Plus4Profile, C128Profile, Victor9kProfile, Max80Profile, ApricotProfile, PlexusProfile, ArchimedesProfile, Apple2gsProfile, LisaProfile, Ti99Profile, PetProfile, RainbowProfile, QlProfile, Pc486Profile, Rm380zProfile, Rm480zProfile, NimbusProfile, Osborne1Profile, OsborneExecProfile, KayproProfile, LynxProfile, NewBrainProfile, Pc1512Profile, Pc1640Profile, PcwProfile)
+    private val everything: List<MachineProfile> = listOf(SpectrumProfile, CpcProfile, C64Profile, Vic20Profile, BbcProfile, Apple2Profile, Zx81Profile, AtariProfile, ElectronProfile, OricProfile, DragonProfile, CocoProfile, Trs80Profile, PcProfile, AtariStProfile, MacProfile, AmigaProfile, MsxProfile, AtomProfile, Plus4Profile, C128Profile, Victor9kProfile, Max80Profile, ApricotProfile, PlexusProfile, ArchimedesProfile, Apple2gsProfile, LisaProfile, Ti99Profile, PetProfile, RainbowProfile, QlProfile, Pc486Profile, Rm380zProfile, Rm480zProfile, NimbusProfile, Osborne1Profile, OsborneExecProfile, KayproProfile, LynxProfile, NewBrainProfile, Pc1512Profile, Pc1640Profile, PcwProfile, AltairProfile, Sol20Profile)
 
     fun forFamily(family: String): MachineProfile = all.firstOrNull { it.family == family } ?: SpectrumProfile
 
@@ -2361,6 +2518,8 @@ object Machines {
         KayproProfile -> "Kaypro"
         LynxProfile -> "Camputers"
         NewBrainProfile -> "Grundy"
+        AltairProfile -> if (model == 2) "IMSAI" else "MITS"
+        Sol20Profile -> "Processor Technology"
         Pc1512Profile, Pc1640Profile, PcwProfile -> "Amstrad"
         else -> "Tandy"                                  // TRS-80, CoCo
     }
@@ -2375,11 +2534,14 @@ object Machines {
         "DEC" to "Rainbow 100",
         "Dragon Data" to "Dragon 32, Dragon 64",
         "IBM" to "PC/XT",
+        "IMSAI" to "IMSAI 8080",
         "Lobo" to "MAX-80",
+        "MITS" to "Altair 8800",
         "MSX" to "MSX1, MSX2 (the shared standard)",
         "Oric" to "Atmos, Oric-1",
         "PC compatible" to "486 PC (SVGA, Sound Blaster 16, CD-ROM)",
         "Plexus" to "P/20",
+        "Processor Technology" to "Sol-20",
         "Research Machines" to "380Z, LINK 480Z, Nimbus PC-186",
         "Pentagon" to "Pentagon 128 (Spectrum clone with TR-DOS)",
         "Sinclair" to "ZX Spectrum 16K, 48K, 128K, +2, +2A, +3, ZX81, QL",
@@ -2396,7 +2558,7 @@ object Machines {
     private val ORDER = listOf(ArchimedesProfile, AtomProfile, BbcProfile, ElectronProfile, CpcProfile, Apple2Profile, Apple2gsProfile, LisaProfile, MacProfile, AtariProfile, AtariStProfile,
         C64Profile, C128Profile, Vic20Profile, Plus4Profile, PetProfile, AmigaProfile, DragonProfile, PcProfile, Pc1512Profile, Pc1640Profile, PcwProfile, Pc486Profile, MsxProfile, OricProfile, SpectrumProfile, Zx81Profile, QlProfile,
         Trs80Profile, CocoProfile, Ti99Profile, RainbowProfile, Victor9kProfile, Max80Profile, ApricotProfile, PlexusProfile, Rm380zProfile, Rm480zProfile, NimbusProfile,
-        Osborne1Profile, OsborneExecProfile, KayproProfile, LynxProfile, NewBrainProfile)
+        Osborne1Profile, OsborneExecProfile, KayproProfile, LynxProfile, NewBrainProfile, AltairProfile, Sol20Profile)
 
     /** Every computer grouped by manufacturer, alphabetically. */
     val makers: List<Maker> by lazy {
@@ -2424,6 +2586,7 @@ object Machines {
             "vdk" -> DragonProfile
             "jv1", "jv3" -> Trs80Profile
             "dsk" -> if (hint === NewBrainProfile) NewBrainProfile
+                else if (hint === AltairProfile || AltairProfile.isAltairDisk(data.size)) AltairProfile
                 else if (hint === PcwProfile || isPcwBootDisk(data)) PcwProfile
                 else if (hint === MsxProfile || hint === AtomProfile || hint === ApricotProfile || hint === Ti99Profile || hint === DragonProfile || hint === CocoProfile || hint === Trs80Profile || hint === OricProfile) hint
                 else if (isOricDisk(data)) OricProfile
@@ -2443,16 +2606,24 @@ object Machines {
             "atm", "40t", "atd" -> AtomProfile
             "ssd", "dsd" -> if (hint === ElectronProfile) ElectronProfile else BbcProfile
             "t42" -> BbcProfile
-            "adf" -> if (hint === ElectronProfile) ElectronProfile
+            // ADFS discs: the BBC's when a BBC is running (as it always is in RetroBeeb, bar the Electron)
+            "adf", "adl" -> if (hint === ElectronProfile) ElectronProfile
+                else if (hint === BbcProfile) BbcProfile
+                else if (ext == "adl") ArchimedesProfile
                 else if (hint === ArchimedesProfile || (hint !== AmigaProfile && ArchimedesProfile.isArchimedesDisk(data.size))) ArchimedesProfile
                 else AmigaProfile
-            "adl" -> if (hint === ElectronProfile) ElectronProfile else ArchimedesProfile
             "ldf" -> LynxProfile
             "nbt" -> NewBrainProfile
+            "hex" -> if (hint === Sol20Profile) Sol20Profile else AltairProfile
+            // North Star discs: the Sol-20's usual drives, or an Altair's or IMSAI's
+            "nsi" -> if (hint === AltairProfile) AltairProfile else Sol20Profile
+            "svh" -> Sol20Profile
+            "raw" -> if (Sol20Profile.isHeliosRaw(data)) Sol20Profile else null
             "bas", "dat" -> if (hint === NewBrainProfile || NewBrainProfile.isTapeFile(data)) NewBrainProfile else null
             "tap" -> when {
                 hint === AtomProfile -> AtomProfile
                 hint === LynxProfile || LynxProfile.isLynxTap(data) -> LynxProfile
+                hint === AltairProfile || AltairProfile.isMitsTape(data) -> AltairProfile
                 // Oric tapes start with sync bytes (0x16); Spectrum ones with a block length.
                 data.isNotEmpty() && data[0] == 0x16.toByte() &&
                     !(data.size >= 12 && String(data, 0, 12, Charsets.ISO_8859_1) == "C64-TAPE-RAW") -> OricProfile
@@ -2532,7 +2703,7 @@ object Machines {
                 else when (uefTarget(data)) { 1 -> ElectronProfile; 4 -> AtomProfile; else -> BbcProfile }
             // C64 .CRTs have a header; VIC-20 "crt" files are often plain ROM dumps.
             "crt" -> if (data.size >= 16 && String(data, 0, 13, Charsets.ISO_8859_1) == "C64 CARTRIDGE") C64Profile else Vic20Profile
-            "bin" -> if (hint === Ti99Profile) Ti99Profile else all.firstOrNull { ext in it.fileTypes }
+            "bin" -> if (hint === Ti99Profile || hint === AltairProfile) hint else all.firstOrNull { ext in it.fileTypes }
             else -> all.firstOrNull { ext in it.fileTypes }
         }
     }
@@ -2544,12 +2715,16 @@ object Machines {
     private fun isCpcDsk(d: ByteArray) = d.size >= 0x200 &&
         (String(d, 0, 8, Charsets.ISO_8859_1) == "MV - CPC" || String(d, 0, 8, Charsets.ISO_8859_1) == "EXTENDED")
 
-    /** A PCW start-up disc: an Amstrad DSK whose track 0 sector 1 adds up to FFh, as the PCW's loader wants. */
-    fun isPcwBootDisk(d: ByteArray): Boolean {
-        if (!isCpcDsk(d) || d.size < 0x300) return false
+    /** A PCW start-up disc: an Amstrad DSK whose track 0 sector 1 adds up to FFh, as the PCW's loader wants (01h on the 9512). */
+    fun isPcwBootDisk(d: ByteArray): Boolean { val s = pcwBootSum(d); return s == 0xFF || s == 0x01 }
+    /** A PCW9512 start-up disc: only the 9512 starts it. */
+    fun isPcw9512Disk(d: ByteArray) = pcwBootSum(d) == 0x01
+
+    private fun pcwBootSum(d: ByteArray): Int {
+        if (!isCpcDsk(d) || d.size < 0x300) return -1
         val ext = String(d, 0, 8, Charsets.ISO_8859_1) == "EXTENDED"
         val t = 0x100
-        if (String(d, t, 10, Charsets.ISO_8859_1) != "Track-Info") return false
+        if (String(d, t, 10, Charsets.ISO_8859_1) != "Track-Info") return -1
         val n = d[t + 0x15].toInt() and 0xFF
         var off = t + 0x100
         for (i in 0 until minOf(n, 29)) {
@@ -2557,14 +2732,14 @@ object Machines {
             val size = if (ext) (d[e + 6].toInt() and 0xFF) or ((d[e + 7].toInt() and 0xFF) shl 8)
                 else 128 shl minOf(d[t + 0x14].toInt() and 7, 6)
             if ((d[e + 2].toInt() and 0xFF) == 1) {
-                if (size < 512 || off + 512 > d.size) return false
+                if (size < 512 || off + 512 > d.size) return -1
                 var sum = 0
                 for (k in 0 until 512) sum += d[off + k].toInt() and 0xFF
-                return (sum and 0xFF) == 0xFF
+                return sum and 0xFF
             }
             off += size
         }
-        return false
+        return -1
     }
 
     /** A +3 disk: Amstrad DSK whose first track numbers its sectors from 1 (CPC formats use &41 or &C1). */

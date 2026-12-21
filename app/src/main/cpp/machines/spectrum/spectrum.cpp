@@ -14,6 +14,7 @@ static const uint32_t PALETTE[16] = {
 };
 
 Spectrum::Spectrum(const uint8_t* roms, size_t romLen, Model m) : model(m), cpu(this) {
+    zxPrinter.paper = &printer;
     memset(rom48, 0xFF, sizeof rom48);
     memset(rom128, 0xFF, sizeof rom128);
     memset(romP3, 0xFF, sizeof romP3);
@@ -234,9 +235,10 @@ uint8_t Spectrum::in(uint16_t port) {
     }
     if (is128() && (port & 0xC002) == 0xC000) {
         // AY port A: with the WiFi modem on, DTR (bit 6) says ready and bit 7 is the received data.
-        if (ay.selected() == 14 && serial.enabled) { rsIf1 = false; return uint8_t((ay.read() & 0x3F) | (rsRxLine() ? 0x80 : 0)); }
+        if (ay.selected() == 14 && (serial.enabled || model != MODEL_PENTAGON)) { rsIf1 = false; return uint8_t((ay.read() & 0x3F) | (rsRxLine() ? 0x80 : 0)); }
         return ay.read();
     }
+    if ((port & 0xFF) == 0xFB) return zxPrinter.in();          // the ZX Printer
     if ((port & 0xFF) == 0x1F) return kempston;
     if ((port & 0xFF) == 0xDF) {
         // Kempston mouse: FADF buttons (active low: bit 0 right, bit 1 left), FBDF X, FFDF Y.
@@ -248,6 +250,7 @@ uint8_t Spectrum::in(uint16_t port) {
             if ((port & 0xF002) == 0x2000) return fdc.readStatus();                 // 0x2FFD
             if ((port & 0xF002) == 0x3000) return fdc.readData();                   // 0x3FFD
         }
+        if ((port & 0xF002) == 0x0000) return 0xFE;                                 // 0x0FFD: the printer isn't busy
         return 0xFF;                                                                // no floating bus
     }
     if (model == MODEL_PENTAGON) return 0xFF;
@@ -277,6 +280,7 @@ void Spectrum::out(uint16_t port, uint8_t v) {
         if ((port & 0x83) == 0x03) { beta.out((port >> 5) & 3, v); return; }
         if ((port & 0x83) == 0x83) { beta.out(4, v); return; }
     }
+    if ((port & 0xFF) == 0xFB) zxPrinter.out(v);              // the ZX Printer
     if (if1Present && (port & 1) && (port & 0x18) != 0x18) {
         int which = (port >> 3) & 3;
         if (which == 2) {                     // &F7: bit 0 is RS232 data out (inverted) with COMMS DATA set
@@ -301,6 +305,12 @@ void Spectrum::out(uint16_t port, uint8_t v) {
     }
     if (!is128()) return;
     if (amstrad()) {
+        // the printer port: 0x0FFD the data, 0x1FFD bit 4 the strobe (even with the paging locked)
+        if ((port & 0xF002) == 0x0000) lptData = v;
+        if ((port & 0xF002) == 0x1000) {
+            if ((lptStrobe & 0x10) && !(v & 0x10)) printer.put(lptData);
+            lptStrobe = v;
+        }
         if ((port & 0xC002) == 0x4000 && !pagingLocked) {                          // 0x7FFD
             updateDisplay(t);
             port7ffd = v;
@@ -326,7 +336,7 @@ void Spectrum::out(uint16_t port, uint8_t v) {
     if ((port & 0xC002) == 0xC000) ay.select(v);           // 0xFFFD register select
     else if ((port & 0xC002) == 0x8000) {                  // 0xBFFD register write
         audioAdvance(t);
-        if (ay.selected() == 14 && serial.enabled) { rsIf1 = false; rsTxWrite((v & 0x08) != 0, t); }
+        if (ay.selected() == 14 && (serial.enabled || model != MODEL_PENTAGON)) { rsIf1 = false; rsTxWrite((v & 0x08) != 0, t); }
         ay.write(v);
     }
 }
@@ -399,7 +409,12 @@ void Spectrum::rsTxAdvance(int64_t now) {
         int64_t at = rsTxStart + int64_t(rsTxBit) * bitT + bitT / 2;
         if (at > now) break;
         if (rsTxBit >= 1 && rsTxBit <= 8 && rsTxLevel) rsTxByte |= uint8_t(1 << (rsTxBit - 1));
-        if (rsTxBit == 9) { if (rsTxLevel) serial.send(rsTxByte); rsTxBit = -1; break; }
+        if (rsTxBit == 9) {
+            // (with the modem off, the 128's RS232 port has the printer on it: LPRINT and LLIST)
+            if (rsTxLevel) { if (serial.enabled) serial.send(rsTxByte); else if (!rsIf1) printer.put(rsTxByte); }
+            rsTxBit = -1;
+            break;
+        }
         rsTxBit++;
     }
 }

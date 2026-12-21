@@ -51,6 +51,8 @@ object NativeMachine {
     const val PCW = 41
     const val LYNX = 42
     const val NEWBRAIN = 43
+    const val ALTAIR = 44
+    const val SOL20 = 45
     const val TRS80 = 11
 
     const val OPT_FAST_LOAD = 0
@@ -76,6 +78,9 @@ object NativeMachine {
     const val OPT_TELETEXT = 21          // BBC: Acorn's Teletext Adapter fitted (resets); -1 when it can't be
     const val OPT_SIDEWAYS_RAM = 22      // BBC Model A, B, B+: 64K of sideways RAM in banks 4-7 (resets); -1 on models with their own
     const val OPT_FDC_8271 = 24          // BBC Model A, B: the original 8271 disc interface with Acorn's 8271 DFS (resets); -1 when it can't be
+    const val OPT_ELK_ADFS = 27          // Electron: the Plus 3's ADFS, 0 Acorn 1.00, 1 PRES 1.13, 2 PRES 1.15 (resets); -1 when only 1.00 is here
+    const val OPT_ELK_DFS = 28           // Electron: the Plus 3's DFS, 0 ACP 2.10, 1 ACP Advanced 2.00 (resets); -1 when only 2.10 is here
+    const val OPT_VDM1 = 26              // Altair/IMSAI: Processor Technology's VDM-1 display at CC00h, shown in place of the terminal
     const val OPT_MUSIC5000 = 25         // BBC: Hybrid's Music 5000 on the 1 MHz bus; -1 when it can't be
     const val OPT_ROM_SOCKET = 23        // BBC: the socket for the next sideways ROM loaded, -1 = the highest free
     const val OPT_SECOND_DRIVE = 18      // Amiga: an external DF1: drive (seen from the next reset)
@@ -115,6 +120,11 @@ object NativeMachine {
     @JvmStatic external fun nTapeImageExt(h: Long): String
     @JvmStatic external fun nSerialExchange(h: Long, toMachine: ByteArray?, enabled: Boolean, carrier: Boolean): ByteArray
     @JvmStatic external fun nHasSerialPort(h: Long): Boolean
+    @JvmStatic external fun nHasPrinter(h: Long): Boolean
+    @JvmStatic external fun nPrinterPages(h: Long): Int
+    @JvmStatic external fun nPrinterPdf(h: Long): ByteArray
+    @JvmStatic external fun nPrinterText(h: Long): ByteArray
+    @JvmStatic external fun nPrinterClear(h: Long)
     @JvmStatic external fun nDiskEject(h: Long)
     // Drives B / DF1: and on (drive 0 is the one nLoad and nDiskImage use)
     @JvmStatic external fun nFloppyDrives(h: Long): Int

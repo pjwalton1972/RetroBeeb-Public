@@ -17,9 +17,38 @@ constexpr int PULSE_T = Pcw::CLOCK / 10000;         // its INT pulse, 100 us
 constexpr int LINES = 312, VISIBLE = 256;
 }
 
-Pcw::Pcw() : cpu(this), ram(0x80000) { reset(); }
+Pcw::Pcw(const uint8_t* rom, size_t romLen) : cpu(this), ram(0x80000) {
+    if (rom && romLen >= sizeof prnRom && std::any_of(rom, rom + sizeof prnRom, [](uint8_t b) { return b != 0 && b != 0xFF; })) {
+        memcpy(prnRom, rom, sizeof prnRom);
+        prn = std::make_unique<Mcs48>(prnRom, int(sizeof prnRom), 64);
+        prn->upi = true;
+        prn->p1Out = [this](uint8_t v) { prnPins = uint16_t((prnPins & 0x100) | v); };
+        prn->p1In = [this] { return uint8_t(prnPins); };
+        prn->p2Out = [this](uint8_t v) { prnP2Write(v); };
+        prn->p2In = [] { return uint8_t(0xFF); };                                          // the bail bar in (bit 7)
+        prn->t0In = [this] { return headPos > 0; };
+        prn->t1In = [] { return true; };                                                    // paper in (F0)
+    }
+    reset();
+}
 
 void Pcw::reset() {
+    biosBase = 0;
+    dwHi = dwReply = 0; dwHasReply = dwIntOn = dwIrq = false; dwX = dwY = 0;
+    if (prn) {
+        prn->reset();
+        prnAcc = 0; prnP2 = prnP2Prev = 0xFF; prnShift = prnShiftOut = 0; prnPins = 0x1FF;
+        headPhase = feedPhase = 0;
+        // At power on the controller feeds the Z80 its start-up code a byte at a
+        // time; that start is done here directly, so take its bytes off it
+        // until it goes quiet and waits for the computer.
+        int quiet = 0, got = 0;
+        for (int c = 0; c < 2000000 && quiet < 50000; ) {
+            int n = prn->step(); c += n;
+            if (prn->hostRead(true) & 1) { prn->hostRead(false); got++; quiet = 0; }
+            else if (got) quiet += n;
+        }
+    }
     std::fill(ram.begin(), ram.end(), 0);
     bankForce = 0xF0;
     bankReg[0] = 0x80; bankReg[1] = 0x81; bankReg[2] = 0x82; bankReg[3] = 0x83;
@@ -32,6 +61,8 @@ void Pcw::reset() {
     fdc.setStepTime(CLOCK / 1000 * 3);          // 3 ms a track
     // 80-track drives: the 8512's drive B, and both of the 9512's
     fdc.setDriveTracks(0, model == 9512 ? 80 : 0);
+    fdc.readyNeedsMotor = model == 9512;
+    fdc.readyInterrupts = true;
     fdc.setDriveTracks(1, model == 8256 ? 0 : 80);
     memset(keys, 0, sizeof keys); memset(matrix, 0, sizeof matrix);
     ticker = false; kbdT = 0;
@@ -116,10 +147,18 @@ uint8_t Pcw::in(uint16_t port) {
             if (p == 0xF4) intCounter = 0;
             return v;
         }
-        // the 8256/8512's printer controller: no errors, idle, no printer;
-        // the 9512's parallel port: no printer busy
-        case 0xFC: return model == 9512 ? 0x00 : 0xF8;
-        case 0xFD: return model == 9512 ? 0xDF : 0x40;
+        // the 8256/8512's printer controller (its own program, or: no errors,
+        // idle, no printer); the 9512's daisywheel controller
+        case 0xFC: case 0xFD:
+            if (model == 9512) {
+                if (p == 0xFD)       // can take commands, idle, interrupt, reply waiting
+                    return uint8_t(0x80 | 0x20 | 0x10 | (dwIrq ? 4 : 0) | (dwHasReply ? 1 : 0));
+                if (port & 0x100) return 0x3C;    // ribbon, paper, cover down, bail bar in
+                dwHasReply = false;
+                return dwReply;
+            }
+            if (prn) return prn->hostRead(p & 1);
+            return p == 0xFC ? 0xF8 : 0x40;
         case 0x9F: {                      // a Kempston joystick
             uint8_t v = 0;
             if (joy & JOY_RIGHT) v |= 1;
@@ -130,7 +169,7 @@ uint8_t Pcw::in(uint16_t port) {
             return v;
         }
         case 0xE1: case 0xE3: return 0x7F;
-        case 0x85: return 0xFE;
+        case 0x84: case 0x85: return 0xFE;   // the Centronics add-on (CPS8256 / Amstrad parallel): bit 0 low = not busy
     }
     return 0xFF;
 }
@@ -138,7 +177,14 @@ uint8_t Pcw::in(uint16_t port) {
 void Pcw::out(uint16_t port, uint8_t v) {
     uint8_t p = port & 0xFF;
     if (p < 0x80) { if (p & 1) fdc.writeData(v); return; }
+    if (p == 0xFC && model == 9512) {
+        if (port & 0x100) dwHi = v; else dwCommand(uint16_t((dwHi << 8) | v));
+        return;
+    }
+    if ((p == 0xFC || p == 0xFD) && prn && model != 9512) { prn->hostWrite(p & 1, v); return; }
     switch (p) {
+        case 0x87: cenLatch = v; break;                                   // the Centronics add-on: the byte...
+        case 0x85: printer.put(cenLatch); break;                          // ...and its STROBE
         case 0xF0: case 0xF1: case 0xF2: case 0xF3: bankReg[p & 3] = v; mapBlock(p & 3); break;
         case 0xF4: bankForce = v; for (int b = 0; b < 4; b++) mapBlock(b); break;
         case 0xF5: rollerReg = v; break;
@@ -188,6 +234,121 @@ void Pcw::render() {
 
 // ------------------------------------------------------------------ running
 
+// The printer, for CP/M: the BIOS's LIST and LISTST entries (found from the
+// JP WBOOT at 0000h) are taken over, so what CP/M prints goes to the shared
+// printer. The 8256/8512's own printer is driven needle by needle through its
+// 8041 controller, whose program isn't here, so LocoScript can't print.
+bool Pcw::listTrap() {
+    if (read(0) == 0xC3) {
+        uint16_t w = uint16_t(read(1) | (read(2) << 8));
+        if (w >= 0xC003) biosBase = uint16_t(w - 3);
+    }
+    if (!biosBase) return false;
+    uint16_t list = uint16_t(biosBase + 0x0F), listst = uint16_t(biosBase + 0x2D);
+    if (cpu.PC != list && cpu.PC != listst) return false;
+    if (read(cpu.PC) != 0xC3) return false;
+    if (cpu.PC == list) printer.put(uint8_t(cpu.BC & 0xFF));
+    else cpu.A = 0xFF;                                  // always ready
+    cpu.PC = uint16_t(read(cpu.SP) | (read(uint16_t(cpu.SP + 1)) << 8));
+    cpu.SP = uint16_t(cpu.SP + 2);
+    cpu.t += 10;
+    return true;
+}
+
+// ------------------------------------------------------------------ the printer
+
+// the motors' coil patterns in half steps: one coil, two, the next one...
+static const uint8_t PHASES[8] = {0x01, 0x03, 0x02, 0x06, 0x04, 0x0C, 0x08, 0x09};
+constexpr double PRN_MCU_PER_T = 11000000.0 / 15 / Pcw::CLOCK;      // 8041 cycles a Z80 T-state
+// points: a head half step is 1/120 inch (CP/M's draft text is 6 full steps a character, 10 to
+// the inch; LocoScript's high quality text puts dots between them), a paper half step 1/864 inch
+// (72 full steps to a 1/6 inch line); the needles are 1/72 inch apart
+constexpr double HEAD_STEP = 72.0 / 120, FEED_STEP = 72.0 / 864, PIN_PITCH = 72.0 / 72;
+
+void Pcw::prnRun(int zt) {
+    prnAcc += zt * PRN_MCU_PER_T;
+    while (prnAcc >= 1) prnAcc -= prn->step();
+}
+
+// P2: bit 0 the ninth needle (low fires), 1 the shift register's clock, 2 its
+// data, 3 its strobe (the outputs to the motors), 4 the head motor on (low),
+// 5 the paper motor on (low), 6 high while the needles are set up: they
+// strike as it falls.
+void Pcw::prnP2Write(uint8_t v) {
+    if (!(prnP2Prev & 2) && (v & 2)) prnShift = uint8_t((prnShift << 1) | ((v >> 2) & 1));   // clock a bit in
+    if (!(prnP2Prev & 8) && (v & 8)) {                                                     // strobe: new phases
+        uint8_t old = prnShiftOut;
+        prnShiftOut = prnShift;
+        if (!(v & 0x10) && ((old ^ prnShiftOut) & 0xF0)) prnStep(true);
+        if (!(v & 0x20) && ((old ^ prnShiftOut) & 0x0F)) prnStep(false);
+    }
+    prnPins = uint16_t((prnPins & 0xFF) | ((v & 1) << 8));
+    if ((prnP2Prev & 0x40) && !(v & 0x40)) prnFire();
+    prnP2Prev = prnP2 = v;
+}
+
+void Pcw::prnStep(bool head) {
+    uint8_t ph = head ? (prnShiftOut >> 4) & 15 : prnShiftOut & 15;
+    int& st = head ? headPhase : feedPhase;
+    int d = 0;
+    for (int k = 0; k < 8; k++) {
+        if (ph != PHASES[k]) continue;
+        int diff = (k - st) & 7;                  // the rotor turns the nearest way round
+        d = diff < 4 ? diff : diff > 4 ? diff - 8 : 0;
+        st = k;
+        break;
+    }
+    if (head) headPos = std::clamp(headPos + d, 0, 8000);
+    else if (d) { feedPos -= d; printer.paperFeed(); }          // the paper motor turns backwards to feed
+}
+
+void Pcw::prnFire() {
+    // 9 needles a column, the top pin in bit 0
+    for (int n = 0; n < 9; n++)
+        if (!(prnPins & (1 << n))) printer.needle(headPos * HEAD_STEP, feedPos * FEED_STEP + n * PIN_PITCH, PIN_PITCH, PIN_PITCH);
+}
+
+// ------------------------------------------------------------------ the 9512's daisywheel
+
+// The standard wheel: the character on each of its 100 petals (2-100), as the
+// 9512's CP/M (J25) picks them for ASCII; a space where it has none we know of.
+static const char DW_WHEEL[] =
+    "  <[=9876504321 -]kymfdgnctrlueoiashqpwbv;x}jz\\> . !+('&_#)$/\"*,?@KYMFDGNCTRLUEOIASHQPWBV:X{JZ%  |`^~";
+
+void Pcw::dwCommand(uint16_t c) {
+    int top = c >> 12, n = c & 0xFFF;
+    auto reply = [this](uint8_t r) { dwReply = r; dwHasReply = true; };
+    if (top == 0) {
+        int sub = (c >> 8) & 15, prm = c & 0xFF;
+        switch (sub) {
+            case 0x2: reply(0x11); break;                         // the PAR port: bit 6 low, not busy (LocoScript 4 and CP/M's PAR wait for it)
+            case 0x4: printer.put(uint8_t(prm)); break;           // a byte out of the PAR port
+            case 0x6: reply(0xD8); break;                         // as JOYCE answers them
+            case 0xA: reply(0); break;
+            case 0xB: reply(0xE0); break;
+            case 0x7: dwIntOn = true; break;
+            case 0x8: dwIntOn = false; dwIrq = false; break;
+            case 0x9: dwIrq = false; break;
+            default: break;
+        }
+        if (sub == 0x09 || sub == 0x07 || sub == 0x08) return;
+    } else if (c >> 8 == 0x12) { reply(0); }                       // initialise: all well
+    else switch (top) {
+        case 0x4: case 0x5: case 0x6: case 0x7: {                  // turn the wheel to a petal, and strike it
+            int petal = c & 0xFF, force = (c >> 8) & 0x1F;     // 0: just turn the wheel
+            if (force && petal < int(sizeof DW_WHEEL) - 1 && DW_WHEEL[petal] != ' ')
+                printer.strike(dwX * 72.0 / 120, dwY * 72.0 / 192, uint8_t(DW_WHEEL[petal]));
+            break;
+        }
+        case 0x9: dwX = std::max(0, dwX - n); break;
+        case 0xB: dwX += n; break;
+        case 0xC: dwY += n; printer.paperFeed(); break;
+        case 0xE: dwY = std::max(0, dwY - n); break;
+        default: break;
+    }
+    if (dwIntOn) dwIrq = true;
+}
+
 int Pcw::runFrame(uint32_t* pixels, int16_t* audio, int maxSamples) {
     typeStep();
     while (cpu.t < FRAME_T) {
@@ -195,12 +356,13 @@ int Pcw::runFrame(uint32_t* pixels, int16_t* audio, int maxSamples) {
         bool fi = fdc.irq();
         if (fi && !lastFdcIrq && fdcRoute == 0) nmiHeld = true;
         lastFdcIrq = fi;
-        bool intLine = pulseT > 0 || (fdcRoute == 1 && fi);
+        bool intLine = pulseT > 0 || (fdcRoute == 1 && fi) || dwIrq;
         if (nmiHeld && fdcRoute == 0) { nmiHeld = false; cpu.nmi(); }
         else if (intLine && cpu.iff1 && !cpu.eiDelay) { pulseT = 0; cpu.interrupt(0xFF); }
-        else cpu.step();
+        else if (!(!prn && model != 9512 && cpu.PC >= 0xC000 && listTrap())) cpu.step();
         int dt = cpu.t - t0;
         fdc.tick(dt);
+        if (prn && model != 9512) prnRun(dt);
         if (pulseT > 0) pulseT = std::max(0, pulseT - dt);
         timerT -= dt;
         kbdT -= dt;

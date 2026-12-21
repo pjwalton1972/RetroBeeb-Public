@@ -33,6 +33,8 @@ C64::C64(const uint8_t* roms, size_t romLen, bool isC128) : cpu(this) {
         drive = std::make_unique<Drive1541>(roms + 0x5000);
         drive->c64 = &iec;
     }
+    prn64.setup(kernal, sizeof kernal);
+    if (c128) prn128.setup(kernal128, sizeof kernal128);
     memset(fb, 0, sizeof fb);
     reset();
 }
@@ -735,6 +737,8 @@ int C64::runFrame(uint32_t* pixels, int16_t* audio, int maxSamples) {
     while (!frameDone) {
         if (cpu.PC == 0xFFD5 && (c128Mode ? ((mmuCr >> 4) & 3) == 0 : (portBits() & 2) != 0) && !driveActive() && trapLoad()) continue;
         if (cpu.PC == 0xFFD8 && (c128Mode ? ((mmuCr >> 4) & 3) == 0 : (portBits() & 2) != 0) && !driveActive() && trapSave()) continue;
+        if (c128Mode ? (prn128.at(cpu.PC) && ((mmuCr >> 4) & 3) == 0 && prn128.trap(cpu, [this](uint16_t a) { return read(a); }, [this](uint16_t a, uint8_t v) { write(a, v); }, *prnOut))
+                     : (prn64.at(cpu.PC) && (portBits() & 2) && prn64.trap(cpu, [this](uint16_t a) { return ram[a]; }, [this](uint16_t a, uint8_t v) { ram[a] = v; }, *prnOut))) continue;
         int stepCycles = cpu.step();
         if (serial.enabled) {
             swift.tick(stepCycles);
