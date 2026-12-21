@@ -4,6 +4,7 @@
 // app, in an SDL3 window with a Dear ImGui menu bar.
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#include "core/background.h"
 #include "platform.h"
 #include "library.h"
 #include "imgui.h"
@@ -644,7 +645,7 @@ void App::ttxRefresh() {
     if (want.empty()) return;
     ttxBusy = true;
     std::string root = ttxRoot();
-    std::thread([this, want, root] {
+    background::run([this, want, root] {
         std::vector<std::string> changed, failed;
         for (auto* t : want) {
             bool ch = false;
@@ -666,7 +667,7 @@ void App::ttxRefresh() {
                 toast(m);
             }
         });
-    }).detach();
+    });
 }
 
 void App::switchTo(const GenProfile* p, int mdl) {
@@ -4386,6 +4387,7 @@ void App::run() {
 }
 
 void App::shutdown() {
+    modem.hangUp();                 // (its thread ends with the call)
     writeBackDisk(true);
     saveSession();
     writeBackTape(true);

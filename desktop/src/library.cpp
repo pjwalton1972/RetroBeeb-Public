@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Pete Walton
+#include "core/background.h"
 #include "library.h"
 #include "boxart.h"
 #include "platform.h"
@@ -444,7 +445,7 @@ void GameLibrary::getBoxArt(const char* familyName, std::function<void(const std
     auto unpack = [this, libDir, zip, local, then] {
         status = "Unpacking the covers...";
         auto b = busy;
-        std::thread([this, b, libDir, zip, local, then] {
+        background::run([this, b, libDir, zip, local, then] {
             int n = 0;
             bool ok = eachInZipFile(zip, [](const std::string& name) { return extOf(name) == "jpg"; },
                                     [&](const std::string& name, const std::vector<uint8_t>& d) {
@@ -461,7 +462,7 @@ void GameLibrary::getBoxArt(const char* familyName, std::function<void(const std
                 status.clear();
                 then(libDir);
             });
-        }).detach();
+        });
     };
     if (zip == local) { unpack(); return; }
     status = std::string("Downloading the ") + familyName + " box art pack. This only happens once...";
@@ -483,7 +484,7 @@ void GameLibrary::match(const std::string& libDir) {
     *busy = true;
     status = "Matching " + std::to_string(todo.size()) + " games to covers...";
     auto b = busy;
-    std::thread([this, b, todo, libDir] {
+    background::run([this, b, todo, libDir] {
         std::vector<std::string> all, main;
         for (auto& n : listDir(libDir)) {
             if (extOf(n) != "jpg") continue;
@@ -504,7 +505,7 @@ void GameLibrary::match(const std::string& libDir) {
             status = "Found covers for " + std::to_string(found) + " of the " + std::to_string(total) + " games without one.";
             forget();
         });
-    }).detach();
+    });
 }
 
 // A cover for a game: copied into its folder's boxart folder, in place of any other.

@@ -5,6 +5,7 @@
 // comes again) and GitHub repositories (one zip when there's a new commit).
 #include "ttxservices.h"
 #include "platform.h"
+#include "core/background.h"
 #include "zipread.h"
 #include <SDL3/SDL.h>
 #include <cstdio>
@@ -129,6 +130,7 @@ bool updateSvn(const std::string& dir, const TtxService& s, bool& changed, std::
     std::string rev = r == std::string::npos ? "" : html.substr(r + 9, html.find_first_not_of("0123456789", r + 9) - r - 9);
     if (!rev.empty() && state["revision"] == rev) return true;
     std::set<std::string> keep;
+    bool missed = false;             // a page that didn't come: not up to date yet
     for (size_t p = html.find("href=\""); p != std::string::npos; p = html.find("href=\"", p + 6)) {
         size_t e = html.find('"', p + 6);
         if (e == std::string::npos) break;
@@ -141,6 +143,7 @@ bool updateSvn(const std::string& dir, const TtxService& s, bool& changed, std::
         bool exists = readAll(dest, have);
         std::string got = dir + ".fetch";
         int code = kbFetch(base + n, got, exists ? state["etag:" + n] : "", tag);
+        if (code != 200 && code != 304) { missed = true; if (background::stopping()) break; }
         if (code == 200) {
             std::string raw, text;
             readAll(got, raw);
@@ -149,6 +152,7 @@ bool updateSvn(const std::string& dir, const TtxService& s, bool& changed, std::
             if (writeAll(dest, text.data(), text.size())) { state["etag:" + n] = tag; changed = true; }
         }
     }
+    if (background::stopping()) { why = "closing"; saveState(dir, state); return false; }
     if (keep.empty()) { why = "no pages in its folder"; return false; }
     // Pages the service no longer has go.
     int count = 0;
@@ -158,7 +162,7 @@ bool updateSvn(const std::string& dir, const TtxService& s, bool& changed, std::
         if (n[0] != '.' && !keep.count(n)) { SDL_RemovePath((dir + n).c_str()); changed = true; }
     }
     SDL_free(names);
-    state["revision"] = rev;
+    if (missed) state.erase("revision"); else state["revision"] = rev;
     saveState(dir, state);
     return true;
 }

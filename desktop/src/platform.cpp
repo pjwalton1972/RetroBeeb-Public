@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Pete Walton
 // The platform calls for macOS, Windows and Linux (iOS has its own,
 // iosplatform.mm; downloads on Apple's systems are in applenet.mm).
+#include "core/background.h"
 #include "platform.h"
 #include "filebrowser.h"
 #include <cstdio>
@@ -77,7 +78,7 @@ bool kbReplaceFile(const std::string& from, const std::string& to) {
 
 #ifndef KB_SWITCH
 void kbSystemStart() {}
-void kbSystemEnd() {}
+void kbSystemEnd() { background::stop(); }        // (only where threads are kept: see core/background.h)
 void kbStartLog(const char*) {}
 void kbFatal(const char*) {}
 bool kbDocked() { return false; }
@@ -159,7 +160,7 @@ static bool runProgram(std::vector<std::string> args) {
 #endif
 
 void kbDownload(const std::string& url, const std::string& path, std::function<void(bool, const std::string&)> done) {
-    std::thread([url, path, done] {
+    background::run([url, path, done] {
         std::string part = path + ".part", err;
         SDL_RemovePath(part.c_str());
 #ifdef _WIN32
@@ -180,7 +181,7 @@ void kbDownload(const std::string& url, const std::string& path, std::function<v
         if (ok && !SDL_RenamePath(part.c_str(), path.c_str())) { ok = false; err = SDL_GetError(); }
         if (!ok) SDL_RemovePath(part.c_str());
         kbRunOnMainThread([done, ok, err] { done(ok, err); });
-    }).detach();
+    });
 }
 #endif
 

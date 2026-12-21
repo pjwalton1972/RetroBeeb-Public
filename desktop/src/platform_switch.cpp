@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Pete Walton
 // The platform calls for a Nintendo Switch running homebrew (libnx).
+#include "core/background.h"
 #include "platform.h"
 #ifdef KB_SWITCH
 #include <switch.h>
@@ -8,7 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <sys/stat.h>
-#include <thread>
+#include <exception>
 
 static bool romfs = false, sockets = false;
 
@@ -66,6 +67,16 @@ void __libnx_exception_handler(ThreadExceptionDump* c) {
 }
 
 void kbSystemStart() {
+    // An error nobody caught: say what in the log, and stop here for the
+    // system's crash report (an ordinary exit would leave threads running in
+    // memory that's been given back, and take the whole Switch down).
+    std::set_terminate([] {
+        try { if (std::exception_ptr e = std::current_exception()) std::rethrow_exception(e); kbStartLog("STOPPED: terminated"); }
+        catch (const std::exception& e) { kbStartLog((std::string("STOPPED: ") + e.what()).c_str()); }
+        catch (...) { kbStartLog("STOPPED: an unknown error"); }
+        svcBreak(BreakReason_Panic, 0, 0);
+        svcExitProcess();
+    });
     mkdir("sdmc:/switch", 0777);
     mkdir("sdmc:/switch/" APP_NAME, 0777);
     remove(LOG);
@@ -85,6 +96,7 @@ void kbSystemStart() {
 }
 
 void kbSystemEnd() {
+    background::stop();                                // a download still going gives up; nothing may outlive the program
     curl_global_cleanup();
     if (sockets) socketExit();
     if (romfs) romfsExit();
@@ -109,6 +121,7 @@ static size_t header(char* p, size_t n, size_t c, void* out) {
 
 int kbFetch(const std::string& url, const std::string& path, const std::string& etag, std::string& newEtag) {
     newEtag.clear();
+    if (background::stopping()) return 0;
     std::string part = path + ".part";
     FILE* f = fopen(part.c_str(), "wb");
     if (!f) return 0;
@@ -128,6 +141,8 @@ int kbFetch(const std::string& url, const std::string& path, const std::string& 
         curl_easy_setopt(c, CURLOPT_WRITEDATA, f);
         curl_easy_setopt(c, CURLOPT_HEADERFUNCTION, header);
         curl_easy_setopt(c, CURLOPT_HEADERDATA, &newEtag);
+        curl_easy_setopt(c, CURLOPT_NOPROGRESS, 0L);
+        curl_easy_setopt(c, CURLOPT_XFERINFOFUNCTION, +[](void*, curl_off_t, curl_off_t, curl_off_t, curl_off_t) -> int { return background::stopping() ? 1 : 0; });
         if (h) curl_easy_setopt(c, CURLOPT_HTTPHEADER, h);
         rc = curl_easy_perform(c);
         curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &status);
@@ -144,11 +159,11 @@ int kbFetch(const std::string& url, const std::string& path, const std::string& 
 }
 
 void kbDownload(const std::string& url, const std::string& path, std::function<void(bool, const std::string&)> done) {
-    std::thread([url, path, done] {
+    background::run([url, path, done] {
         std::string tag;
         int st = kbFetch(url, path, "", tag);
         std::string err = st == 200 ? "" : st ? "the server answered " + std::to_string(st) : "the download failed (is the Switch online?)";
         kbRunOnMainThread([done, st, err] { done(st == 200, err); });
-    }).detach();
+    });
 }
 #endif
