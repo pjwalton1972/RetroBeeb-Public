@@ -44,6 +44,8 @@ const TtxService* ttxService(const std::string& path) {
 
 namespace {
 
+std::string reason(const char* otherwise) { std::string e = kbFetchError(); return e.empty() ? otherwise : e; }
+
 bool readAll(const std::string& p, std::string& out) {
     FILE* f = fopen(p.c_str(), "rb");
     if (!f) return false;
@@ -123,7 +125,7 @@ bool updateSvn(const std::string& dir, const TtxService& s, bool& changed, std::
     std::string base = std::string(s.url) + "/", tag, html;
     std::string list = dir + ".list";
     int st = kbFetch(base, list, "", tag);
-    if (st != 200 || !readAll(list, html)) { why = st ? "the server answered " + std::to_string(st) : "it couldn't be reached"; return false; }
+    if (st != 200 || !readAll(list, html)) { why = st ? "the server answered " + std::to_string(st) : reason("it couldn't be reached"); return false; }
     SDL_RemovePath(list.c_str());
     auto state = loadState(dir);
     size_t r = html.find("Revision ");
@@ -170,7 +172,7 @@ bool updateSvn(const std::string& dir, const TtxService& s, bool& changed, std::
 bool updateGithub(const std::string& dir, const TtxService& s, bool& changed, std::string& why) {
     std::string tag, body, info = dir + ".commit";
     int st = kbFetch(std::string("https://api.github.com/repos/") + s.url + "/commits/HEAD", info, "", tag);
-    if (st != 200 || !readAll(info, body)) { why = st ? "GitHub answered " + std::to_string(st) : "GitHub couldn't be reached"; return false; }
+    if (st != 200 || !readAll(info, body)) { why = st ? "GitHub answered " + std::to_string(st) : reason("GitHub couldn't be reached"); return false; }
     SDL_RemovePath(info.c_str());
     size_t k = body.find("\"sha\"");
     size_t q = k == std::string::npos ? k : body.find('"', body.find(':', k) + 1);
@@ -182,7 +184,7 @@ bool updateGithub(const std::string& dir, const TtxService& s, bool& changed, st
     if (!sha.empty() && state["commit"] == sha && have > 0) return true;
     std::string zipPath = dir + ".zip", zipData;
     st = kbFetch(std::string("https://codeload.github.com/") + s.url + "/zip/" + (sha.empty() ? "HEAD" : sha), zipPath, "", tag);
-    if (st != 200 || !readAll(zipPath, zipData)) { why = "the download failed"; return false; }
+    if (st != 200 || !readAll(zipPath, zipData)) { why = reason("the download failed"); return false; }
     SDL_RemovePath(zipPath.c_str());
     std::vector<uint8_t> z(zipData.begin(), zipData.end());
     std::vector<ZipEntry> files;

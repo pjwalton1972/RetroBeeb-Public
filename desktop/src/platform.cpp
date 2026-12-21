@@ -82,6 +82,7 @@ void kbSystemEnd() { background::stop(); }        // (only where threads are kep
 void kbStartLog(const char*) {}
 void kbFatal(const char*) {}
 bool kbDocked() { return false; }
+std::string kbFetchError() { return ""; }
 #endif
 
 #if !defined(__APPLE__) && !defined(KB_SWITCH)

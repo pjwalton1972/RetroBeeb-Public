@@ -57,6 +57,8 @@ void kbDownload(const std::string& url, const std::string& path, std::function<v
 // one): with etag, only if it changed since (304). Returns the HTTP status,
 // or 0 when it couldn't be fetched; the file appears only when all of it has
 // arrived, and newEtag is the server's ETag for it.
+// (kbFetchError: why the last one on this thread returned 0, where that's known.)
+std::string kbFetchError();
 int kbFetch(const std::string& url, const std::string& path, const std::string& etag, std::string& newEtag);
 // Work for the main thread from other threads: kbRunOnMainThread queues it,
 // kbRunMainThreadWork (once a frame) does it.

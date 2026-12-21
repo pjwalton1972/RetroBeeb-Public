@@ -20,6 +20,11 @@ download RetroBeeb for your system from the latest one. On iPhone and iPad,
 get it free from the [App Store](https://apps.apple.com/app/retrobeeb/id6848874536),
 and on Android from [Google Play](https://play.google.com/store/apps/details?id=uk.retrobeeb).
 
+`RetroBeeb-Switch.zip` is for a Nintendo Switch that already runs homebrew:
+unzip it to the top of the SD card and start RetroBeeb from the Homebrew Menu.
+**+** opens the menu and **-** the BBC keyboard; the touch screen works too.
+Discs go in `switch/RetroBeeb/BBC Micro`, or anywhere on the card.
+
 RetroBeeb comes with the ROMs every model and expansion needs, as other BBC
 emulators do (your own copies, from its ROM files settings, are used in their
 place). It also comes with discs, put in an "Included discs" folder in its BBC

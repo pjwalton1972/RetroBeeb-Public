@@ -289,6 +289,8 @@ else()
         target_compile_definitions(Kilobyte PRIVATE IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS)     # (no programs to start)
         target_include_directories(Kilobyte PRIVATE ${NXCURL_INCLUDE_DIRS})
         target_link_libraries(Kilobyte PRIVATE ${NXCURL_LINK_LIBRARIES} ZLIB::ZLIB)
+        string(TIMESTAMP BUILT "%s" UTC)          # (a clock behind this is wrong)
+        target_compile_definitions(Kilobyte PRIVATE KB_BUILT=${BUILT})
         nx_generate_nacp(OUTPUT ${PRODUCT_NAME}.nacp NAME "${PRODUCT_NAME}" AUTHOR "Pete Walton" VERSION "${KILOBYTE_VERSION}")
         nx_create_nro(Kilobyte OUTPUT ${PRODUCT_NAME}.nro ICON ${CMAKE_CURRENT_SOURCE_DIR}/switch/${PRODUCT_LOWER}.jpg
             NACP ${PRODUCT_NAME}.nacp ROMFS ${DATA_DIR})

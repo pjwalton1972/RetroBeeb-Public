@@ -11,6 +11,12 @@ on:
         type: boolean
         default: false
 
+  workflow_call:                  # (from RetroBeeb-Public's App workflow: on every release)
+    inputs:
+      release:
+        type: boolean
+        default: true
+
 permissions:
   contents: write
 

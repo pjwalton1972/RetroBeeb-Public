@@ -105,6 +105,22 @@ void kbSystemEnd() {
 
 bool kbDocked() { return appletGetOperationMode() == AppletOperationMode_Console; }
 
+// Why a download failed, in words. A Switch whose battery has been flat can have
+// the wrong date, and then no website's certificate is in date.
+static thread_local std::string fetchError;
+std::string kbFetchError() { return fetchError; }
+static std::string why(CURLcode rc) {
+    if (time(nullptr) < time_t(KB_BUILT) - 2 * 86400) return "the Switch's clock is wrong, so websites can't be checked: set the date and time in System Settings";
+    switch (rc) {
+        case CURLE_COULDNT_RESOLVE_HOST: return "its address couldn't be found: is the Switch online?";
+        case CURLE_COULDNT_CONNECT: return "it couldn't be connected to: is the Switch online?";
+        case CURLE_OPERATION_TIMEDOUT: return "it took too long to answer";
+        case CURLE_SSL_CONNECT_ERROR:
+        case CURLE_PEER_FAILED_VERIFICATION: return "its certificate wasn't accepted: check the date and time in System Settings";
+        default: return curl_easy_strerror(rc);
+    }
+}
+
 static size_t toFile(char* p, size_t n, size_t c, void* f) { return fwrite(p, n, c, static_cast<FILE*>(f)) * n; }
 static size_t header(char* p, size_t n, size_t c, void* out) {
     std::string l(p, n * c);
@@ -121,6 +137,7 @@ static size_t header(char* p, size_t n, size_t c, void* out) {
 
 int kbFetch(const std::string& url, const std::string& path, const std::string& etag, std::string& newEtag) {
     newEtag.clear();
+    fetchError.clear();
     if (background::stopping()) return 0;
     std::string part = path + ".part";
     FILE* f = fopen(part.c_str(), "wb");
@@ -151,7 +168,7 @@ int kbFetch(const std::string& url, const std::string& path, const std::string& 
     }
     if (fclose(f) != 0) rc = CURLE_WRITE_ERROR;
     if (rc != CURLE_OK || status != 200) {
-        if (rc != CURLE_OK) SDL_Log("%s: %s", url.c_str(), curl_easy_strerror(rc));
+        if (rc != CURLE_OK) { fetchError = why(rc); SDL_Log("%s: %s (%d)", url.c_str(), curl_easy_strerror(rc), int(rc)); }
         remove(part.c_str());
         return rc == CURLE_OK ? int(status) : 0;
     }
@@ -162,7 +179,7 @@ void kbDownload(const std::string& url, const std::string& path, std::function<v
     background::run([url, path, done] {
         std::string tag;
         int st = kbFetch(url, path, "", tag);
-        std::string err = st == 200 ? "" : st ? "the server answered " + std::to_string(st) : "the download failed (is the Switch online?)";
+        std::string err = st == 200 ? "" : st ? "the server answered " + std::to_string(st) : kbFetchError().empty() ? "the download failed" : kbFetchError();
         kbRunOnMainThread([done, st, err] { done(st == 200, err); });
     });
 }
