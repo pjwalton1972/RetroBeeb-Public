@@ -4001,6 +4001,10 @@ static bool fatal(const char* what) {
     std::string msg = std::string(what) + ": " + SDL_GetError();
     SDL_Log("%s", msg.c_str());
     fprintf(stderr, APP_NAME ": %s\n", msg.c_str());
+#ifdef KB_SWITCH
+    kbFatal(msg.c_str());
+    return false;
+#endif
     if (!SDL_getenv("KILOBYTE_TEST")) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, APP_NAME " couldn't start", msg.c_str(), nullptr);
     return false;
 }
@@ -4013,6 +4017,7 @@ bool App::init() {
 #endif
     SDL_SetAppMetadata(APP_NAME, KILOBYTE_VERSION, APP_ID);
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) return fatal("SDL_Init");
+    kbStartLog("SDL started");
     const char* pref = SDL_GetPrefPath(APP_NAME, APP_NAME);
     prefDir = pref ? pref : "./";
 #ifdef KB_SWITCH
@@ -4047,6 +4052,7 @@ bool App::init() {
     win = SDL_CreateWindow(APP_NAME, int(960 * scale), int(760 * scale), SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
 #endif
     if (!win) return fatal("SDL_CreateWindow");
+    kbStartLog("window made");
     if (const char* ws = SDL_getenv("KILOBYTE_WINDOW")) {     // tests: a window of this size in points ("756x1158")
         int tw = 0, th = 0;
         if (sscanf(ws, "%dx%d", &tw, &th) == 2 && tw > 0 && th > 0) SDL_SetWindowSize(win, tw, th);
@@ -4060,12 +4066,14 @@ bool App::init() {
 #endif
     ren = SDL_CreateRenderer(win, nullptr);
     if (!ren) return fatal("SDL_CreateRenderer");
+    kbStartLog("graphics started");
     SDL_SetRenderVSync(ren, 1);
 
     SDL_AudioSpec spec = {SDL_AUDIO_S16, 1, Machine::SAMPLE_RATE};
     audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
     if (audio) SDL_ResumeAudioStreamDevice(audio);
     else SDL_Log("No sound: %s", SDL_GetError());
+    kbStartLog("sound started");
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -4105,6 +4113,7 @@ bool App::init() {
 #endif
     };
     library.setFolder = [this](const std::string& fam, const std::string& f) { settings.set("games_" + fam, f); };
+    kbStartLog("copying the included discs, the first time");
     installIncludedDiscs();
     library.geti = [this](const std::string& k, int d) { return settings.geti(k, d); };
     library.seti = [this](const std::string& k, int v) { settings.seti(k, v); };
@@ -4121,7 +4130,9 @@ bool App::init() {
 #endif
     const GenProfile* p = findProfile(settings.get("family", APP_FIRST_FAMILY));
     if (!p) p = findProfile(APP_FIRST_FAMILY);
+    kbStartLog("starting the computer");
     switchTo(p, settings.geti("model_" + std::string(p->family), defaultModel(p)));
+    kbStartLog("ready");
     return true;
 }
 
@@ -4370,6 +4381,7 @@ void App::run() {
         drawScreen(top);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), ren);
         SDL_RenderPresent(ren);
+        if (int n = ImGui::GetFrameCount(); n == 1 || n == 60) kbStartLog(n == 1 ? "first picture shown" : "60 pictures shown");
     }
 }
 

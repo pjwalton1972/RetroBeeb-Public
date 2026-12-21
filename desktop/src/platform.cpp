@@ -78,6 +78,8 @@ bool kbReplaceFile(const std::string& from, const std::string& to) {
 #ifndef KB_SWITCH
 void kbSystemStart() {}
 void kbSystemEnd() {}
+void kbStartLog(const char*) {}
+void kbFatal(const char*) {}
 bool kbDocked() { return false; }
 #endif
 

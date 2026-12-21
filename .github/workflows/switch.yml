@@ -38,12 +38,18 @@ jobs:
           cmake --build build -j "$(nproc)" -- -k
           mkdir -p out/switch/RetroBeeb
           cp build/RetroBeeb.nro out/switch/RetroBeeb/
-          ls -la out/switch/RetroBeeb build/romfs/*
+          ls -la build/*.elf out/switch/RetroBeeb build/romfs/*
       - uses: actions/upload-artifact@v4
         with:
           name: RetroBeeb-Switch
           path: out
           retention-days: 7
+      - uses: actions/upload-artifact@v4
+        # for finding where a crash was, from the offsets in start.log
+        with:
+          name: RetroBeeb-Switch-symbols
+          path: build/RetroBeeb.elf
+          retention-days: 30
       - name: Onto the release
         if: inputs.release
         env:

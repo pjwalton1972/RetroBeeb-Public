@@ -35,6 +35,10 @@ void kbShowOpenFolderDialog(SDL_DialogFileCallback cb, void* ud, SDL_Window* win
 // The system's own start and end (the Switch's file systems and sockets).
 void kbSystemStart();
 void kbSystemEnd();
+// How far starting got, in a log on the Switch's SD card (nothing elsewhere).
+void kbStartLog(const char* step);
+// Starting failed: say why on the Switch's screen, where SDL has no message box.
+void kbFatal(const char* message);
 // Played with a controller alone when need be (the Switch, in its dock): + is
 // the menu, - the keyboard, and every window works from the d-pad.
 // (KILOBYTE_PADUI: the same on a desktop, for tests.)
