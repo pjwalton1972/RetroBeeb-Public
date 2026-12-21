@@ -1,6 +1,6 @@
 # RetroBeeb
 
-A BBC Micro emulator, and an Econet server for Linux and the Raspberry Pi.
+A BBC Micro emulator, and an Econet server for Linux, the Raspberry Pi, Windows and the Mac.
 
 ## RetroBeeb, the app
 
@@ -59,6 +59,17 @@ Download the package for your machine from the latest release:
 | A PC or a virtual machine running Debian or Ubuntu | `retrobeeb-server_…_amd64.deb` |
 
 They need Raspberry Pi OS bookworm, Debian 12 or Ubuntu 24.04, or later.
+
+On Windows and the Mac the server is a tray / menu bar app, with a menu to
+open the admin page or stop the server:
+
+| Machine | Download |
+| --- | --- |
+| Windows 10 or 11 (64-bit) | `RetroBeeb-Server-Windows-x64.zip`: unzip it anywhere and run `RetroBeeb Server.exe` |
+| A Mac with macOS 11 or later | `RetroBeeb-Server-macOS.zip`: move `RetroBeeb Server` to Applications, and open it with right-click > Open the first time |
+
+Everything works as on Linux apart from the Pi Econet Bridge HAT, which only a
+Raspberry Pi can have: a Mac or PC joins the network over AUN.
 
 ```
 sudo apt install ./retrobeeb-server_*.deb
