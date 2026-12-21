@@ -5,6 +5,7 @@
 #include "platform.h"
 #include "zipread.h"
 #include "imgui.h"
+#include "imgui_internal.h"
 #include <algorithm>
 #include <cctype>
 #include <cfloat>
@@ -593,6 +594,7 @@ bool GameLibrary::activated() {
         return false;
     }
     if (ImGui::IsItemDeactivated() && longPressed) return false;
+    if (kbPadUi() && ImGui::IsItemDeactivated() && !io.MouseReleased[0]) return true;      // the controller's A
     return ImGui::IsItemDeactivated() && ImGui::IsItemHovered() && !longPressed && io.MouseDragMaxDistanceSqr[0] < 200;
 }
 
@@ -782,15 +784,16 @@ void GameLibrary::draw(bool* visible, const char* fam, const char* familyName, c
 
     ImGuiIO& io = ImGui::GetIO();
     ImGuiWindowFlags flags = 0;
-    if (KB_TOUCH && area[2] > 0) {
+    if ((KB_TOUCH || kbPadUi()) && area[2] > 0) {
         // iPad and iPhone: the whole screen below the menu bar
         ImGui::SetNextWindowPos(ImVec2(area[0], area[1]));
         ImGui::SetNextWindowSize(ImVec2(area[2], area[3]));
         flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
+    } else {
+        ImGui::SetNextWindowSize(ImVec2(std::min(io.DisplaySize.x * 0.9f, ImGui::GetFontSize() * 52),
+                                        std::min(io.DisplaySize.y * 0.8f, ImGui::GetFontSize() * 40)), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
     }
-    ImGui::SetNextWindowSize(ImVec2(std::min(io.DisplaySize.x * 0.9f, ImGui::GetFontSize() * 52),
-                                    std::min(io.DisplaySize.y * 0.8f, ImGui::GetFontSize() * 40)), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
     std::string title = std::string(familyName) + " games###games";
     if (!ImGui::Begin(title.c_str(), visible, flags)) { ImGui::End(); return; }
 
@@ -801,7 +804,7 @@ void GameLibrary::draw(bool* visible, const char* fam, const char* familyName, c
     ImGui::SameLine();
     if (ImGui::SmallButton("Choose Folder...")) {
         struct Ask { GameLibrary* lib; std::string fam; };
-        SDL_ShowOpenFolderDialog([](void* ud, const char* const* list, int) {
+        kbShowOpenFolderDialog([](void* ud, const char* const* list, int) {
             std::unique_ptr<Ask> a(static_cast<Ask*>(ud));
             if (!list || !list[0]) return;
             std::string f = list[0];
@@ -809,7 +812,7 @@ void GameLibrary::draw(bool* visible, const char* fam, const char* familyName, c
             GameLibrary* lib = a->lib;
             std::string fm = a->fam;
             kbRunOnMainThread([lib, fm, f] { if (lib->setFolder) lib->setFolder(fm, f); lib->rescan = true; });
-        }, new Ask{this, family}, win, root.c_str(), false);
+        }, new Ask{this, family}, win, root.c_str());
     }
 #endif
     // a file somewhere else: the system's picker
@@ -841,7 +844,16 @@ void GameLibrary::draw(bool* visible, const char* fam, const char* familyName, c
     for (size_t i = 0; i < entries.size(); i++)
         if (f.empty() || entries[i].up || lower(entries[i].title).find(f) != std::string::npos) shown.push_back(int(i));
 
-    ImGui::BeginChild("##grid");
+    ImGui::BeginChild("##grid", ImVec2(0, 0), kbPadUi() ? ImGuiChildFlags_NavFlattened : ImGuiChildFlags_None);
+    // a controller starts on the first game (or the folder just left)
+    auto land = [this](int i) {
+        if (!landing || !kbPadUi() || ImGui::IsKeyDown(ImGuiKey_GamepadFaceDown) ||      // (not with the press that opened this)
+             (entries[size_t(i)].up && entries.size() > 1)) return;
+        if (!landOn.empty() && entries[size_t(i)].path != landOn) return;
+        ImGui::FocusItem();
+        ImGui::SetNavCursorVisible(true);
+        landing = false;
+    };
     bool any = false;
     for (auto& e : entries) if (!e.up) any = true;
     if (!any) {
@@ -864,7 +876,8 @@ void GameLibrary::draw(bool* visible, const char* fam, const char* familyName, c
             for (int r = clip.DisplayStart; r < clip.DisplayEnd; r++) {
                 const Entry& e = entries[size_t(shown[size_t(r)])];
                 ImGui::PushID(shown[size_t(r)]);
-                ImGui::InvisibleButton("##row", ImVec2(ImGui::GetContentRegionAvail().x, rowH));
+                ImGui::InvisibleButton("##row", ImVec2(ImGui::GetContentRegionAvail().x, rowH), kbPadUi() ? ImGuiButtonFlags_EnableNav : 0);
+                land(shown[size_t(r)]);
                 bool hot = ImGui::IsItemHovered();
                 if (activated()) open = shown[size_t(r)];
                 if (longPressed && ImGui::IsItemActive() && !ImGui::IsPopupOpen("##gamemenu")) { menuEntry = shown[size_t(r)]; menuWanted = true; }
@@ -897,7 +910,8 @@ void GameLibrary::draw(bool* visible, const char* fam, const char* familyName, c
                     if (c > 0) ImGui::SameLine();
                     ImGui::BeginGroup();
                     ImGui::PushID(shown[i]);
-                    ImGui::InvisibleButton("##tile", ImVec2(tileW, tileH));
+                    ImGui::InvisibleButton("##tile", ImVec2(tileW, tileH), kbPadUi() ? ImGuiButtonFlags_EnableNav : 0);
+                    land(shown[i]);
                     bool hot = ImGui::IsItemHovered();
                     if (activated()) open = shown[i];
                     if (longPressed && ImGui::IsItemActive() && !ImGui::IsPopupOpen("##gamemenu")) { menuEntry = shown[i]; menuWanted = true; }
@@ -919,6 +933,7 @@ void GameLibrary::draw(bool* visible, const char* fam, const char* familyName, c
                 }
         clip.End();
     }
+    if (!landOn.empty() && !ImGui::IsKeyDown(ImGuiKey_GamepadFaceDown)) landOn.clear();         // (not in sight: the first one, next time round)
     ImGui::EndChild();
     drawGameMenu(familyName);
     drawSearch();
@@ -927,6 +942,8 @@ void GameLibrary::draw(bool* visible, const char* fam, const char* familyName, c
     if (open >= 0) {
         Entry e = entries[size_t(open)];
         if (e.dir) {
+            landing = true;
+            landOn = e.up ? dir : "";
             dir = e.path;
             find[0] = 0;
             forget();
@@ -935,5 +952,18 @@ void GameLibrary::draw(bool* visible, const char* fam, const char* familyName, c
             *visible = false;
         }
     }
-    if (!*visible) forget();
+    if (!*visible) { forget(); landing = true; landOn.clear(); }
+}
+
+// The controller's Back button: up a folder, and false at the top.
+bool GameLibrary::back() {
+    for (auto& e : entries) if (e.up) {
+        landing = true;
+        landOn = dir;
+        dir = std::string(e.path);
+        find[0] = 0;
+        forget();
+        return true;
+    }
+    return false;
 }

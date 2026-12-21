@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# RetroBeeb for a Nintendo Switch running homebrew: RetroBeeb.nro, built with
+# devkitPro's own tools, in a zip laid out for the top of the SD card.
+name: Switch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  switch:
+    runs-on: ${{ fromJSON(vars.LINUX_RUNNER || '"ubuntu-24.04"') }}
+    container: devkitpro/devkita64
+    steps:
+      - name: Checkout
+        # (git itself: actions/checkout can't start git inside a container on some Docker setups)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          cd "$GITHUB_WORKSPACE"
+          rm -rf .git && git init -q .      # (afresh: no settings left by an earlier job)
+          git -c credential.helper='!f() { echo username=x-access-token; echo "password=$TOKEN"; }; f' \
+            fetch -q --depth 1 "https://github.com/${{ github.repository }}" "$GITHUB_SHA"
+          git checkout -q -f FETCH_HEAD
+          git clean -ffdxq
+      - name: Build
+        run: |
+          cmake -S desktop -B build -DCMAKE_BUILD_TYPE=Release -DKILOBYTE_PRODUCT=retrobeeb \
+            -DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/Switch.cmake
+          cmake --build build -j "$(nproc)" -- -k
+          mkdir -p out/switch/RetroBeeb
+          cp build/RetroBeeb.nro out/switch/RetroBeeb/
+          ls -la out/switch/RetroBeeb build/romfs/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RetroBeeb-Switch
+          path: out
+          retention-days: 7
+      - name: Give the workspace back
+        # (the container works as root: the runner's own user must be able to clear it for the next job)
+        if: always()
+        run: chown -R "$(stat -c %u:%g "$GITHUB_WORKSPACE/..")" "$GITHUB_WORKSPACE"

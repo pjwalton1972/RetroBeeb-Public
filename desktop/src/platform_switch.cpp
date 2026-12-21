@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Pete Walton
+// The platform calls for a Nintendo Switch running homebrew (libnx).
+#include "platform.h"
+#ifdef KB_SWITCH
+#include <switch.h>
+#include <curl/curl.h>
+#include <cstdio>
+#include <cstdlib>
+#include <thread>
+
+static bool romfs = false, sockets = false;
+
+void kbSystemStart() {
+    romfs = R_SUCCEEDED(romfsInit());                  // the ROMs, discs and fonts, inside the .nro
+    sockets = R_SUCCEEDED(socketInitializeDefault());
+    curl_global_init(CURL_GLOBAL_DEFAULT);
+    appletLockExit();                                  // closed from the HOME menu: time to save first
+}
+
+void kbSystemEnd() {
+    curl_global_cleanup();
+    if (sockets) socketExit();
+    if (romfs) romfsExit();
+    appletUnlockExit();
+}
+
+bool kbDocked() { return appletGetOperationMode() == AppletOperationMode_Console; }
+
+static size_t toFile(char* p, size_t n, size_t c, void* f) { return fwrite(p, n, c, static_cast<FILE*>(f)) * n; }
+static size_t header(char* p, size_t n, size_t c, void* out) {
+    std::string l(p, n * c);
+    std::string& tag = *static_cast<std::string*>(out);
+    if (l.rfind("HTTP/", 0) == 0) tag.clear();         // (a redirect's own headers don't count)
+    else if (l.size() > 5 && SDL_strncasecmp(l.c_str(), "etag:", 5) == 0) {
+        std::string v = l.substr(5);
+        while (!v.empty() && v[0] == ' ') v.erase(0, 1);
+        while (!v.empty() && (v.back() == '\r' || v.back() == '\n' || v.back() == ' ')) v.pop_back();
+        tag = v;
+    }
+    return n * c;
+}
+
+int kbFetch(const std::string& url, const std::string& path, const std::string& etag, std::string& newEtag) {
+    newEtag.clear();
+    std::string part = path + ".part";
+    FILE* f = fopen(part.c_str(), "wb");
+    if (!f) return 0;
+    long status = 0;
+    CURLcode rc = CURLE_FAILED_INIT;
+    if (CURL* c = curl_easy_init()) {
+        curl_slist* h = nullptr;
+        if (!etag.empty()) h = curl_slist_append(h, ("If-None-Match: " + etag).c_str());
+        curl_easy_setopt(c, CURLOPT_URL, url.c_str());
+        curl_easy_setopt(c, CURLOPT_USERAGENT, APP_NAME);
+        curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);
+        curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
+        curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 20L);
+        curl_easy_setopt(c, CURLOPT_LOW_SPEED_LIMIT, 1L);
+        curl_easy_setopt(c, CURLOPT_LOW_SPEED_TIME, 60L);
+        curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, toFile);
+        curl_easy_setopt(c, CURLOPT_WRITEDATA, f);
+        curl_easy_setopt(c, CURLOPT_HEADERFUNCTION, header);
+        curl_easy_setopt(c, CURLOPT_HEADERDATA, &newEtag);
+        if (h) curl_easy_setopt(c, CURLOPT_HTTPHEADER, h);
+        rc = curl_easy_perform(c);
+        curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &status);
+        curl_slist_free_all(h);
+        curl_easy_cleanup(c);
+    }
+    if (fclose(f) != 0) rc = CURLE_WRITE_ERROR;
+    if (rc != CURLE_OK || status != 200) {
+        if (rc != CURLE_OK) SDL_Log("%s: %s", url.c_str(), curl_easy_strerror(rc));
+        remove(part.c_str());
+        return rc == CURLE_OK ? int(status) : 0;
+    }
+    return kbReplaceFile(part, path) ? 200 : 0;
+}
+
+void kbDownload(const std::string& url, const std::string& path, std::function<void(bool, const std::string&)> done) {
+    std::thread([url, path, done] {
+        std::string tag;
+        int st = kbFetch(url, path, "", tag);
+        std::string err = st == 200 ? "" : st ? "the server answered " + std::to_string(st) : "the download failed (is the Switch online?)";
+        kbRunOnMainThread([done, st, err] { done(st == 200, err); });
+    }).detach();
+}
+#endif

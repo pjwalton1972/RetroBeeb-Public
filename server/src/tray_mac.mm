@@ -23,7 +23,7 @@ static std::atomic<int> workResult{0};
     self.item = [[NSStatusBar systemStatusBar] statusItemWithLength:NSVariableStatusItemLength];
     NSImage* img = nil;
     if (@available(macOS 11.0, *)) img = [NSImage imageWithSystemSymbolName:@"server.rack" accessibilityDescription:@"RetroBeeb Server"];
-    if (img) { img.template = YES; self.item.button.image = img; }
+    if (img) { [img setTemplate:YES]; self.item.button.image = img; }
     else self.item.button.title = @"RB";
     self.item.button.toolTip = @"RetroBeeb Server";
     NSMenu* m = [[NSMenu alloc] init];

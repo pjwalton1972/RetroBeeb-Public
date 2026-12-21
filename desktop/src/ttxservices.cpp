@@ -59,7 +59,7 @@ bool writeAll(const std::string& p, const void* d, size_t n) {
     if (!f) return false;
     bool ok = fwrite(d, 1, n, f) == n;
     ok = fclose(f) == 0 && ok;
-    return ok && SDL_RenamePath(part.c_str(), p.c_str());
+    return ok && kbReplaceFile(part, p);
 }
 
 bool gunzip(const std::string& in, std::string& out) {
