@@ -4375,7 +4375,7 @@ void App::startHelper() {
 void App::timeProcessors() {
     if (!m) return;
     std::vector<uint32_t> pic(size_t(m->width()) * size_t(m->height()));
-    struct Job { App* app; uint32_t* pic; size_t size; int cpu; double frame, loop; } job{this, pic.data(), pic.size(), 0, 0, 0};
+    struct Job { App* app; uint32_t* pic; int cpu; double frame, loop; } job{this, pic.data(), 0, 0, 0};
     auto work = +[](void* a) -> int {
         Job& j = *static_cast<Job*>(a);
         kbHelperProcessor(j.cpu);
@@ -4384,7 +4384,7 @@ void App::timeProcessors() {
         for (int i = 0; i < 2000000; i++) x = x * 1664525u + 1013904223u;
         j.loop = double(SDL_GetTicksNS() - t) / 1e6;
         t = SDL_GetTicksNS();
-        for (int i = 0; i < 20; i++) j.app->m->runFrame(j.pic, j.size, j.app->samples, int(sizeof j.app->samples / sizeof j.app->samples[0]));
+        for (int i = 0; i < 20; i++) j.app->m->runFrame(j.pic, j.app->samples, int(sizeof j.app->samples / sizeof j.app->samples[0]));
         j.frame = double(SDL_GetTicksNS() - t) / 1e6 / 20;
         return 0;
     };
