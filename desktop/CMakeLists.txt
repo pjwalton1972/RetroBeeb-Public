@@ -320,6 +320,10 @@ else()
             set(V2 "0${V2}")
         endif()
         set_target_properties(Kilobyte PROPERTIES OUTPUT_NAME Kilobyte)     # (vita_create_self goes by the target's name)
+        # vita-elf-create puts a table after the program's code, and fails if that
+        # ends just short of a 64K boundary: then build it with this padding.
+        set(VITA_PAD 16 CACHE STRING "Bytes of padding in the program")
+        set_source_files_properties(src/platform_vita.cpp PROPERTIES COMPILE_DEFINITIONS VITA_PAD=${VITA_PAD})
         vita_create_self(eboot.bin Kilobyte)
         vita_create_vpk(${PRODUCT_NAME}.vpk RBEB00001 eboot.bin VERSION ${V1}.${V2} NAME ${PRODUCT_NAME}
             FILE ${DATA_DIR}/roms roms ${DATA_DIR}/licenses licenses ${DATA_DIR}/fonts fonts ${DATA_DIR}/discs discs

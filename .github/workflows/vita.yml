@@ -45,7 +45,8 @@ jobs:
         run: |
           cmake -S desktop -B build -DCMAKE_BUILD_TYPE=Release -DKILOBYTE_PRODUCT=retrobeeb \
             -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake"
-          cmake --build build -j "$(nproc)" -- -k
+          # (again with padding if the code ends in an awkward place: see CMakeLists.txt)
+          cmake --build build -j "$(nproc)" -- -k || { cmake -DVITA_PAD=8192 build && cmake --build build -j "$(nproc)"; }
           mkdir -p out
           cp build/RetroBeeb.vpk out/
           ls -la out build/Kilobyte

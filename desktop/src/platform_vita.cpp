@@ -23,6 +23,8 @@ int _newlib_heap_size_user = 160 * 1024 * 1024;
 unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
 }
 
+extern "C" const char vitaPadding[VITA_PAD] __attribute__((used, retain)) = {1};        // (see CMakeLists.txt)
+
 // ---- the log: ux0:data/<app>/start.log, a fresh one each time. Each line is
 // written and closed at once, so what's there after a crash is all of it.
 static const char* const LOG = "ux0:/data/" APP_NAME "/start.log";
