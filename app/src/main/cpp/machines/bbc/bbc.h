@@ -127,7 +127,9 @@ private:
     void noteFitted();
     uint64_t served = 0, drawnTo = 0;       // cycles: chips run up to, picture drawn up to (see service)
     void service();
-    void serviceExtras();
+    void serviceExtras(int eighths, int sixteenths);
+    int untilExtras() const;
+    int netLag = 0;
     void drawUpToNow();
     void memWrite(uint16_t a, uint8_t v);
     uint8_t fredRead(uint16_t a);

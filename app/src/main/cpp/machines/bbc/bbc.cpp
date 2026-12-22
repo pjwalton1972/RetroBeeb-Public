@@ -954,7 +954,7 @@ void Bbc::drawUpToNow() {
 void Bbc::service() {
     int n = int(cycles - served);
     if (n <= 0) return;
-    int halves = int((cycles >> 1) - (served >> 1)), eighths = int((cycles >> 3) - (served >> 3));
+    int halves = int((cycles >> 1) - (served >> 1)), eighths = int((cycles >> 3) - (served >> 3)), sixteenths = int((cycles >> 4) - (served >> 4));
     served = cycles;
     if (halves) {
         sysVia.tick(halves);
@@ -980,13 +980,13 @@ void Bbc::service() {
     if (nmi && !nmiLast) cpu.nmi();
     nmiLast = nmi;
     cpu.irqLine = sysVia.irq() || userVia.irq() || aciaIrq();
-    if (extras) serviceExtras();
+    if (extras) serviceExtras(eighths, sixteenths);
 
     // the next cycle to do this in
     int odd = int(cycles & 1), chars = ((crtc[0] - hc) & 0xFF) + 1;             // (to the end of the scan line)
     int d = (ulaCtrl & 0x10) ? chars : chars * 2 - 1 + odd;
     d = std::min(d, std::min(sysVia.untilTimer(), userVia.untilTimer()) * 2 - odd);
-    if (extras) d = std::min(d, 8 - int(cycles & 7));
+    if (extras) d = std::min(d, untilExtras());
     if (tapeDeckPlay && motor) d = std::min(d, tapeTimer);
     if (adcTime > 0) d = std::min(d, adcTime);
     if (rsTxTime > 0) d = std::min(d, rsTxTime);
@@ -996,14 +996,19 @@ void Bbc::service() {
     due = cycles + uint64_t(std::max(1, d));
 }
 
-void Bbc::serviceExtras() {
-    if (tubeOn && !(cycles & 7)) tube.run(8);
-    if (torchOn && !(cycles & 7)) torch.run(8);
-    if (ttx.fitted && !(cycles & 7)) ttx.tick(8);
+// The add-ons go by spells of 8 cycles, or of 16: how many
+// of each have begun since the last time.
+void Bbc::serviceExtras(int eighths, int sixteenths) {
+    if (tubeOn && eighths) tube.run(8 * eighths);
+    if (torchOn && eighths) torch.run(8 * eighths);
+    if (ttx.fitted && eighths) ttx.tick(8 * eighths);
     if (scsi.irq() || (tubeOn && tube.hostIrq()) || (torchOn && torch.hostIrq()) || ttx.irq()) cpu.irqLine = true;
-    if (econetStation && !(cycles & 15)) {
-        adlc.tick(16);
-        if (keepsNetTime) Econet::net().tick(16);
+    if (econetStation && sixteenths) {
+        adlc.tick(16 * sixteenths);
+        if (keepsNetTime) {
+            netLag += 16 * sixteenths;
+            if (netLag >= 64) { Econet::net().tick(netLag); netLag = 0; }
+        }
         if (adlc.takeInterrupt() && econetNmiOn) {
 #ifdef TUBE_TRACE
             fprintf(stderr, "NMI@%04X ", cpu.PC);
@@ -1011,6 +1016,15 @@ void Bbc::serviceExtras() {
             cpu.nmi();
         }
     }
+}
+
+// How long the add-ons can be left.
+int Bbc::untilExtras() const {
+    int into8 = int(cycles & 7), into16 = int(cycles & 15), d = 1 << 20;
+    if (tubeOn || torchOn) d = 8 - into8;                   // (a processor of its own: in step to the microsecond)
+    if (ttx.fitted) d = std::min(d, std::max(1, (ttx.untilEvent() + 7) / 8) * 8 - into8);
+    if (econetStation) d = std::min(d, adlc.interruptWaiting() ? 16 - into16 : std::max(1, (adlc.untilByte() + 15) / 16) * 16 - into16);
+    return d;
 }
 
 // ---------------------------------------------------------------- video

@@ -445,14 +445,12 @@ private:
     // drawn (see alongside): the picture being drawn is `front`.
     bool parallel = false, helperQuit = false;
     int framesRun = 0;
+    double frameNs = 0;                 // how long a frame of the computer takes, lately
     std::vector<uint32_t> front;
     SDL_Thread* helper = nullptr;
     SDL_Semaphore *helperGo = nullptr, *helperDone = nullptr;
     void startHelper();
     void stopHelper();
-#ifdef KB_VITA
-    void timeProcessors();
-#endif
     float stickRest = 0;                // (see stickMoved)
     bool stickSeen = false;
     float stickMoved(float y, bool ui);
@@ -1390,7 +1388,9 @@ void App::runOne(bool withAudio) {
     }
     uint64_t began = SDL_GetTicksNS();
     int n = netsvc::runFrame(m, pixels.data(), pixels.size(), samples, int(sizeof samples / sizeof samples[0]));
-    speedNs += SDL_GetTicksNS() - began;
+    uint64_t took = SDL_GetTicksNS() - began;
+    speedNs += took;
+    frameNs += (double(took) - frameNs) / 16;
     speedFrames++;
     framesRun++;
     serialExchange();
@@ -1592,7 +1592,10 @@ void App::runFrames() {
         int perFrame = int(Machine::SAMPLE_RATE / fps) * 2;
         int guard = 0;
 #ifdef KB_VITA
-        const int MOST = 3;                 // (one that's too slow to keep up is still drawn often enough to use)
+        // One frame to a picture is enough to keep up, 60 pictures to 50
+        // frames; a second only to catch up after a hitch. A computer that's
+        // too slow for that anyway is drawn as often as it can be.
+        const int MOST = frameNs > 18000000 ? 1 : 2;
 #else
         const int MOST = 6;
 #endif
@@ -4333,8 +4336,8 @@ void App::logSpeed() {
     double s = double(now - from) / 1e9;
     char b[200];
     if (m && speedFrames) {
-        SDL_snprintf(b, sizeof b, "speed: %.0f%%, %.1f ms a frame; %.0f pictures a second, %d late (worst %.0f ms); model %d%s", speedFrames / s / m->frameRate() * 100,
-                     double(speedNs) / 1e6 / speedFrames, shownFrames / s, late, worst, model, keyboardShown() ? ", keyboard" : "");
+        SDL_snprintf(b, sizeof b, "speed: %.0f%%, %.1f ms a frame; %.0f pictures a second, %d late (worst %.0f ms); model %s %d%s%s%s", speedFrames / s / m->frameRate() * 100,
+                     double(speedNs) / 1e6 / speedFrames, shownFrames / s, late, worst, prof->family, model, m->getOption(OPT_TELETEXT) > 0 ? ", teletext" : "", station() ? ", econet" : "", keyboardShown() ? ", keyboard" : "");
         kbStartLog(b);
     }
     from = 0;
@@ -4343,9 +4346,11 @@ void App::logSpeed() {
 
 // The computer emulated by a second processor, while this one draws. Only then:
 // menus, keys and all else that touches the computer happen with the helper
-// waiting. Not in use: on a Vita, which it was for, the second processor took
-// half as long again over each frame as the first (see timeProcessors).
+// waiting. For the Vita, where a frame of a BBC takes most of the time there is.
 void App::startHelper() {
+#ifdef KB_VITA
+    parallel = true;
+#endif
     if (SDL_getenv("KILOBYTE_PARALLEL")) parallel = true;           // tests
     if (!parallel) return;
     helperGo = SDL_CreateSemaphore(0);
@@ -4371,40 +4376,6 @@ void App::startHelper() {
     kbStartLog(helper ? "the computer has a processor to itself" : "one processor for everything");
 #endif
 }
-#ifdef KB_VITA
-// Into the log: how long the computer's frames take here and on a thread on each
-// processor, and a plain loop beside them.
-void App::timeProcessors() {
-    if (!m) return;
-    std::vector<uint32_t> pic(size_t(m->width()) * size_t(m->height()));
-    struct Job { App* app; uint32_t* pic; int cpu; double frame, loop; } job{this, pic.data(), 0, 0, 0};
-    auto work = +[](void* a) -> int {
-        Job& j = *static_cast<Job*>(a);
-        kbHelperProcessor(j.cpu);
-        uint64_t t = SDL_GetTicksNS();
-        volatile uint32_t x = 1;
-        for (int i = 0; i < 2000000; i++) x = x * 1664525u + 1013904223u;
-        j.loop = double(SDL_GetTicksNS() - t) / 1e6;
-        t = SDL_GetTicksNS();
-        for (int i = 0; i < 20; i++) j.app->m->runFrame(j.pic, j.app->samples, int(sizeof j.app->samples / sizeof j.app->samples[0]));
-        j.frame = double(SDL_GetTicksNS() - t) / 1e6 / 20;
-        return 0;
-    };
-    for (int k = 0; k < 6; k++) {
-        job.cpu = k == 0 || k == 5 ? -1 : k - 1;        // this thread; then threads on any, the first, second and third; this one again
-        if (k == 0 || k == 5) work(&job);
-        else {
-            if (k == 1) job.cpu = -1; else job.cpu = k - 2;
-            SDL_Thread* t = SDL_CreateThread(work, "timing", &job);
-            if (!t) continue;
-            SDL_WaitThread(t, nullptr);
-        }
-        char b[120];
-        SDL_snprintf(b, sizeof b, "timing: %s, processor %d: %.1f ms a frame, loop %.1f ms", k == 0 || k == 5 ? "main thread" : "another thread", job.cpu, job.frame, job.loop);
-        kbStartLog(b);
-    }
-}
-#endif
 void App::stopHelper() {
     if (!helper) return;
     helperQuit = true;
@@ -4417,9 +4388,6 @@ void App::stopHelper() {
 void App::run() {
     TestScript test = testScript();
     startHelper();
-#ifdef KB_VITA
-    timeProcessors();
-#endif
     while (!quit) {
         if (test.at >= 0) {
             test.frame++;
