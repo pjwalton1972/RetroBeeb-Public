@@ -39,7 +39,7 @@ jobs:
           ./bootstrap-vitasdk.sh
           echo "$VITASDK/bin" >> "$GITHUB_PATH"
           export PATH="$VITASDK/bin:$PATH"
-          vdpm install zlib curl-mbedtls
+          yes | vdpm install zlib curl-mbedtls || true       # (yes ends with a broken pipe)
           vdpm list
       - name: Build
         run: |
