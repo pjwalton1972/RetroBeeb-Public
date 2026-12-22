@@ -1883,7 +1883,7 @@ void App::openLicences() {
 
 // Everything in the menus, built from the current state each time.
 #ifdef KB_RETROBEEB
-// RetroBeeb's menu bar: the same items as Kilobyte's, grouped for the one family.
+// RetroBeeb's menu bar: the same items as Kilobyte's, grouped for Acorn's computers.
 // File keeps opening and states; the drives, tapes and hard disc go to Media;
 // the computer and its running to Machine; the add-ons (Econet among them) to
 // Expansions; the ROM files to Help.
@@ -1914,7 +1914,7 @@ static std::vector<MenuNode> retrobeebMenus(std::vector<MenuNode> in) {
         } else if (top.label == "Computer") {
             for (auto& n : top.children) {
                 if (n.separator) { machine.push_back(n); continue; }
-                if (starts(n.label, {"Second Processor", "Sideways ROMs", "Sideways RAM", "Disc Interface", "Music 5000", "Teletext Adapter", "WiFi Modem", "Econet"})) exp.push_back(n);
+                if (starts(n.label, {"Second Processor", "Sideways ROMs", "Sideways RAM", "Disc Interface", "Plus 3", "Music 5000", "Teletext Adapter", "WiFi Modem", "Econet"})) exp.push_back(n);
                 else if (starts(n.label, {"ROM Files"})) help.push_back(n);
                 else machine.push_back(n);
             }
@@ -2949,16 +2949,18 @@ void App::drawWindows() {
         if (ImGui::Begin("About " APP_NAME, &showAbout, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::Text(APP_NAME " %s", KILOBYTE_VERSION);
 #ifdef KB_RETROBEEB
-            ImGui::Text("An emulator of the BBC Micro and the computers built round it.");
+            ImGui::Text("An emulator of the BBC Micro, its relations and the computers built round it.");
             ImGui::Separator();
             ImGui::TextUnformatted(
                 "Computers: BBC Micro Model A, B, B+ and B+ 128; BBC Master 128 and Master Compact;\n"
-                "Acorn Cambridge Workstation (32016, Panos); Torch CF240 (Z80, CPN).\n"
+                "Acorn Electron (with Plus 1 and Plus 3) and Atom; Cambridge Workstation (32016, Panos);\n"
+                "Torch CF240 (Z80, CPN).\n"
                 "Second processors: 6502; Master Turbo (65C102); 32016 (Panos); Z80 (CP/M, ZNOS);\n"
                 "80186 (Master 512, DOS Plus); ARM (ARM Evaluation System); Torch Z80 Communicator.\n"
                 "Expansions: Econet (to a RetroBeeb Server over AUN), Teletext Adapter, Music 5000,\n"
                 "sideways ROMs and RAM, 8271 or 1770 discs, SCSI hard disc, WiFi modem.\n"
-                "Files: SSD, DSD, ADF, ADL, IMD discs; UEF tapes; HDF hard discs; T42 teletext; ROM.");
+                "Files: SSD, DSD, ADF, ADL, IMD and (Atom) DSK discs; UEF, ATM and TAP tapes;\n"
+                "HDF hard discs; T42 teletext; ROM.");
             ImGui::Separator();
             ImGui::TextUnformatted(
                 "Included ROMs and discs are the software of Acorn Computers, the BBC, BBC Soft, Torch Computers,\n"

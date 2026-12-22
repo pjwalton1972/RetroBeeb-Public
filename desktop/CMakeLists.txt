@@ -23,7 +23,7 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 option(KILOBYTE_DEV_ROMS "Bundle the developer build's extra ROMs" OFF)
-# Which app: kilobyte (every computer) or retrobeeb (the BBC Micro family, in
+# Which app: kilobyte (every computer) or retrobeeb (Acorn's 8-bit computers, in
 # BBC colours, with its own name, icons and identifiers).
 set(KILOBYTE_PRODUCT "kilobyte" CACHE STRING "The app to build: kilobyte or retrobeeb")
 if(KILOBYTE_PRODUCT STREQUAL "retrobeeb")
@@ -149,9 +149,9 @@ set(FONT_FILES ${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts/DejaVuSans.ttf ${CMAK
 list(APPEND LICENCE_FILES ${ROOT}/LICENSE)
 
 if(RETROBEEB)
-    # the BBC family's ROMs (and its network and second processor ROMs) only,
+    # the BBC's, Electron's and Atom's ROMs (and its network and second processor ROMs) only,
     # without the other computers' free ROMs' notices or template disks
-    list(FILTER ROM_FILES INCLUDE REGEX "/(bbc[^/]*|amcom-[^/]*)$")
+    list(FILTER ROM_FILES INCLUDE REGEX "/(bbc[^/]*|amcom-[^/]*|electron-[^/]*|atom-[^/]*)$")
     list(FILTER LICENCE_FILES EXCLUDE REGEX "/(emutos\\.txt|minerva-[^/]*|open-roms-[^/]*|seabios[^/]*)$")
     set(DISK_FILES)
     # the discs that come with RetroBeeb, put in its games folder on first run

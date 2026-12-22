@@ -104,7 +104,7 @@ void kbBattery(int& percent, bool& charging, int& minutesLeft);
 #endif
 inline bool hiddenFamily(const char* family) {
     if (!family) return false;
-    std::string only = std::string(",") + APP_ONLY + ",";               // RetroBeeb: the BBC family alone
+    std::string only = std::string(",") + APP_ONLY + ",";               // RetroBeeb: Acorn's 8-bit computers alone
     if (only != ",," && only.find("," + std::string(family) + ",") == std::string::npos) return true;
     std::string list = std::string(",") + KILOBYTE_HIDDEN + ",";
     return list.find("," + std::string(family) + ",") != std::string::npos;

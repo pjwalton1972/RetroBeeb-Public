@@ -1,16 +1,17 @@
 # RetroBeeb
 
-A BBC Micro emulator, and an Econet server for Linux, the Raspberry Pi, Windows and the Mac.
+A BBC Micro, Electron and Atom emulator, and an Econet server for Linux, the Raspberry Pi, Windows and the Mac.
 
 ## RetroBeeb, the app
 
 The BBC Micro Models A, B, B+ and B+ 128, the BBC Master 128 and Master
-Compact, and the Acorn Cambridge Workstation (a 32016 running Panos), with
+Compact, the Acorn Electron (with its Plus 1 and Plus 3) and Atom, and the
+Acorn Cambridge Workstation (a 32016 running Panos), with
 discs, hard discs, tapes, the 6502, 32016, Z80 and 80186 Second Processors, the Torch
 Z80, the Teletext Adapter and Econet,
 for Android, iPhone and iPad, Windows, macOS, Linux and the Raspberry Pi.
-It's built from Kilobyte's code (which emulates many more computers) as a
-BBC-only app in BBC colours:
+It's built from Kilobyte's code (which emulates many more computers) as
+an app for Acorn's 8-bit computers, in BBC colours:
 
 - Android: `./gradlew -Pproduct=retrobeeb assemblePublicRelease`
 - Desktop: `cmake -S desktop -B build -DKILOBYTE_PRODUCT=retrobeeb && cmake --build build`
