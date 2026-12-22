@@ -309,7 +309,7 @@ else()
         target_compile_definitions(Kilobyte PRIVATE KB_BUILT=${BUILT} IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS)
         # (the whole of pthread: std::thread only refers to it weakly)
         target_link_libraries(Kilobyte PRIVATE curl mbedtls mbedx509 mbedcrypto zstd ZLIB::ZLIB -Wl,--whole-archive pthread -Wl,--no-whole-archive
-            SceNet_stub SceNetCtl_stub SceSysmodule_stub ScePower_stub SceAppUtil_stub SceCommonDialog_stub SceRtc_stub SceLibKernel_stub)
+            SceNet_stub SceNetCtl_stub SceSysmodule_stub ScePower_stub SceAppUtil_stub SceCommonDialog_stub SceRtc_stub SceLibKernel_stub SceThreadmgr_stub)
         string(REGEX MATCHALL "[0-9]+" V "${KILOBYTE_VERSION}")           # 0.4.47 is 04.47 to a Vita
         list(GET V 1 V1)
         list(GET V 2 V2)

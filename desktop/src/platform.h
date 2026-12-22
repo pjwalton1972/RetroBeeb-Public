@@ -56,6 +56,13 @@ bool kbDocked();
 // The controller's button that chooses is the one on the right (the Switch's
 // A; circle on a Vita set up for Japan), and the bottom one goes back.
 bool kbRightChooses();
+// Called by the thread that emulates the computer, where it has one: moves it to
+// a processor away from the drawing.
+#ifdef KB_VITA
+void kbHelperProcessor();
+#else
+inline void kbHelperProcessor() {}
+#endif
 // What the menu's button and the keyboard's are called.
 #ifdef KB_VITA
 #define PAD_MENU "START"

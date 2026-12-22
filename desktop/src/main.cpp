@@ -437,6 +437,19 @@ private:
     float uiScale = 1;
     void setUiScale(float k);
     // (720 lines in the hand, 1080 in the dock)
+    std::vector<float> kbLook;          // the on-screen keyboard as last drawn: what it depended on, and its shapes
+    int kbDrawnAt = 0;
+    std::vector<ImDrawVert> kbVtx;
+    std::vector<ImDrawIdx> kbIdx;
+    // The computer emulated on a processor of its own while the last picture is
+    // drawn (see alongside): the picture being drawn is `front`.
+    bool parallel = false, helperQuit = false;
+    int framesRun = 0;
+    std::vector<uint32_t> front;
+    SDL_Thread* helper = nullptr;
+    SDL_Semaphore *helperGo = nullptr, *helperDone = nullptr;
+    void startHelper();
+    void stopHelper();
     float stickRest = 0;                // (see stickMoved)
     bool stickSeen = false;
     float stickMoved(float y, bool ui);
@@ -1376,6 +1389,7 @@ void App::runOne(bool withAudio) {
     int n = netsvc::runFrame(m, pixels.data(), pixels.size(), samples, int(sizeof samples / sizeof samples[0]));
     speedNs += SDL_GetTicksNS() - began;
     speedFrames++;
+    framesRun++;
     serialExchange();
     // twenty minutes into a game, its screen becomes its picture (if it has none yet), as on Android
     if (++playFrames == 60000 && !gamePath.empty() && !SDL_GetPathInfo(library.shotPath(gamePath).c_str(), nullptr)) saveScreen(library.shotPath(gamePath));
@@ -3645,12 +3659,7 @@ void App::drawKeyboard(float top) {
         t.function = k.function; t.functionLabel = k.functionLabel; t.keyword = k.keyword; t.symbol = k.symbol;
         t.brandColor = k.brand; t.brandAccentColor = k.brandAccent;
     }
-    dl->AddRectFilled(ImVec2(0, y0), ImVec2(io.DisplaySize.x, io.DisplaySize.y), argb(t.caseColor));
     std::string brand = std::string(t.brand) + t.brandAccent;
-    if (!brand.empty()) {
-        dl->AddText(ImVec2(insetL + pad + 4, y0 + 2), argb(t.brandColor), t.brand);
-        dl->AddText(ImVec2(insetL + pad + 4 + ImGui::CalcTextSize(t.brand).x, y0 + 2), argb(t.brandAccentColor), t.brandAccent);
-    }
 
     bool mouseIn = io.MousePos.y >= y0 && !ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow) && !mouseCaptured;
     int hover = -1, idx = 0;
@@ -3780,6 +3789,28 @@ void App::drawKeyboard(float top) {
         }
     }
 
+    // Drawn afresh only when it looks different: it's a lot of shapes and
+    // letters, and the same again in nearly every picture. (And once a second,
+    // so that its letters stay in ImGui's store of them.)
+    std::vector<float> look = {float(hover), float(kbPressed), float(kbPad ? kbCursor : -1), float(ks), y0, keyH, unit, insetL, io.DisplaySize.x,
+                               io.DisplaySize.y, ImGui::GetFontSize(), float(io.Fonts->TexData ? io.Fonts->TexData->UniqueID : 0), float(uintptr_t(l) & 0xFFFFFF)};
+    for (int c : kbLatched) look.push_back(float(kbLocked.count(c) ? -c : c));
+    if (look == kbLook && kbDrawnAt + 60 > ImGui::GetFrameCount()) {
+        dl->PrimReserve(int(kbIdx.size()), int(kbVtx.size()));
+        std::copy(kbVtx.begin(), kbVtx.end(), dl->_VtxWritePtr);
+        for (size_t i = 0; i < kbIdx.size(); i++) dl->_IdxWritePtr[i] = ImDrawIdx(kbIdx[i] + dl->_VtxCurrentIdx);
+        dl->_VtxWritePtr += kbVtx.size();
+        dl->_IdxWritePtr += kbIdx.size();
+        dl->_VtxCurrentIdx += unsigned(kbVtx.size());
+        return;
+    }
+    int vtxFrom = dl->VtxBuffer.Size, idxFrom = dl->IdxBuffer.Size;
+    unsigned baseFrom = dl->_VtxCurrentIdx;
+    dl->AddRectFilled(ImVec2(0, y0), ImVec2(io.DisplaySize.x, io.DisplaySize.y), argb(t.caseColor));
+    if (!brand.empty()) {
+        dl->AddText(ImVec2(insetL + pad + 4, y0 + 2), argb(t.brandColor), t.brand);
+        dl->AddText(ImVec2(insetL + pad + 4 + ImGui::CalcTextSize(t.brand).x, y0 + 2), argb(t.brandAccentColor), t.brandAccent);
+    }
     float fontSize = std::clamp(keyH * 0.30f, 9.0f, kbPadUi() ? 33.0f : 22.0f);
     ImFont* font = ImGui::GetFont();
     for (size_t i = 0; i < placed.size(); i++) {
@@ -3816,6 +3847,12 @@ void App::drawKeyboard(float top) {
         dl->AddRect(ImVec2(p.a.x - 3, p.a.y - 3), ImVec2(p.b.x + 3, p.b.y + 3), IM_COL32(0, 0, 0, 255), 6.0f, ImDrawFlags_None, 7.0f);
         dl->AddRect(ImVec2(p.a.x - 3, p.a.y - 3), ImVec2(p.b.x + 3, p.b.y + 3), IM_COL32(255, 220, 40, 255), 6.0f, ImDrawFlags_None, 4.0f);
     }
+    kbLook = std::move(look);
+    kbDrawnAt = ImGui::GetFrameCount();
+    kbVtx.assign(dl->VtxBuffer.Data + vtxFrom, dl->VtxBuffer.Data + dl->VtxBuffer.Size);
+    kbIdx.assign(dl->IdxBuffer.Data + idxFrom, dl->IdxBuffer.Data + dl->IdxBuffer.Size);
+    for (ImDrawIdx& i : kbIdx) i = ImDrawIdx(i - baseFrom);
+    if (dl->_VtxCurrentIdx - baseFrom != unsigned(kbVtx.size())) kbLook.clear();     // (it ran into another batch: don't keep it)
 }
 
 // The picture with the screen effects of the Android app's ScreenView:
@@ -3823,9 +3860,10 @@ void App::drawKeyboard(float top) {
 // sharp/fit/stretch sizing, a curved tube with darker corners, glow,
 // scanlines and an aperture-grille shadow mask.
 void App::drawScreen(float top) {
-    if (!m || pixels.empty()) return;
+    const std::vector<uint32_t>& picture = parallel ? front : pixels;
+    if (!m || picture.empty()) return;
     int w = m->width(), h = m->height();
-    if (size_t(w) * size_t(h) != pixels.size()) return;
+    if (size_t(w) * size_t(h) != picture.size()) return;
     std::string fam = prof->family;
     if (!tex || w != texW || h != texH) {
         if (tex) SDL_DestroyTexture(tex);
@@ -3859,13 +3897,13 @@ void App::drawScreen(float top) {
     int scaleMode = settings.geti("scale", 1);        // 0 sharp, 1 fit, 2 stretch
 
     // the frame: blended with the last one, in the monitor's colour
-    const uint32_t* out = pixels.data();
-    size_t n = pixels.size();
+    const uint32_t* out = picture.data();
+    size_t n = picture.size();
     if (settings.geti("blend_" + fam, fam == "vic20")) {
-        if (previous.size() != n) previous = pixels;
+        if (previous.size() != n) previous = picture;
         shown.resize(n);
         for (size_t i = 0; i < n; i++) {
-            uint32_t a = pixels[i], b = previous[i];
+            uint32_t a = picture[i], b = previous[i];
             shown[i] = (((a & 0xFEFEFE) >> 1) + ((b & 0xFEFEFE) >> 1)) | 0xFF000000u;
             previous[i] = a;
         }
@@ -3873,7 +3911,7 @@ void App::drawScreen(float top) {
     } else previous.clear();
     const MonitorColour& mon = MONITORS[monitorIndex()];
     if (mon.r || mon.g || mon.b) {
-        if (out != shown.data()) { shown.assign(pixels.begin(), pixels.end()); out = shown.data(); }
+        if (out != shown.data()) { shown.assign(picture.begin(), picture.end()); out = shown.data(); }
         for (size_t i = 0; i < n; i++) {
             uint32_t c = shown[i];
             float l = (0.299f * float((c >> 16) & 255) + 0.587f * float((c >> 8) & 255) + 0.114f * float(c & 255)) * 1.25f;
@@ -3949,7 +3987,7 @@ void App::drawScreen(float top) {
         if (!SDL_RenderGeometry(ren, t, mesh.data(), int(mesh.size()), idx.data(), int(idx.size()))) SDL_Log("geometry: %s", SDL_GetError());
     };
 
-    // (in window points: SDL scales it to pixels itself)
+    // (in window points: SDL scales it to picture itself)
     SDL_Rect clip = {int(std::floor(dst.x)), int(std::floor(dst.y)), int(std::ceil(dst.w)), int(std::ceil(dst.h))};
     SDL_SetRenderClipRect(ren, &clip);
     if (curve) drawMesh(tex);
@@ -4272,22 +4310,70 @@ void App::logSpeed() {
     static int shownFrames = 0;
     uint64_t now = SDL_GetTicksNS();
     shownFrames++;
-    if (!from) { from = now; speedFrames = 0; speedNs = 0; shownFrames = 0; }
+    static int late = 0;                    // pictures that came more than two of the screen's refreshes after the one before
+    static double worst = 0;
+    if (!from) { from = now; speedFrames = 0; speedNs = 0; shownFrames = 0; late = 0; worst = 0; last = now; }
+    double gap = double(now - last) / 1e6;
+    if (gap > 36) late++;
+    worst = std::max(worst, gap);
     last = now;
     if (last - from < 10000000000ull) return;
     double s = double(now - from) / 1e9;
     char b[200];
     if (m && speedFrames) {
-        SDL_snprintf(b, sizeof b, "speed: %.0f%%, %.1f ms a frame; %.0f pictures a second; model %d", speedFrames / s / m->frameRate() * 100,
-                     double(speedNs) / 1e6 / speedFrames, shownFrames / s, model);
+        SDL_snprintf(b, sizeof b, "speed: %.0f%%, %.1f ms a frame; %.0f pictures a second, %d late (worst %.0f ms); model %d%s", speedFrames / s / m->frameRate() * 100,
+                     double(speedNs) / 1e6 / speedFrames, shownFrames / s, late, worst, model, keyboardShown() ? ", keyboard" : "");
         kbStartLog(b);
     }
     from = 0;
 }
 #endif
 
+// On a Vita a frame of a BBC takes most of the time there is on one of its
+// (three) processors, so another one does that, while this one draws. Only
+// then: menus, keys and all else that touches the computer happen with the
+// helper waiting.
+void App::startHelper() {
+#ifdef KB_VITA
+    parallel = true;
+#endif
+    if (SDL_getenv("KILOBYTE_PARALLEL")) parallel = true;           // tests
+    if (!parallel) return;
+    helperGo = SDL_CreateSemaphore(0);
+    helperDone = SDL_CreateSemaphore(0);
+    SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetPointerProperty(props, SDL_PROP_THREAD_CREATE_ENTRY_FUNCTION_POINTER, reinterpret_cast<void*>(+[](void* a) -> int {
+        App* app = static_cast<App*>(a);
+        kbHelperProcessor();
+        for (;;) {
+            SDL_WaitSemaphore(app->helperGo);
+            if (app->helperQuit) return 0;
+            app->runFrames();
+            SDL_SignalSemaphore(app->helperDone);
+        }
+    }));
+    SDL_SetPointerProperty(props, SDL_PROP_THREAD_CREATE_USERDATA_POINTER, this);
+    SDL_SetStringProperty(props, SDL_PROP_THREAD_CREATE_NAME_STRING, "computer");
+    SDL_SetNumberProperty(props, SDL_PROP_THREAD_CREATE_STACKSIZE_NUMBER, 2 * 1024 * 1024);
+    helper = helperGo && helperDone ? SDL_CreateThreadWithProperties(props) : nullptr;
+    SDL_DestroyProperties(props);
+    if (!helper) parallel = false;
+#ifdef KB_CONSOLE
+    kbStartLog(helper ? "the computer has a processor to itself" : "one processor for everything");
+#endif
+}
+void App::stopHelper() {
+    if (!helper) return;
+    helperQuit = true;
+    SDL_SignalSemaphore(helperGo);
+    SDL_WaitThread(helper, nullptr);
+    helper = nullptr;
+    parallel = false;
+}
+
 void App::run() {
     TestScript test = testScript();
+    startHelper();
     while (!quit) {
         if (test.at >= 0) {
             test.frame++;
@@ -4451,7 +4537,7 @@ void App::run() {
             }
         }
         if (SDL_GetWindowFlags(win) & SDL_WINDOW_MINIMIZED) { SDL_Delay(10); lastTick = 0; continue; }
-        runFrames();
+        if (!parallel) runFrames();
         writeBackDisk(false);
         writeBackTape(false);
         if (SDL_GetTicks() - lastHdFlush > 5000) { lastHdFlush = SDL_GetTicks(); flushHardDisk(); }
@@ -4488,17 +4574,28 @@ void App::run() {
         filebrowser::draw();
         ImGui::Render();
         ImGuiIO& io = ImGui::GetIO();
+        if (parallel) {                     // the next frame, while this picture is drawn and waits its turn
+            if (front.size() != pixels.size()) front = pixels;
+            std::swap(front, pixels);
+            framesRun = 0;
+            SDL_SignalSemaphore(helperGo);
+        }
         SDL_SetRenderScale(ren, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
         SDL_RenderClear(ren);
         drawScreen(top);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), ren);
         SDL_RenderPresent(ren);
+        if (parallel) {
+            SDL_WaitSemaphore(helperDone);
+            if (!framesRun) std::swap(front, pixels);       // (none was due: that's still the latest)
+        }
         if (int n = ImGui::GetFrameCount(); n == 1 || n == 60) kbStartLog(n == 1 ? "first picture shown" : "60 pictures shown");
 #ifdef KB_CONSOLE
         logSpeed();
 #endif
     }
+    stopHelper();
 }
 
 void App::shutdown() {

@@ -6,6 +6,7 @@
 #ifdef KB_VITA
 #include <psp2/apputil.h>
 #include <psp2/kernel/processmgr.h>
+#include <psp2/kernel/threadmgr.h>
 #include <psp2/net/net.h>
 #include <psp2/net/netctl.h>
 #include <psp2/power.h>
@@ -54,6 +55,7 @@ void kbSystemStart() {
     kbStartLog(APP_NAME " " KILOBYTE_VERSION);
     SDL_SetLogOutputFunction(sdlLog, nullptr);
     char b[160];
+    sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_USER_0);
     // as fast as a game may ask for (it starts at 333 MHz)
     scePowerSetArmClockFrequency(444);
     scePowerSetBusClockFrequency(222);
@@ -90,6 +92,7 @@ void kbSystemEnd() {
     kbStartLog("closed");
 }
 
+void kbHelperProcessor() { sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_USER_1); }
 bool kbDocked() { return false; }
 bool kbRightChooses() { return rightChooses; }
 #endif
