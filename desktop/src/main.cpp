@@ -3284,7 +3284,12 @@ void App::drawSwitchRow() {
         if (charging) info += " charging";
         else if (mins > 0) info += "  " + std::to_string(mins / 60) + " h " + std::to_string(mins % 60) + " min";
     }
-    if (kbPad) info += std::string(info.empty() ? "" : "    ") + "A: press   B: done   X: DELETE   Y: SPACE   R: RETURN   L: SHIFT";
+    if (kbPad) info += std::string(info.empty() ? "" : "    ") + 
+#ifdef KB_VITA
+        (kbRightChooses() ? "Circle: press   Cross: done" : "Cross: press   Circle: done") + "   Square: DELETE   Triangle: SPACE   R: RETURN   L: SHIFT";
+#else
+        "A: press   B: done   X: DELETE   Y: SPACE   R: RETURN   L: SHIFT";
+#endif
     if (m && m->tapeLoaded() && m->tapePlaying()) info += info.empty() ? "Tape playing" : "   Tape playing";
     // the switch: the keyboards this computer has, and the trackpad
     struct C { const char* label; int id; };
@@ -4028,8 +4033,10 @@ bool App::init() {
     SDL_SetAppMetadata(APP_NAME, KILOBYTE_VERSION, APP_ID);
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) return fatal("SDL_Init");
     kbStartLog("SDL started");
+#ifndef KB_CONSOLE
     const char* pref = SDL_GetPrefPath(APP_NAME, APP_NAME);
     prefDir = pref ? pref : "./";
+#endif
 #ifdef KB_SWITCH
     prefDir = "sdmc:/switch/" APP_NAME "/";             // wherever the .nro itself is
     SDL_CreateDirectory(prefDir.c_str());
