@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# RetroBeeb for a PlayStation Vita running homebrew: RetroBeeb.vpk, built with
+# vitasdk.
+name: Vita
+
+on:
+  push:
+    branches: [vita]              # (trying things out)
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Put it on this version's release (once it's been tried on a Vita)
+        type: boolean
+        default: false
+
+  workflow_call:                  # (from RetroBeeb-Public's App workflow: on every release)
+    inputs:
+      release:
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  VITASDK: /usr/local/vitasdk
+
+jobs:
+  vita:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: vitasdk
+        run: |
+          git clone -q https://github.com/vitasdk/vdpm "$RUNNER_TEMP/vdpm"
+          cd "$RUNNER_TEMP/vdpm"
+          git checkout -q 3e1cef9b2cfea36dba0ce7b03f32ee6c52499e3b
+          sudo install -d -o "$USER" "$(dirname "$VITASDK")"
+          ./bootstrap-vitasdk.sh
+          echo "$VITASDK/bin" >> "$GITHUB_PATH"
+          export PATH="$VITASDK/bin:$PATH"
+          vdpm install zlib curl-mbedtls
+          vdpm list
+      - name: Build
+        run: |
+          cmake -S desktop -B build -DCMAKE_BUILD_TYPE=Release -DKILOBYTE_PRODUCT=retrobeeb \
+            -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake"
+          cmake --build build -j "$(nproc)" -- -k
+          mkdir -p out
+          cp build/RetroBeeb.vpk out/
+          ls -la out build/Kilobyte build/RetroBeeb 2>/dev/null || ls -la out
+          unzip -l out/RetroBeeb.vpk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RetroBeeb-Vita
+          path: out
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        # for finding where a crash was, from the Vita's own crash dump
+        with:
+          name: RetroBeeb-Vita-symbols
+          path: build/RetroBeeb
+          retention-days: 30
+      - name: Onto the release
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp out/RetroBeeb.vpk RetroBeeb-Vita.vpk
+          python3 tools/retrobeeb/release-upload.py "app-v$(sed -n 's/^val retrobeebVersion = "\(.*\)".*/\1/p' app/build.gradle.kts)" RetroBeeb-Vita.vpk

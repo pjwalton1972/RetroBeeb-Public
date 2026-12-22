@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Pete Walton
 // What differs between the systems the desktop app builds for: macOS, iOS
-// (iPad and iPhone), Windows, Linux and the Nintendo Switch. __APPLE__ is true on both Apple
+// (iPad and iPhone), Windows, Linux, the Nintendo Switch and the PlayStation Vita. __APPLE__ is true on both Apple
 // systems, so the code tests KB_MACOS or KB_IOS instead.
 #pragma once
 #include "product.h"
@@ -21,7 +21,13 @@
 #ifdef __SWITCH__
 #define KB_SWITCH 1
 #endif
-#if defined(KB_IOS) || defined(KB_SWITCH)
+#ifdef __vita__
+#define KB_VITA 1
+#endif
+#if defined(KB_SWITCH) || defined(KB_VITA)
+#define KB_CONSOLE 1 // homebrew on a games console: no windows, no other programs, its own folder on the card
+#endif
+#if defined(KB_IOS) || defined(KB_CONSOLE)
 #define KB_TOUCH 1   // a touch screen: no mouse capture, no full screen toggle, no Quit
 #else
 #define KB_TOUCH 0
@@ -47,6 +53,17 @@ bool kbPadUi();
 bool kbOwnFileDialogs();
 // The Switch in its dock, on a television.
 bool kbDocked();
+// The controller's button that chooses is the one on the right (the Switch's
+// A; circle on a Vita set up for Japan), and the bottom one goes back.
+bool kbRightChooses();
+// What the menu's button and the keyboard's are called.
+#ifdef KB_VITA
+#define PAD_MENU "START"
+#define PAD_KEYS "SELECT"
+#else
+#define PAD_MENU "+"
+#define PAD_KEYS "-"
+#endif
 // Move a file over another, which may be there already.
 bool kbReplaceFile(const std::string& from, const std::string& to);
 // Fetch a web address into a file in the background, then call done(ok,

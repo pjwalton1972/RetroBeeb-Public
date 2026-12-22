@@ -437,7 +437,10 @@ private:
     float uiScale = 1;
     void setUiScale(float k);
     // (720 lines in the hand, 1080 in the dock)
-    float screenScale() { int w = 0, h = 0; SDL_GetWindowSize(win, &w, &h); return h >= 1000 ? 2.4f : 1.6f; }
+    uint64_t speedNs = 0;               // (see logSpeed)
+    int speedFrames = 0;
+    void logSpeed();
+    float screenScale() { int w = 0, h = 0; SDL_GetWindowSize(win, &w, &h); return h >= 1000 ? 2.4f : h < 600 ? 1.25f : 1.6f; }
     bool windowOpen();
     void closeWindows();
     void padNavigate();
@@ -1059,7 +1062,7 @@ void App::installIncludedDiscs() {
 
 std::string App::documentsDir(const std::string& sub) {
     const char* d = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
-#if defined(KB_IOS) || defined(KB_SWITCH)
+#if defined(KB_IOS) || defined(KB_CONSOLE)
     std::string dir = std::string(d ? d : prefDir.c_str()) + sub + "/";
 #else
     std::string dir = std::string(d ? d : prefDir.c_str()) + APP_NAME "/" + sub + "/";
@@ -1364,7 +1367,10 @@ void App::runOne(bool withAudio) {
         m->setMouse(int(mouseDx), int(mouseDy), mouseButtons | padMouseButtons | trackButtons);
         mouseDx -= int(mouseDx); mouseDy -= int(mouseDy);
     }
+    uint64_t began = SDL_GetTicksNS();
     int n = netsvc::runFrame(m, pixels.data(), pixels.size(), samples, int(sizeof samples / sizeof samples[0]));
+    speedNs += SDL_GetTicksNS() - began;
+    speedFrames++;
     serialExchange();
     // twenty minutes into a game, its screen becomes its picture (if it has none yet), as on Android
     if (++playFrames == 60000 && !gamePath.empty() && !SDL_GetPathInfo(library.shotPath(gamePath).c_str(), nullptr)) saveScreen(library.shotPath(gamePath));
@@ -1607,6 +1613,8 @@ void App::keyEvent(const SDL_KeyboardEvent& k, bool down) {
 
 #ifdef KB_SWITCH
 const char* const PAD_NAMES[12] = {"A", "B", "X", "Y", "L", "R", "ZL", "ZR", "Left Stick (Click)", "Right Stick (Click)", "+", "-"};
+#elif defined(KB_VITA)
+const char* const PAD_NAMES[12] = {"Cross", "Circle", "Square", "Triangle", "L", "R", "L2", "R2", "L3 (Stick Click)", "R3 (Stick Click)", "START", "SELECT"};
 #else
 const char* const PAD_NAMES[12] = {"A", "B", "X", "Y", "L1", "R1", "L2", "R2", "L3 (Stick Click)", "R3 (Stick Click)", "Start", "Select"};
 #endif
@@ -2055,8 +2063,8 @@ std::vector<MenuNode> App::buildMenus() {
         if (!nd.empty()) file.push_back(N::sub("New Blank Disk", nd));
 #ifdef KB_RETROBEEB
         if (fam == "bbc") {
-#if !defined(KB_IOS) && !defined(KB_SWITCH)
-            file.push_back(greaseweazleMenu());   // no USB serial for it on an iPhone, iPad or Switch
+#if !defined(KB_IOS) && !defined(KB_CONSOLE)
+            file.push_back(greaseweazleMenu());   // no USB serial for it on an iPhone, iPad or console
 #endif
             file.push_back(laserDiscMenu());
         }
@@ -2667,7 +2675,7 @@ void App::drawWindows() {
         std::string title = std::string("Controller Buttons (") + prof->familyName + ")###buttons";
         if (ImGui::Begin(title.c_str(), &showButtons, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextDisabled("The d-pad and left stick are the joystick. Each computer keeps its own buttons.");
-            if (kbPadUi()) ImGui::TextDisabled("+ is always the menu, and - the keyboard.");
+            if (kbPadUi()) ImGui::TextDisabled(PAD_MENU " is always the menu, and " PAD_KEYS " the keyboard.");
             static std::vector<std::string> acts;
             if (ImGui::IsWindowAppearing() || acts.empty()) acts = allActions();
             if (ImGui::BeginTable("btns", 2, ImGuiTableFlags_SizingFixedFit)) {
@@ -3149,10 +3157,11 @@ void App::closeWindows() {
 // + (Start) is the panel, - (Select) the keyboard; B goes back a step.
 bool App::padEvent(const SDL_GamepadButtonEvent& e) {
 #ifdef KB_SWITCH
-    const int A = SDL_GAMEPAD_BUTTON_EAST, B = SDL_GAMEPAD_BUTTON_SOUTH, X = SDL_GAMEPAD_BUTTON_NORTH, Y = SDL_GAMEPAD_BUTTON_WEST;
+    const int X = SDL_GAMEPAD_BUTTON_NORTH, Y = SDL_GAMEPAD_BUTTON_WEST;
 #else
-    const int A = SDL_GAMEPAD_BUTTON_SOUTH, B = SDL_GAMEPAD_BUTTON_EAST, X = SDL_GAMEPAD_BUTTON_WEST, Y = SDL_GAMEPAD_BUTTON_NORTH;
+    const int X = SDL_GAMEPAD_BUTTON_WEST, Y = SDL_GAMEPAD_BUTTON_NORTH;
 #endif
+    const int A = kbRightChooses() ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH, B = kbRightChooses() ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST;
     int b = e.button;
     if (!e.down) {
         if (kbPadHeld == b) kbPadHeld = -1;
@@ -3222,11 +3231,7 @@ void App::padNavigate() {
     io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
     auto button = [&](int b) { return ui && pad && SDL_GetGamepadButton(pad, SDL_GamepadButton(b)); };
     auto axis = [&](int a) { return ui && pad ? float(SDL_GetGamepadAxis(pad, SDL_GamepadAxis(a))) / 32767.0f : 0.0f; };
-#ifdef KB_SWITCH
-    const int A = SDL_GAMEPAD_BUTTON_EAST, B = SDL_GAMEPAD_BUTTON_SOUTH;
-#else
-    const int A = SDL_GAMEPAD_BUTTON_SOUTH, B = SDL_GAMEPAD_BUTTON_EAST;
-#endif
+    const int A = kbRightChooses() ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH, B = kbRightChooses() ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST;
     float x = axis(SDL_GAMEPAD_AXIS_LEFTX), y = axis(SDL_GAMEPAD_AXIS_LEFTY), ry = axis(SDL_GAMEPAD_AXIS_RIGHTY);
     io.AddKeyEvent(ImGuiKey_GamepadFaceDown, button(A));          // choose
     io.AddKeyEvent(ImGuiKey_GamepadFaceRight, button(B));         // back
@@ -4002,7 +4007,7 @@ static bool fatal(const char* what) {
     std::string msg = std::string(what) + ": " + SDL_GetError();
     SDL_Log("%s", msg.c_str());
     fprintf(stderr, APP_NAME ": %s\n", msg.c_str());
-#ifdef KB_SWITCH
+#ifdef KB_CONSOLE
     kbFatal(msg.c_str());
     return false;
 #endif
@@ -4016,6 +4021,10 @@ bool App::init() {
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");      // (this SDL turns it off: the touch controls here work from it)
     SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengles2");
 #endif
+#ifdef KB_VITA
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");      // (the touch controls here work from it)
+    SDL_SetHint(SDL_HINT_VITA_ENABLE_BACK_TOUCH, "0");  // (where the fingers rest)
+#endif
     SDL_SetAppMetadata(APP_NAME, KILOBYTE_VERSION, APP_ID);
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) return fatal("SDL_Init");
     kbStartLog("SDL started");
@@ -4024,6 +4033,9 @@ bool App::init() {
 #ifdef KB_SWITCH
     prefDir = "sdmc:/switch/" APP_NAME "/";             // wherever the .nro itself is
     SDL_CreateDirectory(prefDir.c_str());
+#endif
+#ifdef KB_VITA
+    prefDir = "ux0:/data/" APP_NAME "/";
 #endif
     userRomDir = prefDir + "roms/";
 #ifdef KB_IOS
@@ -4049,6 +4061,9 @@ bool App::init() {
     // the whole screen: 720p in the hand, 1080p in the dock (SDL changes it between them)
     scale = kbDocked() ? 2.4f : 1.6f;
     win = SDL_CreateWindow(APP_NAME, kbDocked() ? 1920 : 1280, kbDocked() ? 1080 : 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL);
+#elif defined(KB_VITA)
+    scale = 1.25f;                                      // a 5" screen of 960 x 544
+    win = SDL_CreateWindow(APP_NAME, 960, 544, 0);
 #else
     win = SDL_CreateWindow(APP_NAME, int(960 * scale), int(760 * scale), SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
 #endif
@@ -4122,7 +4137,7 @@ bool App::init() {
     ImGui_ImplSDLRenderer3_Init(ren);
     if (kbPadUi()) {
         ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual, nullptr, 0);     // (padNavigate gives it the controller)
-        if (!settings.geti("padHint", 0)) { settings.seti("padHint", 1); toast("Press + for the menu and - for the keyboard"); }
+        if (!settings.geti("padHint", 0)) { settings.seti("padHint", 1); toast("Press " PAD_MENU " for the menu and " PAD_KEYS " for the keyboard"); }
     }
     uiScale = scale;
 
@@ -4200,6 +4215,28 @@ static void testPad(int frame) {
         if (frame == at || frame == at + len) SDL_SetJoystickVirtualButton(joy, button, frame == at);
     }
 }
+
+#ifdef KB_CONSOLE
+// In the log every ten seconds: how fast the computer runs, and how long a
+// frame of it takes to emulate (20 ms is all there is) and one to draw.
+void App::logSpeed() {
+    static uint64_t from = 0, last = 0;
+    static int shownFrames = 0;
+    uint64_t now = SDL_GetTicksNS();
+    shownFrames++;
+    if (!from) { from = now; speedFrames = 0; speedNs = 0; shownFrames = 0; }
+    last = now;
+    if (last - from < 10000000000ull) return;
+    double s = double(now - from) / 1e9;
+    char b[200];
+    if (m && speedFrames) {
+        SDL_snprintf(b, sizeof b, "speed: %.0f%%, %.1f ms a frame; %.0f pictures a second; model %d", speedFrames / s / m->frameRate() * 100,
+                     double(speedNs) / 1e6 / speedFrames, shownFrames / s, model);
+        kbStartLog(b);
+    }
+    from = 0;
+}
+#endif
 
 void App::run() {
     TestScript test = testScript();
@@ -4383,6 +4420,9 @@ void App::run() {
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), ren);
         SDL_RenderPresent(ren);
         if (int n = ImGui::GetFrameCount(); n == 1 || n == 60) kbStartLog(n == 1 ? "first picture shown" : "60 pictures shown");
+#ifdef KB_CONSOLE
+        logSpeed();
+#endif
     }
 }
 
