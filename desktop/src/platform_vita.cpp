@@ -57,7 +57,6 @@ void kbSystemStart() {
     kbStartLog(APP_NAME " " KILOBYTE_VERSION);
     SDL_SetLogOutputFunction(sdlLog, nullptr);
     char b[160];
-    sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_USER_0);
     // as fast as a game may ask for (it starts at 333 MHz)
     scePowerSetArmClockFrequency(444);
     scePowerSetBusClockFrequency(222);
@@ -94,7 +93,9 @@ void kbSystemEnd() {
     kbStartLog("closed");
 }
 
-void kbHelperProcessor() { sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_USER_1); }
+void kbHelperProcessor(int which) {
+    sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), which < 0 ? SCE_KERNEL_CPU_MASK_USER_ALL : SCE_KERNEL_CPU_MASK_USER_0 << which);
+}
 bool kbDocked() { return false; }
 bool kbRightChooses() { return rightChooses; }
 #endif

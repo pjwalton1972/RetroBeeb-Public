@@ -59,9 +59,9 @@ bool kbRightChooses();
 // Called by the thread that emulates the computer, where it has one: moves it to
 // a processor away from the drawing.
 #ifdef KB_VITA
-void kbHelperProcessor();
+void kbHelperProcessor(int which);              // 0-2, or -1 for any
 #else
-inline void kbHelperProcessor() {}
+inline void kbHelperProcessor(int) {}
 #endif
 // What the menu's button and the keyboard's are called.
 #ifdef KB_VITA

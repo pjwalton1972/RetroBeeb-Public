@@ -450,6 +450,9 @@ private:
     SDL_Semaphore *helperGo = nullptr, *helperDone = nullptr;
     void startHelper();
     void stopHelper();
+#ifdef KB_VITA
+    void timeProcessors();
+#endif
     float stickRest = 0;                // (see stickMoved)
     bool stickSeen = false;
     float stickMoved(float y, bool ui);
@@ -1588,7 +1591,12 @@ void App::runFrames() {
         // keep about three frames of sound queued: the sound card sets the pace
         int perFrame = int(Machine::SAMPLE_RATE / fps) * 2;
         int guard = 0;
-        while (SDL_GetAudioStreamQueued(audio) < perFrame * 3 && guard++ < 6) runOne(true);
+#ifdef KB_VITA
+        const int MOST = 3;                 // (one that's too slow to keep up is still drawn often enough to use)
+#else
+        const int MOST = 6;
+#endif
+        while (SDL_GetAudioStreamQueued(audio) < perFrame * 3 && guard++ < MOST) runOne(true);
     } else {
         frameDebt = std::min(frameDebt + elapsed * fps, 4.0);
         while (frameDebt >= 1) { runOne(false); frameDebt -= 1; }
@@ -3861,6 +3869,7 @@ void App::drawKeyboard(float top) {
 // scanlines and an aperture-grille shadow mask.
 void App::drawScreen(float top) {
     const std::vector<uint32_t>& picture = parallel ? front : pixels;
+    bool fresh = false;                     // a new texture, with nothing in it yet
     if (!m || picture.empty()) return;
     int w = m->width(), h = m->height();
     if (size_t(w) * size_t(h) != picture.size()) return;
@@ -3882,6 +3891,7 @@ void App::drawScreen(float top) {
         SDL_UpdateTexture(scanTex, nullptr, sl.data(), 4);
         SDL_SetTextureBlendMode(scanTex, SDL_BLENDMODE_BLEND);
         SDL_SetTextureScaleMode(scanTex, SDL_SCALEMODE_LINEAR);
+        fresh = true;
         texW = w; texH = h;
         previous.clear();
     }
@@ -3919,7 +3929,7 @@ void App::drawScreen(float top) {
             shown[i] = 0xFF000000u | ch(mon.r) << 16 | ch(mon.g) << 8 | ch(mon.b);
         }
     }
-    SDL_UpdateTexture(tex, nullptr, out, w * 4);
+    if (fresh || paused || parallel || framesRun) SDL_UpdateTexture(tex, nullptr, out, w * 4);      // (not the same one twice)
 
     int area[4] = {0, 0, w, h};
     if (!settings.geti("border", 1)) m->displayArea(area);
@@ -4329,14 +4339,11 @@ void App::logSpeed() {
 }
 #endif
 
-// On a Vita a frame of a BBC takes most of the time there is on one of its
-// (three) processors, so another one does that, while this one draws. Only
-// then: menus, keys and all else that touches the computer happen with the
-// helper waiting.
+// The computer emulated by a second processor, while this one draws. Only then:
+// menus, keys and all else that touches the computer happen with the helper
+// waiting. Not in use: on a Vita, which it was for, the second processor took
+// half as long again over each frame as the first (see timeProcessors).
 void App::startHelper() {
-#ifdef KB_VITA
-    parallel = true;
-#endif
     if (SDL_getenv("KILOBYTE_PARALLEL")) parallel = true;           // tests
     if (!parallel) return;
     helperGo = SDL_CreateSemaphore(0);
@@ -4344,7 +4351,7 @@ void App::startHelper() {
     SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetPointerProperty(props, SDL_PROP_THREAD_CREATE_ENTRY_FUNCTION_POINTER, reinterpret_cast<void*>(+[](void* a) -> int {
         App* app = static_cast<App*>(a);
-        kbHelperProcessor();
+        kbHelperProcessor(1);
         for (;;) {
             SDL_WaitSemaphore(app->helperGo);
             if (app->helperQuit) return 0;
@@ -4362,6 +4369,40 @@ void App::startHelper() {
     kbStartLog(helper ? "the computer has a processor to itself" : "one processor for everything");
 #endif
 }
+#ifdef KB_VITA
+// Into the log: how long the computer's frames take here and on a thread on each
+// processor, and a plain loop beside them.
+void App::timeProcessors() {
+    if (!m) return;
+    std::vector<uint32_t> pic(size_t(m->width()) * size_t(m->height()));
+    struct Job { App* app; uint32_t* pic; size_t size; int cpu; double frame, loop; } job{this, pic.data(), pic.size(), 0, 0, 0};
+    auto work = +[](void* a) -> int {
+        Job& j = *static_cast<Job*>(a);
+        kbHelperProcessor(j.cpu);
+        uint64_t t = SDL_GetTicksNS();
+        volatile uint32_t x = 1;
+        for (int i = 0; i < 2000000; i++) x = x * 1664525u + 1013904223u;
+        j.loop = double(SDL_GetTicksNS() - t) / 1e6;
+        t = SDL_GetTicksNS();
+        for (int i = 0; i < 20; i++) j.app->m->runFrame(j.pic, j.size, j.app->samples, int(sizeof j.app->samples / sizeof j.app->samples[0]));
+        j.frame = double(SDL_GetTicksNS() - t) / 1e6 / 20;
+        return 0;
+    };
+    for (int k = 0; k < 6; k++) {
+        job.cpu = k == 0 || k == 5 ? -1 : k - 1;        // this thread; then threads on any, the first, second and third; this one again
+        if (k == 0 || k == 5) work(&job);
+        else {
+            if (k == 1) job.cpu = -1; else job.cpu = k - 2;
+            SDL_Thread* t = SDL_CreateThread(work, "timing", &job);
+            if (!t) continue;
+            SDL_WaitThread(t, nullptr);
+        }
+        char b[120];
+        SDL_snprintf(b, sizeof b, "timing: %s, processor %d: %.1f ms a frame, loop %.1f ms", k == 0 || k == 5 ? "main thread" : "another thread", job.cpu, job.frame, job.loop);
+        kbStartLog(b);
+    }
+}
+#endif
 void App::stopHelper() {
     if (!helper) return;
     helperQuit = true;
@@ -4374,6 +4415,9 @@ void App::stopHelper() {
 void App::run() {
     TestScript test = testScript();
     startHelper();
+#ifdef KB_VITA
+    timeProcessors();
+#endif
     while (!quit) {
         if (test.at >= 0) {
             test.frame++;
@@ -4537,7 +4581,7 @@ void App::run() {
             }
         }
         if (SDL_GetWindowFlags(win) & SDL_WINDOW_MINIMIZED) { SDL_Delay(10); lastTick = 0; continue; }
-        if (!parallel) runFrames();
+        if (!parallel) { framesRun = 0; runFrames(); }
         writeBackDisk(false);
         writeBackTape(false);
         if (SDL_GetTicks() - lastHdFlush > 5000) { lastHdFlush = SDL_GetTicks(); flushHardDisk(); }
