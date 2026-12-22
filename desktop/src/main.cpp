@@ -437,6 +437,9 @@ private:
     float uiScale = 1;
     void setUiScale(float k);
     // (720 lines in the hand, 1080 in the dock)
+    float stickRest = 0;                // (see stickMoved)
+    bool stickSeen = false;
+    float stickMoved(float y, bool ui);
     uint64_t speedNs = 0;               // (see logSpeed)
     int speedFrames = 0;
     void logSpeed();
@@ -448,6 +451,8 @@ private:
     bool sheetOpen = false, sheetWasPaused = false, sheetShown = false;
     int sheetTab = 0;
     std::vector<std::string> sheetPath;      // the submenus opened, by label
+    std::vector<MenuNode> sheetMenus;        // the panel's menus, and when they were made (0: make them again)
+    uint64_t sheetMenusAt = 0;
     float sheetSlide = 0, sheetDrag = 0;     // 0..1 shown; how far this touch has moved
     bool edgeTouch = false, rowTouch = false;
     float edgeX = 0, edgeY = 0;
@@ -3219,6 +3224,23 @@ bool App::padEvent(const SDL_GamepadButtonEvent& e) {
 
 // Before each frame: the controller to ImGui's own navigation while the panel
 // or a window is up, and to nothing of ImGui's while a game has it.
+// The right stick, for scrolling: how far it is from where it rests. A worn one
+// doesn't rest in the middle, and would hold every list at its top.
+float App::stickMoved(float y, bool ui) {
+    if (!ui) { stickSeen = false; return 0; }
+    if (!stickSeen) {
+        stickSeen = true;
+        stickRest = std::fabs(y) < 0.7f ? y : 0;
+#ifdef KB_CONSOLE
+        char b[80];
+        SDL_snprintf(b, sizeof b, "menu opened: the right stick rests at %.2f", double(y));
+        kbStartLog(b);
+#endif
+    }
+    if (std::fabs(y) < std::fabs(stickRest)) stickRest = y;        // (it was being held as the menu opened)
+    y -= stickRest;
+    return std::fabs(y) < 0.35f ? 0 : y;
+}
 void App::padNavigate() {
     ImGuiIO& io = ImGui::GetIO();
     bool ui = sheetOpen || windowOpen();
@@ -3233,12 +3255,14 @@ void App::padNavigate() {
     auto axis = [&](int a) { return ui && pad ? float(SDL_GetGamepadAxis(pad, SDL_GamepadAxis(a))) / 32767.0f : 0.0f; };
     const int A = kbRightChooses() ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH, B = kbRightChooses() ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST;
     float x = axis(SDL_GAMEPAD_AXIS_LEFTX), y = axis(SDL_GAMEPAD_AXIS_LEFTY), ry = axis(SDL_GAMEPAD_AXIS_RIGHTY);
+    if (const char* drift = SDL_getenv("KILOBYTE_DRIFT")) ry = float(atof(drift));     // tests: a worn stick
     io.AddKeyEvent(ImGuiKey_GamepadFaceDown, button(A));          // choose
     io.AddKeyEvent(ImGuiKey_GamepadFaceRight, button(B));         // back
     io.AddKeyEvent(ImGuiKey_GamepadDpadLeft, button(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -0.5f);
     io.AddKeyEvent(ImGuiKey_GamepadDpadRight, button(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > 0.5f);
     io.AddKeyEvent(ImGuiKey_GamepadDpadUp, button(SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -0.5f);
     io.AddKeyEvent(ImGuiKey_GamepadDpadDown, button(SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > 0.5f);
+    if (SDL_getenv("KILOBYTE_OLDSTICK") == nullptr) ry = stickMoved(ry, ui);
     io.AddKeyAnalogEvent(ImGuiKey_GamepadLStickUp, ry < -0.2f, std::max(0.0f, -ry));       // the right stick scrolls
     io.AddKeyAnalogEvent(ImGuiKey_GamepadLStickDown, ry > 0.2f, std::max(0.0f, ry));
 }
@@ -3409,7 +3433,12 @@ void App::drawSheet() {
     if (ImGui::Button("Close", ImVec2(closeW, fs * 2.2f))) openSheet(false);
     ImGui::PopStyleColor(3);
     // the tabs: the menus, with the app's own (About, licences) last
-    std::vector<MenuNode> tabs = buildMenus();
+    // (kept from one picture to the next: making them looks in folders and at
+    // ROMs, which is slow from a memory card)
+    if (appearing || !sheetMenusAt || SDL_GetTicks() - sheetMenusAt > 3000) {
+    sheetMenusAt = SDL_GetTicks();
+    std::vector<MenuNode>& tabs = sheetMenus;
+    tabs = buildMenus();
     tabs.erase(std::remove_if(tabs.begin(), tabs.end(), [](const MenuNode& n) { return n.children.empty(); }), tabs.end());
     {
         std::vector<MenuNode> app;
@@ -3420,6 +3449,8 @@ void App::drawSheet() {
         if (help != tabs.end()) { help->children.push_back(MenuNode::sep()); for (auto& a : app) help->children.push_back(a); }
         else tabs.push_back(MenuNode::sub("About", app));
     }
+    }
+    const std::vector<MenuNode>& tabs = sheetMenus;
     if (tabs.empty()) { ImGui::PopStyleColor(); ImGui::End(); ImGui::PopStyleVar(4); ImGui::PopStyleColor(); return; }
     sheetTab = std::clamp(sheetTab, 0, int(tabs.size()) - 1);
     // (a finger that has moved is scrolling, not choosing)
@@ -3496,6 +3527,7 @@ void App::drawSheet() {
         else if (!n.children.empty()) { if (row(n.label, n.enabled, 2)) { sheetPath.push_back(n.label); sheetLand = true; sheetLandOn.clear(); } }
         else if (row(n.label, n.enabled, n.checked ? 1 : 0) && n.action) {
             n.action();
+            sheetMenusAt = 0;                                        // (something's changed)
             // what opens a window of its own (a file to choose, a dialog) closes the panel
             if (!n.label.empty() && (n.label.back() == '.' || n.label.find("\xe2\x80\xa6") != std::string::npos)) openSheet(false);
             else if (kbPadUi() && (showAbout || showLicences || showRoms || showButtons || showCatalog || showType)) openSheet(false);
@@ -3505,8 +3537,17 @@ void App::drawSheet() {
     if (sheetLand && !sheetLandOn.empty()) sheetLandOn.clear();     // (that row has gone: the first, next frame)
     ImGui::PopStyleVar(3);
     // a finger drags the list
-    if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && ImGui::IsMouseDragging(0, fs * 0.4f)) ImGui::SetScrollY(ImGui::GetScrollY() - io.MouseDelta.y);
+    ImVec2 rowsAt = ImGui::GetWindowPos(), rowsSize = ImGui::GetWindowSize(), from = io.MouseClickedPos[0];
+    if (io.MouseDown[0] && sheetDrag > fs * 0.4f && from.x >= rowsAt.x && from.x < rowsAt.x + rowsSize.x && from.y >= rowsAt.y && from.y < rowsAt.y + rowsSize.y)
+        ImGui::SetScrollY(ImGui::GetScrollY() - io.MouseDelta.y);
+    // how far down it is, when there's more than fits
+    float rowsMax = ImGui::GetScrollMaxY(), rowsNow = ImGui::GetScrollY();
     ImGui::EndChild();
+    if (rowsMax > 1) {
+        float bh = std::max(fs * 1.5f, rowsSize.y * rowsSize.y / (rowsSize.y + rowsMax)), by = rowsAt.y + (rowsSize.y - bh) * std::min(1.0f, rowsNow / rowsMax);
+        float bx = rowsAt.x + rowsSize.x + fs * 0.35f;
+        dl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + fs * 0.25f, by + bh), dim, fs * 0.12f);
+    }
     ImGui::PopStyleColor();
     ImGui::End();
     ImGui::PopStyleVar(4);
@@ -4270,6 +4311,25 @@ void App::run() {
                     SDL_PushEvent(&e);
                 }
             }
+            if (const char* drag = SDL_getenv("KILOBYTE_DRAG")) {       // "x,y,x2,y2,frame,frames[/...]": a finger drags from there to there
+                for (const char* d = drag; d; d = strchr(d, '/') ? strchr(d, '/') + 1 : nullptr) {
+                    float x1, y1, x2, y2;
+                    int from, len;
+                    if (sscanf(d, "%f,%f,%f,%f,%d,%d", &x1, &y1, &x2, &y2, &from, &len) != 6 || test.frame < from || test.frame > from + len) continue;
+                    float k = float(test.frame - from) / float(len);
+                    SDL_Event e{};
+                    e.type = SDL_EVENT_MOUSE_MOTION; e.motion.which = SDL_TOUCH_MOUSEID; e.motion.windowID = SDL_GetWindowID(win);
+                    e.motion.x = x1 + (x2 - x1) * k; e.motion.y = y1 + (y2 - y1) * k;
+                    SDL_PushEvent(&e);
+                    if (test.frame != from && test.frame != from + len) continue;
+                    float x = e.motion.x, y = e.motion.y;
+                    e = SDL_Event{};
+                    e.type = test.frame == from ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+                    e.button.which = SDL_TOUCH_MOUSEID; e.button.windowID = SDL_GetWindowID(win);
+                    e.button.button = SDL_BUTTON_LEFT; e.button.down = test.frame == from; e.button.x = x; e.button.y = y;
+                    SDL_PushEvent(&e);
+                }
+            }
             if (test.frame == (SDL_getenv("KILOBYTE_MENU_AT") ? atoi(SDL_getenv("KILOBYTE_MENU_AT")) : 30) && !test.menu.empty()) {
                 if (SDL_getenv("KILOBYTE_MENUCHECK")) {      // tests: items with the same name in one menu
                     std::function<void(const std::vector<MenuNode>&, const std::string&)> check = [&](const std::vector<MenuNode>& level, const std::string& where) {
@@ -4346,6 +4406,14 @@ void App::run() {
         while (SDL_PollEvent(&e)) {
             if (touchUi() && sheetGesture(e)) continue;
             ImGui_ImplSDL3_ProcessEvent(&e);
+#ifdef KB_CONSOLE
+            // (where the finger is, whatever becomes of the mouse movement made from it)
+            if (e.type == SDL_EVENT_FINGER_MOTION && ImGui::GetIO().MouseDown[0] && SDL_GetTouchDeviceType(e.tfinger.touchID) == SDL_TOUCH_DEVICE_DIRECT) {
+                int fw = 0, fh = 0;
+                SDL_GetWindowSize(win, &fw, &fh);
+                ImGui::GetIO().AddMousePosEvent(e.tfinger.x * float(fw), e.tfinger.y * float(fh));
+            }
+#endif
             handleEvent(e);
         }
         for (auto& [purpose, path] : dialogs.take()) {

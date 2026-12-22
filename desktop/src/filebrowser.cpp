@@ -188,7 +188,8 @@ void draw() {
     }
     ImGui::PopStyleVar();
     fresh = false;
-    if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && ImGui::IsMouseDragging(0, fs * 0.4f))
+    ImVec2 at = ImGui::GetWindowPos(), size = ImGui::GetWindowSize(), from = ImGui::GetIO().MouseClickedPos[0];
+    if (from.x >= at.x && from.x < at.x + size.x && from.y >= at.y && from.y < at.y + size.y && ImGui::IsMouseDragging(0, fs * 0.4f))
         ImGui::SetScrollY(ImGui::GetScrollY() - io.MouseDelta.y);
     ImGui::EndChild();
     ImGui::End();
