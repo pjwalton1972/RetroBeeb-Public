@@ -48,7 +48,7 @@ jobs:
           cmake --build build -j "$(nproc)" -- -k
           mkdir -p out
           cp build/RetroBeeb.vpk out/
-          ls -la out build/Kilobyte build/RetroBeeb 2>/dev/null || ls -la out
+          ls -la out build/Kilobyte
           unzip -l out/RetroBeeb.vpk
       - uses: actions/upload-artifact@v4
         with:
@@ -59,7 +59,7 @@ jobs:
         # for finding where a crash was, from the Vita's own crash dump
         with:
           name: RetroBeeb-Vita-symbols
-          path: build/RetroBeeb
+          path: build/Kilobyte
           retention-days: 30
       - name: Onto the release
         if: inputs.release

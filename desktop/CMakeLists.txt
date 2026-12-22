@@ -319,6 +319,7 @@ else()
         if(V2 LESS 10)
             set(V2 "0${V2}")
         endif()
+        set_target_properties(Kilobyte PROPERTIES OUTPUT_NAME Kilobyte)     # (vita_create_self goes by the target's name)
         vita_create_self(eboot.bin Kilobyte)
         vita_create_vpk(${PRODUCT_NAME}.vpk RBEB00001 eboot.bin VERSION ${V1}.${V2} NAME ${PRODUCT_NAME}
             FILE ${DATA_DIR}/roms roms ${DATA_DIR}/licenses licenses ${DATA_DIR}/fonts fonts ${DATA_DIR}/discs discs
