@@ -298,8 +298,8 @@ void Bbc::powerOn() {
 void Bbc::reset() {
     cpu.quick = this;
     noteFitted();
-    served = drawnTo = cycles;
-    due = 0;
+    served = extrasServed = drawnTo = cycles;
+    dueNow();
     ttx.reset();
     fdc8271.reset();
     sysVia.reset(); userVia.reset();
@@ -332,7 +332,7 @@ void Bbc::reset() {
     cpu.rockwell = false;
     cpu.reset();
     cpu.exact = true;
-    service(); due = 0;
+    service(); dueNow();
 }
 
 int Bbc::swBank(int b) const {
@@ -403,7 +403,7 @@ int Bbc::getOption(int id) const {
 void Bbc::setKey(int key, bool down) {
     if (key == KEY_BREAK) {
         // BREAK resets the processor only; the MOS sees a "soft" reset.
-        if (!down) { due = 0; cpu.reset(); cpu.exact = true; service(); due = 0; }
+        if (!down) { dueNow(); cpu.reset(); cpu.exact = true; service(); dueNow(); }
         return;
     }
     if (key < 0 || key >= 0x80 || (key & 15) > (master ? 12 : 9)) return;
@@ -623,7 +623,7 @@ uint8_t Bbc::read(uint16_t a) {
     }
     if (slowDevice(a)) slowAccess();
     service();
-    due = 0;                                // (what the access did shows in the next cycle)
+    dueNow();                                // (what the access did shows in the next cycle)
     return memRead(a);
 }
 
@@ -635,7 +635,7 @@ void Bbc::write(uint16_t a, uint8_t v) {
     } else if (a >= 0xFC00 && a < 0xFF00) {
         if (slowDevice(a)) slowAccess();
         service();
-        due = 0;
+        dueNow();
     }
     memWrite(a, v);
 }
@@ -954,8 +954,12 @@ void Bbc::drawUpToNow() {
 void Bbc::service() {
     int n = int(cycles - served);
     if (n <= 0) return;
-    int halves = int((cycles >> 1) - (served >> 1)), eighths = int((cycles >> 3) - (served >> 3)), sixteenths = int((cycles >> 4) - (served >> 4));
+    int halves = int((cycles >> 1) - (served >> 1)), eighths = int((cycles >> 3) - (served >> 3)), eighths2 = 0, sixteenths = 0;
     served = cycles;
+    if (extras) {                           // (they may have been run further on, on their own)
+        eighths2 = int((cycles >> 3) - (extrasServed >> 3)); sixteenths = int((cycles >> 4) - (extrasServed >> 4));
+        extrasServed = cycles;
+    }
     if (halves) {
         sysVia.tick(halves);
         userVia.tick(halves);
@@ -979,21 +983,32 @@ void Bbc::service() {
     }
     if (nmi && !nmiLast) cpu.nmi();
     nmiLast = nmi;
-    cpu.irqLine = sysVia.irq() || userVia.irq() || aciaIrq();
-    if (extras) serviceExtras(eighths, sixteenths);
+    cpu.irqLine = chipsIrq = sysVia.irq() || userVia.irq() || aciaIrq();
+    if (extras) serviceExtras(eighths2, sixteenths);
 
     // the next cycle to do this in
     int odd = int(cycles & 1), chars = ((crtc[0] - hc) & 0xFF) + 1;             // (to the end of the scan line)
     int d = (ulaCtrl & 0x10) ? chars : chars * 2 - 1 + odd;
     d = std::min(d, std::min(sysVia.untilTimer(), userVia.untilTimer()) * 2 - odd);
-    if (extras) d = std::min(d, untilExtras());
     if (tapeDeckPlay && motor) d = std::min(d, tapeTimer);
     if (adcTime > 0) d = std::min(d, adcTime);
     if (rsTxTime > 0) d = std::min(d, rsTxTime);
     if (fdcTimer > 0) d = std::min(d, fdcTimer);
     if (motorOn && fdcPhase == 0) d = std::min(d, motorTimer);
     if (fast8271 || amxDx || amxDy || (serial.enabled && rs423())) d = 1;
-    due = cycles + uint64_t(std::max(1, d));
+    due = chipsDue = cycles + uint64_t(std::max(1, d));
+    if (extras) due = std::min(due, cycles + uint64_t(std::max(1, untilExtras())));
+}
+
+// `due` has come: often only for an add-on (a second processor wants to be
+// kept in step to the microsecond), and then the rest can be left alone.
+void Bbc::whenDue() {
+    if (cycles >= chipsDue) { service(); return; }
+    int eighths = int((cycles >> 3) - (extrasServed >> 3)), sixteenths = int((cycles >> 4) - (extrasServed >> 4));
+    extrasServed = cycles;
+    cpu.irqLine = chipsIrq;
+    serviceExtras(eighths, sixteenths);
+    due = std::min(chipsDue, cycles + uint64_t(std::max(1, untilExtras())));
 }
 
 // The add-ons go by spells of 8 cycles, or of 16: how many
@@ -1021,7 +1036,8 @@ void Bbc::serviceExtras(int eighths, int sixteenths) {
 // How long the add-ons can be left.
 int Bbc::untilExtras() const {
     int into8 = int(cycles & 7), into16 = int(cycles & 15), d = 1 << 20;
-    if (tubeOn || torchOn) d = 8 - into8;                   // (a processor of its own: in step to the microsecond)
+    if ((tubeOn && !tube.spinning()) || (torchOn && !torch.spinning())) d = 8 - into8;                   // (a processor of its own: in step to the microsecond)
+    else if (torchOn) d = (torch.untilTimer() + 7) / 8 * 8 - into8;
     if (ttx.fitted) d = std::min(d, std::max(1, (ttx.untilEvent() + 7) / 8) * 8 - into8);
     if (econetStation) d = std::min(d, adlc.interruptWaiting() ? 16 - into16 : std::max(1, (adlc.untilByte() + 15) / 16) * 16 - into16);
     return d;
@@ -1669,7 +1685,7 @@ int Bbc::runFrame(uint32_t* pixels, int16_t* audio, int maxSamples) {
     frameStartCycle = cycles;
     unmapPages();
     noteFitted();
-    due = 0;
+    dueNow();
     fb = pixels;                            // drawn straight into it, on black
     fbLines = H;
     redrawn = coloursReady = false;
@@ -1677,7 +1693,7 @@ int Bbc::runFrame(uint32_t* pixels, int16_t* audio, int maxSamples) {
     while (!frameDone && cycles - frameStartCycle < 2 * 40000) cpu.step();
     frameCount++;
     service();
-    due = 0;
+    dueNow();
     fb = nullptr;
     fbLines = 0;
     unmapPages();
@@ -1919,8 +1935,8 @@ bool Bbc::loadState(const uint8_t* data, size_t len) {
     cpu.A = r.u8(); cpu.X = r.u8(); cpu.Y = r.u8(); cpu.S = r.u8(); cpu.P = r.u8(); cpu.PC = r.u16();
     cpu.irqLine = r.u8(); cpu.nmiPending = r.u8(); cpu.jammed = r.u8();
     cycles = r.u32();
-    served = drawnTo = cycles;
-    due = 0;
+    served = extrasServed = drawnTo = cycles;
+    dueNow();
     r.bytes(ram, sizeof ram);
     romSel = r.u8(); dfsFitted = r.u8();
     sysVia.load(r); userVia.load(r);

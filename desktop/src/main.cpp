@@ -445,6 +445,7 @@ private:
     // drawn (see alongside): the picture being drawn is `front`.
     bool parallel = false, helperQuit = false;
     int framesRun = 0;
+    bool inStep = true;                 // pictures wait for the screen's refresh (see run)
     double frameNs = 0;                 // how long a frame of the computer takes, lately
     std::vector<uint32_t> front;
     SDL_Thread* helper = nullptr;
@@ -4327,17 +4328,19 @@ void App::logSpeed() {
     shownFrames++;
     static int late = 0;                    // pictures that came more than two of the screen's refreshes after the one before
     static double worst = 0;
-    if (!from) { from = now; speedFrames = 0; speedNs = 0; shownFrames = 0; late = 0; worst = 0; last = now; }
+    if (!from) { from = now; speedFrames = 0; speedNs = 0; shownFrames = 0; late = pauses = 0; worst = 0; last = now; }
     double gap = double(now - last) / 1e6;
+    static int pauses = 0;                  // ...and much more
     if (gap > 36) late++;
+    if (gap > 150) pauses++;
     worst = std::max(worst, gap);
     last = now;
     if (last - from < 10000000000ull) return;
     double s = double(now - from) / 1e9;
     char b[200];
     if (m && speedFrames) {
-        SDL_snprintf(b, sizeof b, "speed: %.0f%%, %.1f ms a frame; %.0f pictures a second, %d late (worst %.0f ms); model %s %d%s%s%s", speedFrames / s / m->frameRate() * 100,
-                     double(speedNs) / 1e6 / speedFrames, shownFrames / s, late, worst, prof->family, model, m->getOption(OPT_TELETEXT) > 0 ? ", teletext" : "", station() ? ", econet" : "", keyboardShown() ? ", keyboard" : "");
+        SDL_snprintf(b, sizeof b, "speed: %.0f%%, %.1f ms a frame; %.0f pictures a second, %d late, %d pauses (worst %.0f ms); model %s %d%s%s%s%s", speedFrames / s / m->frameRate() * 100,
+                     double(speedNs) / 1e6 / speedFrames, shownFrames / s, late, pauses, worst, prof->family, model, m->getOption(OPT_SECOND_PROCESSOR) > 0 ? ", second processor" : "", m->getOption(OPT_TELETEXT) > 0 ? ", teletext" : "", station() ? ", econet" : "", keyboardShown() ? ", keyboard" : "");
         kbStartLog(b);
     }
     from = 0;
@@ -4602,6 +4605,12 @@ void App::run() {
         SDL_RenderPresent(ren);
         if (parallel) {
             SDL_WaitSemaphore(helperDone);
+            // A computer that needs most of a refresh for a frame would often
+            // just miss the next one, and waste the wait for the one after:
+            // its pictures are shown as they're ready instead.
+            bool step = paused || !m || frameNs < (inStep ? 13e6 : 11e6);
+            if (step != inStep) { inStep = step; SDL_SetRenderVSync(ren, step ? 1 : 0); }
+            if (!inStep && !framesRun) SDL_Delay(2);
             if (!framesRun) std::swap(front, pixels);       // (none was due: that's still the latest)
         }
         if (int n = ImGui::GetFrameCount(); n == 1 || n == 60) kbStartLog(n == 1 ? "first picture shown" : "60 pictures shown");

@@ -15,6 +15,10 @@
 #include <mutex>
 #include <pthread.h>
 #endif
+#ifdef __vita__
+#include <psp2/kernel/processmgr.h>
+#include <psp2/kernel/threadmgr.h>
+#endif
 
 namespace background {
 #if defined(__SWITCH__) || defined(__vita__) || defined(KB_KEPT_THREADS)
@@ -49,6 +53,12 @@ inline bool run(std::function<void()> work) {
     pthread_attr_setstacksize(&a, 512 * 1024);
     int rc = pthread_create(&j.thread, &a, [](void* p) -> void* {
         Job* j = static_cast<Job*>(p);
+#ifdef __vita__
+        // The third processor: the first draws and the second has the computer,
+        // and a thread here isn't interrupted for another as important.
+        sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_USER_2);
+        sceKernelChangeThreadPriority(sceKernelGetThreadId(), 180);
+#endif
         j->work();
         j->work = nullptr;
         j->done = true;

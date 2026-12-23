@@ -45,6 +45,14 @@ static size_t header(char* p, size_t n, size_t c, void* out) {
     return n * c;
 }
 
+// Kept from one download to the next: a website's connection stays open for the
+// next page from it, and it's opening one that takes the time (the certificates'
+// list alone is a third of a second's work for a Vita).
+struct Fetcher {
+    CURL* c = curl_easy_init();
+    ~Fetcher() { if (c) curl_easy_cleanup(c); }
+};
+
 int kbFetch(const std::string& url, const std::string& path, const std::string& etag, std::string& newEtag) {
     newEtag.clear();
     fetchError.clear();
@@ -54,7 +62,9 @@ int kbFetch(const std::string& url, const std::string& path, const std::string& 
     if (!f) return 0;
     long status = 0;
     CURLcode rc = CURLE_FAILED_INIT;
-    if (CURL* c = curl_easy_init()) {
+    static thread_local Fetcher fetcher;
+    if (CURL* c = fetcher.c) {
+        curl_easy_reset(c);
         curl_slist* h = nullptr;
         if (!etag.empty()) h = curl_slist_append(h, ("If-None-Match: " + etag).c_str());
         curl_easy_setopt(c, CURLOPT_URL, url.c_str());
@@ -76,8 +86,8 @@ int kbFetch(const std::string& url, const std::string& path, const std::string& 
         if (h) curl_easy_setopt(c, CURLOPT_HTTPHEADER, h);
         rc = curl_easy_perform(c);
         curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &status);
+        curl_easy_reset(c);
         curl_slist_free_all(h);
-        curl_easy_cleanup(c);
     }
     if (fclose(f) != 0) rc = CURLE_WRITE_ERROR;
     if (rc != CURLE_OK || status != 200) {

@@ -127,6 +127,10 @@ private:
     void noteFitted();
     uint64_t served = 0, drawnTo = 0;       // cycles: chips run up to, picture drawn up to (see service)
     void service();
+    uint64_t chipsDue = 0, extrasServed = 0;    // the same for the computer's own chips, and the add-ons
+    bool chipsIrq = false;
+    void whenDue();
+    void dueNow() { due = chipsDue = 0; }
     void serviceExtras(int eighths, int sixteenths);
     int untilExtras() const;
     int netLag = 0;
@@ -266,7 +270,7 @@ private:
     uint8_t sheilaRead(uint16_t a);
     void sheilaWrite(uint16_t a, uint8_t v);
     static bool slowDevice(uint16_t a);
-    void clock() { if (++cycles >= due) service(); }
+    void clock() { if (++cycles >= due) whenDue(); }
     void slowAccess();
 
     // system VIA: slow data bus, IC32 latch, keyboard
