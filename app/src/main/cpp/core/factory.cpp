@@ -20,6 +20,7 @@
 #include "machines/amiga/amiga.h"
 #include "machines/msx/msx.h"
 #include "machines/atom/atom.h"
+#include "machines/acornsys/acornsys.h"
 #include "machines/plus4/plus4.h"
 #include "machines/c128/c128.h"
 #include "machines/victor9k/victor9k.h"
@@ -75,6 +76,7 @@ Machine* createMachine(int id, const std::vector<uint8_t>& r) {
         case MACHINE_MAC: m = new Mac(r.data(), r.size()); break;
         case MACHINE_AMIGA: m = new Amiga(r.data(), r.size()); break;
         case MACHINE_MSX: m = new Msx(r.data(), r.size()); break;
+        case MACHINE_ACORNSYS: m = new AcornSystem(r.data(), r.size()); break;
         case MACHINE_ATOM: m = new Atom(r.data(), r.size()); break;
         case MACHINE_PLUS4: m = new Plus4(r.data(), r.size()); break;
         case MACHINE_C128: m = new C128(r.data(), r.size()); break;

@@ -4401,84 +4401,72 @@ static const float layout54_heights[] = {0.0f};
 static const GenLayout layout54 = {"Acorn Atom", layout54_keys, 5, layout54_heights, false, false, {0xFFE3DCC8u, 0xFF1E1D1Bu, 0xFFF4F1EAu, 0xFF1E1D1Bu, 0xFFF4F1EAu, 0xFFB3261Eu, 0xFFFFFFFFu, 0xFFE7C35Au, 0xFFF4F1EAu, "Acorn ", 0xFF1E1D1Bu, "Atom", 0xFFB3261Eu, false}};
 
 static const GenKeyDef layout55_keys[] = {
-    {0, "", -1000, "", "", 1.0f, false, -1, 0},
-    {0, "F1/F4", 4, "", "", 1.75f, false, -1, 2},
-    {0, "", -1000, "", "", 0.25f, false, -1, 0},
-    {0, "F2/F5", 5, "", "", 1.75f, false, -1, 2},
-    {0, "", -1000, "", "", 0.25f, false, -1, 0},
-    {0, "F3/F6", 6, "", "", 1.75f, false, -1, 2},
-    {0, "", -1000, "", "", 0.25f, false, -1, 0},
-    {0, "HELP/F7", 3, "", "", 1.75f, false, -1, 2},
-    {0, "", -1000, "", "", 6.25f, false, -1, 0},
-    {0, "RESET", 128, "", "", 1.0f, false, -1, 2},
-    {1, "Esc", 52, "", "", 1.0f, false, -1, 1},
-    {1, "1", 56, "", "!", 1.0f, false, -1, 0},
-    {1, "2", 59, "", "\"", 1.0f, false, -1, 0},
-    {1, "3", 8, "", "#", 1.0f, false, -1, 0},
-    {1, "4", 11, "", "$", 1.0f, false, -1, 0},
-    {1, "5", 16, "", "%", 1.0f, false, -1, 0},
-    {1, "6", 19, "", "&", 1.0f, false, -1, 0},
-    {1, "7", 24, "", "'", 1.0f, false, -1, 0},
-    {1, "8", 27, "", "(", 1.0f, false, -1, 0},
-    {1, "9", 32, "", ")", 1.0f, false, -1, 0},
-    {1, "Ø", 35, "", "↑", 1.0f, false, -1, 0},
-    {1, "+", 54, "", "", 1.0f, false, -1, 0},
-    {1, "-", 46, "", "", 1.0f, false, -1, 0},
-    {1, "=", 53, "", "", 1.0f, false, -1, 0},
-    {1, "Clear\nHome", 57, "", "", 1.0f, false, -1, 1},
-    {1, "Inst\nDel", 0, "", "", 1.0f, false, -1, 1},
-    {2, "Control", 58, "", "", 1.5f, true, -1, 1},
-    {2, "Q", 62, "", "", 1.0f, false, -1, 0},
-    {2, "W", 9, "", "", 1.0f, false, -1, 0},
-    {2, "E", 14, "", "", 1.0f, false, -1, 0},
-    {2, "R", 17, "", "", 1.0f, false, -1, 0},
-    {2, "T", 22, "", "", 1.0f, false, -1, 0},
-    {2, "Y", 25, "", "", 1.0f, false, -1, 0},
-    {2, "U", 30, "", "", 1.0f, false, -1, 0},
-    {2, "I", 33, "", "", 1.0f, false, -1, 0},
-    {2, "O", 38, "", "", 1.0f, false, -1, 0},
-    {2, "P", 41, "", "", 1.0f, false, -1, 0},
-    {2, "@", 7, "", "", 1.0f, false, -1, 0},
-    {2, "£", 2, "", "", 1.0f, false, -1, 0},
-    {2, "*", 49, "", "", 1.0f, false, -1, 0},
-    {2, "Control", 58, "", "", 1.5f, true, -1, 1},
-    {3, "Run\nStop", 63, "", "", 1.0f, false, -1, 1},
-    {3, "Shift\nLock", 15, "", "", 1.0f, true, -1, 1},
-    {3, "A", 10, "", "", 1.0f, false, -1, 0},
-    {3, "S", 13, "", "", 1.0f, false, -1, 0},
-    {3, "D", 18, "", "", 1.0f, false, -1, 0},
-    {3, "F", 21, "", "", 1.0f, false, -1, 0},
-    {3, "G", 26, "", "", 1.0f, false, -1, 0},
-    {3, "H", 29, "", "", 1.0f, false, -1, 0},
-    {3, "J", 34, "", "", 1.0f, false, -1, 0},
-    {3, "K", 37, "", "", 1.0f, false, -1, 0},
-    {3, "L", 42, "", "", 1.0f, false, -1, 0},
-    {3, ":", 45, "", "[", 1.0f, false, -1, 0},
-    {3, ";", 50, "", "]", 1.0f, false, -1, 0},
-    {3, "Return", 1, "", "", 2.0f, false, -1, 1},
-    {3, "↑", 43, "", "", 1.0f, false, -1, 1},
-    {4, "C=", 61, "", "", 1.0f, true, -1, 1},
-    {4, "Shift", 15, "", "", 1.5f, true, -1, 1},
-    {4, "Z", 12, "", "", 1.0f, false, -1, 0},
-    {4, "X", 23, "", "", 1.0f, false, -1, 0},
-    {4, "C", 20, "", "", 1.0f, false, -1, 0},
-    {4, "V", 31, "", "", 1.0f, false, -1, 0},
-    {4, "B", 28, "", "", 1.0f, false, -1, 0},
-    {4, "N", 39, "", "", 1.0f, false, -1, 0},
-    {4, "M", 36, "", "", 1.0f, false, -1, 0},
-    {4, ",", 47, "", "<", 1.0f, false, -1, 0},
-    {4, ".", 44, "", ">", 1.0f, false, -1, 0},
-    {4, "/", 55, "", "?", 1.0f, false, -1, 0},
-    {4, "Shift", 15, "", "", 1.5f, true, -1, 1},
-    {4, "←", 48, "", "", 1.0f, false, -1, 1},
-    {4, "→", 51, "", "", 1.0f, false, -1, 1},
-    {5, "", -1000, "", "", 3.5f, false, -1, 0},
-    {5, "", 60, "", "", 8.8f, false, -1, 0},
-    {5, "", -1000, "", "", 2.7f, false, -1, 0},
-    {5, "↓", 40, "", "", 1.0f, false, -1, 1},
+    {0, "ESC", 27, "", "", 1.2f, false, -1, 1},
+    {0, "1", 49, "", "!", 1.0f, false, -1, 0},
+    {0, "2", 50, "", "\"", 1.0f, false, -1, 0},
+    {0, "3", 51, "", "#", 1.0f, false, -1, 0},
+    {0, "4", 52, "", "$", 1.0f, false, -1, 0},
+    {0, "5", 53, "", "%", 1.0f, false, -1, 0},
+    {0, "6", 54, "", "&", 1.0f, false, -1, 0},
+    {0, "7", 55, "", "'", 1.0f, false, -1, 0},
+    {0, "8", 56, "", "(", 1.0f, false, -1, 0},
+    {0, "9", 57, "", ")", 1.0f, false, -1, 0},
+    {0, "0", 48, "", "", 1.0f, false, -1, 0},
+    {0, "-", 45, "", "=", 1.0f, false, -1, 0},
+    {0, ":", 58, "", "*", 1.0f, false, -1, 0},
+    {0, "^", 94, "", "~", 1.0f, false, -1, 0},
+    {0, "BREAK", 128, "", "", 1.2f, false, -1, 2},
+    {1, "TAB", 9, "", "", 1.4f, false, -1, 1},
+    {1, "Q", 81, "", "", 1.0f, false, -1, 0},
+    {1, "W", 87, "", "", 1.0f, false, -1, 0},
+    {1, "E", 69, "", "", 1.0f, false, -1, 0},
+    {1, "R", 82, "", "", 1.0f, false, -1, 0},
+    {1, "T", 84, "", "", 1.0f, false, -1, 0},
+    {1, "Y", 89, "", "", 1.0f, false, -1, 0},
+    {1, "U", 85, "", "", 1.0f, false, -1, 0},
+    {1, "I", 73, "", "", 1.0f, false, -1, 0},
+    {1, "O", 79, "", "", 1.0f, false, -1, 0},
+    {1, "P", 80, "", "", 1.0f, false, -1, 0},
+    {1, "@", 64, "", "", 1.0f, false, -1, 0},
+    {1, "\\", 92, "", "|", 1.0f, false, -1, 0},
+    {1, "DELETE", 127, "", "", 1.4f, false, -1, 1},
+    {2, "CTRL", 225, "", "", 1.7f, true, -1, 1},
+    {2, "A", 65, "", "", 1.0f, false, -1, 0},
+    {2, "S", 83, "", "", 1.0f, false, -1, 0},
+    {2, "D", 68, "", "", 1.0f, false, -1, 0},
+    {2, "F", 70, "", "", 1.0f, false, -1, 0},
+    {2, "G", 71, "", "", 1.0f, false, -1, 0},
+    {2, "H", 72, "", "", 1.0f, false, -1, 0},
+    {2, "J", 74, "", "", 1.0f, false, -1, 0},
+    {2, "K", 75, "", "", 1.0f, false, -1, 0},
+    {2, "L", 76, "", "", 1.0f, false, -1, 0},
+    {2, ";", 59, "", "+", 1.0f, false, -1, 0},
+    {2, "[", 91, "", "", 1.0f, false, -1, 0},
+    {2, "]", 93, "", "", 1.0f, false, -1, 0},
+    {2, "RETURN", 13, "", "", 1.8f, false, -1, 1},
+    {3, "SHIFT", 224, "", "", 2.0f, true, -1, 1},
+    {3, "Z", 90, "", "", 1.0f, false, -1, 0},
+    {3, "X", 88, "", "", 1.0f, false, -1, 0},
+    {3, "C", 67, "", "", 1.0f, false, -1, 0},
+    {3, "V", 86, "", "", 1.0f, false, -1, 0},
+    {3, "B", 66, "", "", 1.0f, false, -1, 0},
+    {3, "N", 78, "", "", 1.0f, false, -1, 0},
+    {3, "M", 77, "", "", 1.0f, false, -1, 0},
+    {3, ",", 44, "", "<", 1.0f, false, -1, 0},
+    {3, ".", 46, "", ">", 1.0f, false, -1, 0},
+    {3, "/", 47, "", "?", 1.0f, false, -1, 0},
+    {3, "SHIFT", 224, "", "", 1.6f, true, -1, 1},
+    {3, "▲", 215, "", "", 1.0f, false, -1, 1},
+    {3, "COPY", 209, "", "", 1.2f, false, -1, 1},
+    {4, "CAPS", 226, "", "", 1.4f, false, -1, 1},
+    {4, "RPT", 227, "", "", 1.2f, true, -1, 1},
+    {4, "", 32, "", "", 8.0f, false, -1, 0},
+    {4, "◀", 193, "", "", 1.0f, false, -1, 1},
+    {4, "▼", 218, "", "", 1.0f, false, -1, 1},
+    {4, "▶", 211, "", "", 1.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout55_heights[] = {0.0f};
-static const GenLayout layout55 = {"Commodore Plus/4", layout55_keys, 6, layout55_heights, false, false, {0xFF1E1E20u, 0xFFE6E4DEu, 0xFF1C1C1Eu, 0xFFE6E4DEu, 0xFF1C1C1Eu, 0xFF8F8F8Du, 0xFF1C1C1Eu, 0xFF55565Au, 0xFF2A2A2Cu, "commodore ", 0xFFE4E4E4u, "plus/4", 0xFFE4E4E4u, false}};
+static const GenLayout layout55 = {"Acorn System", layout55_keys, 5, layout55_heights, false, false, {0xFFE3DCC8u, 0xFF1E1D1Bu, 0xFFF4F1EAu, 0xFF1E1D1Bu, 0xFFF4F1EAu, 0xFFB3261Eu, 0xFFFFFFFFu, 0xFFE7C35Au, 0xFFF4F1EAu, "Acorn ", 0xFF1E1D1Bu, "System", 0xFFB3261Eu, false}};
 
 static const GenKeyDef layout56_keys[] = {
     {0, "", -1000, "", "", 1.0f, false, -1, 0},
@@ -4558,9 +4546,89 @@ static const GenKeyDef layout56_keys[] = {
     {5, "↓", 40, "", "", 1.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout56_heights[] = {0.0f};
-static const GenLayout layout56 = {"Commodore 16", layout56_keys, 6, layout56_heights, false, false, {0xFF151517u, 0xFF2A2A2Cu, 0xFFF2F2F2u, 0xFF2A2A2Cu, 0xFFF2F2F2u, 0xFF8F8F8Du, 0xFF1C1C1Eu, 0xFF55565Au, 0xFFCFCFD2u, "commodore ", 0xFFE4E4E4u, "16", 0xFFE4E4E4u, false}};
+static const GenLayout layout56 = {"Commodore Plus/4", layout56_keys, 6, layout56_heights, false, false, {0xFF1E1E20u, 0xFFE6E4DEu, 0xFF1C1C1Eu, 0xFFE6E4DEu, 0xFF1C1C1Eu, 0xFF8F8F8Du, 0xFF1C1C1Eu, 0xFF55565Au, 0xFF2A2A2Cu, "commodore ", 0xFFE4E4E4u, "plus/4", 0xFFE4E4E4u, false}};
 
 static const GenKeyDef layout57_keys[] = {
+    {0, "", -1000, "", "", 1.0f, false, -1, 0},
+    {0, "F1/F4", 4, "", "", 1.75f, false, -1, 2},
+    {0, "", -1000, "", "", 0.25f, false, -1, 0},
+    {0, "F2/F5", 5, "", "", 1.75f, false, -1, 2},
+    {0, "", -1000, "", "", 0.25f, false, -1, 0},
+    {0, "F3/F6", 6, "", "", 1.75f, false, -1, 2},
+    {0, "", -1000, "", "", 0.25f, false, -1, 0},
+    {0, "HELP/F7", 3, "", "", 1.75f, false, -1, 2},
+    {0, "", -1000, "", "", 6.25f, false, -1, 0},
+    {0, "RESET", 128, "", "", 1.0f, false, -1, 2},
+    {1, "Esc", 52, "", "", 1.0f, false, -1, 1},
+    {1, "1", 56, "", "!", 1.0f, false, -1, 0},
+    {1, "2", 59, "", "\"", 1.0f, false, -1, 0},
+    {1, "3", 8, "", "#", 1.0f, false, -1, 0},
+    {1, "4", 11, "", "$", 1.0f, false, -1, 0},
+    {1, "5", 16, "", "%", 1.0f, false, -1, 0},
+    {1, "6", 19, "", "&", 1.0f, false, -1, 0},
+    {1, "7", 24, "", "'", 1.0f, false, -1, 0},
+    {1, "8", 27, "", "(", 1.0f, false, -1, 0},
+    {1, "9", 32, "", ")", 1.0f, false, -1, 0},
+    {1, "Ø", 35, "", "↑", 1.0f, false, -1, 0},
+    {1, "+", 54, "", "", 1.0f, false, -1, 0},
+    {1, "-", 46, "", "", 1.0f, false, -1, 0},
+    {1, "=", 53, "", "", 1.0f, false, -1, 0},
+    {1, "Clear\nHome", 57, "", "", 1.0f, false, -1, 1},
+    {1, "Inst\nDel", 0, "", "", 1.0f, false, -1, 1},
+    {2, "Control", 58, "", "", 1.5f, true, -1, 1},
+    {2, "Q", 62, "", "", 1.0f, false, -1, 0},
+    {2, "W", 9, "", "", 1.0f, false, -1, 0},
+    {2, "E", 14, "", "", 1.0f, false, -1, 0},
+    {2, "R", 17, "", "", 1.0f, false, -1, 0},
+    {2, "T", 22, "", "", 1.0f, false, -1, 0},
+    {2, "Y", 25, "", "", 1.0f, false, -1, 0},
+    {2, "U", 30, "", "", 1.0f, false, -1, 0},
+    {2, "I", 33, "", "", 1.0f, false, -1, 0},
+    {2, "O", 38, "", "", 1.0f, false, -1, 0},
+    {2, "P", 41, "", "", 1.0f, false, -1, 0},
+    {2, "@", 7, "", "", 1.0f, false, -1, 0},
+    {2, "£", 2, "", "", 1.0f, false, -1, 0},
+    {2, "*", 49, "", "", 1.0f, false, -1, 0},
+    {2, "Control", 58, "", "", 1.5f, true, -1, 1},
+    {3, "Run\nStop", 63, "", "", 1.0f, false, -1, 1},
+    {3, "Shift\nLock", 15, "", "", 1.0f, true, -1, 1},
+    {3, "A", 10, "", "", 1.0f, false, -1, 0},
+    {3, "S", 13, "", "", 1.0f, false, -1, 0},
+    {3, "D", 18, "", "", 1.0f, false, -1, 0},
+    {3, "F", 21, "", "", 1.0f, false, -1, 0},
+    {3, "G", 26, "", "", 1.0f, false, -1, 0},
+    {3, "H", 29, "", "", 1.0f, false, -1, 0},
+    {3, "J", 34, "", "", 1.0f, false, -1, 0},
+    {3, "K", 37, "", "", 1.0f, false, -1, 0},
+    {3, "L", 42, "", "", 1.0f, false, -1, 0},
+    {3, ":", 45, "", "[", 1.0f, false, -1, 0},
+    {3, ";", 50, "", "]", 1.0f, false, -1, 0},
+    {3, "Return", 1, "", "", 2.0f, false, -1, 1},
+    {3, "↑", 43, "", "", 1.0f, false, -1, 1},
+    {4, "C=", 61, "", "", 1.0f, true, -1, 1},
+    {4, "Shift", 15, "", "", 1.5f, true, -1, 1},
+    {4, "Z", 12, "", "", 1.0f, false, -1, 0},
+    {4, "X", 23, "", "", 1.0f, false, -1, 0},
+    {4, "C", 20, "", "", 1.0f, false, -1, 0},
+    {4, "V", 31, "", "", 1.0f, false, -1, 0},
+    {4, "B", 28, "", "", 1.0f, false, -1, 0},
+    {4, "N", 39, "", "", 1.0f, false, -1, 0},
+    {4, "M", 36, "", "", 1.0f, false, -1, 0},
+    {4, ",", 47, "", "<", 1.0f, false, -1, 0},
+    {4, ".", 44, "", ">", 1.0f, false, -1, 0},
+    {4, "/", 55, "", "?", 1.0f, false, -1, 0},
+    {4, "Shift", 15, "", "", 1.5f, true, -1, 1},
+    {4, "←", 48, "", "", 1.0f, false, -1, 1},
+    {4, "→", 51, "", "", 1.0f, false, -1, 1},
+    {5, "", -1000, "", "", 3.5f, false, -1, 0},
+    {5, "", 60, "", "", 8.8f, false, -1, 0},
+    {5, "", -1000, "", "", 2.7f, false, -1, 0},
+    {5, "↓", 40, "", "", 1.0f, false, -1, 1},
+    {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
+static const float layout57_heights[] = {0.0f};
+static const GenLayout layout57 = {"Commodore 16", layout57_keys, 6, layout57_heights, false, false, {0xFF151517u, 0xFF2A2A2Cu, 0xFFF2F2F2u, 0xFF2A2A2Cu, 0xFFF2F2F2u, 0xFF8F8F8Du, 0xFF1C1C1Eu, 0xFF55565Au, 0xFFCFCFD2u, "commodore ", 0xFFE4E4E4u, "16", 0xFFE4E4E4u, false}};
+
+static const GenKeyDef layout58_keys[] = {
     {0, "ESC", 80, "", "", 1.0f, false, -1, 2},
     {0, "TAB", 75, "", "", 1.0f, false, -1, 2},
     {0, "ALT", 88, "", "", 1.0f, false, -1, 2},
@@ -4661,10 +4729,10 @@ static const GenKeyDef layout57_keys[] = {
     {6, "F2", 4, "", "", 1.0f, false, 15, 2},
     {6, "F4", 5, "", "", 1.0f, false, 15, 2},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout57_heights[] = {0.0f};
-static const GenLayout layout57 = {"Commodore 128", layout57_keys, 7, layout57_heights, false, false, {0xFFD8D2C2u, 0xFF4A4540u, 0xFFF2EEE6u, 0xFF4A4540u, 0xFFF2EEE6u, 0xFFB9B3A6u, 0xFF2E2A26u, 0xFFD9CFBDu, 0xFFF2EEE6u, "commodore ", 0xFF2E2A26u, "128", 0xFF2B4D9Cu, false}};
+static const float layout58_heights[] = {0.0f};
+static const GenLayout layout58 = {"Commodore 128", layout58_keys, 7, layout58_heights, false, false, {0xFFD8D2C2u, 0xFF4A4540u, 0xFFF2EEE6u, 0xFF4A4540u, 0xFFF2EEE6u, 0xFFB9B3A6u, 0xFF2E2A26u, 0xFFD9CFBDu, 0xFFF2EEE6u, "commodore ", 0xFF2E2A26u, "128", 0xFF2B4D9Cu, false}};
 
-static const GenKeyDef layout58_keys[] = {
+static const GenKeyDef layout59_keys[] = {
     {0, "1", 100, "", "", 1.0f, false, -1, 2},
     {0, "2", 99, "", "", 1.0f, false, -1, 2},
     {0, "3", 98, "", "", 1.0f, false, -1, 2},
@@ -4770,10 +4838,10 @@ static const GenKeyDef layout58_keys[] = {
     {5, "↓", 63, "", "", 1.0f, false, -1, 1},
     {5, "→", 92, "", "", 1.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout58_heights[] = {0.0f};
-static const GenLayout layout58 = {"Victor 9000", layout58_keys, 6, layout58_heights, false, false, {0xFFD8D0BCu, 0xFFF1ECDFu, 0xFF2A2724u, 0xFF8C8170u, 0xFFF6F2EAu, 0xFF6C6355u, 0xFFF6F2EAu, 0xFF5A554Eu, 0xFF5A554Eu, "victor ", 0xFF2A2724u, "9000", 0xFF8C1C1Cu, false}};
+static const float layout59_heights[] = {0.0f};
+static const GenLayout layout59 = {"Victor 9000", layout59_keys, 6, layout59_heights, false, false, {0xFFD8D0BCu, 0xFFF1ECDFu, 0xFF2A2724u, 0xFF8C8170u, 0xFFF6F2EAu, 0xFF6C6355u, 0xFFF6F2EAu, 0xFF5A554Eu, 0xFF5A554Eu, "victor ", 0xFF2A2724u, "9000", 0xFF8C1C1Cu, false}};
 
-static const GenKeyDef layout59_keys[] = {
+static const GenKeyDef layout60_keys[] = {
     {0, "ESC", 61, "", "", 1.0f, false, -1, 2},
     {0, "F1", 57, "", "", 1.0f, false, -1, 2},
     {0, "F2", 58, "", "", 1.0f, false, -1, 2},
@@ -4842,10 +4910,10 @@ static const GenKeyDef layout59_keys[] = {
     {5, "", 55, "", "", 9.0f, false, -1, 0},
     {5, "", -1000, "", "", 2.5f, false, -1, 0},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout59_heights[] = {0.0f};
-static const GenLayout layout59 = {"LOBO MAX-80", layout59_keys, 6, layout59_heights, false, false, {0xFFD9D3C4u, 0xFF2E2D2Bu, 0xFFF2EFE6u, 0xFF5E5B55u, 0xFFF2EFE6u, 0xFF8A3A2Au, 0xFFF6F2EAu, 0xFF5A554Eu, 0xFF5A554Eu, "LOBO ", 0xFF2A2724u, "MAX-80", 0xFF8A3A2Au, false}};
+static const float layout60_heights[] = {0.0f};
+static const GenLayout layout60 = {"LOBO MAX-80", layout60_keys, 6, layout60_heights, false, false, {0xFFD9D3C4u, 0xFF2E2D2Bu, 0xFFF2EFE6u, 0xFF5E5B55u, 0xFFF2EFE6u, 0xFF8A3A2Au, 0xFFF6F2EAu, 0xFF5A554Eu, 0xFF5A554Eu, "LOBO ", 0xFF2A2724u, "MAX-80", 0xFF8A3A2Au, false}};
 
-static const GenKeyDef layout60_keys[] = {
+static const GenKeyDef layout61_keys[] = {
     {0, "", -1000, "", "", 3.0f, false, -1, 0},
     {0, "", -1002, "", "", 9.0f, false, -1, 0},
     {0, "", -1000, "", "", 3.0f, false, -1, 0},
@@ -4920,10 +4988,10 @@ static const GenKeyDef layout60_keys[] = {
     {6, "→", 93, "", "", 1.0f, false, -1, 0},
     {6, "DEL", 66, "", "", 1.5f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout60_heights[] = {1.5f, 1.2f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f};
-static const GenLayout layout60 = {"Apricot PC", layout60_keys, 7, layout60_heights, false, true, {0xFFDEDCC6u, 0xFFEDEBDDu, 0xFF34352Fu, 0xFFE4E2D2u, 0xFF34352Fu, 0xFF59606Bu, 0xFFE6E8ECu, 0xFF55564Fu, 0xFF55564Fu, "apricot", 0xFF5D72A6u, "", 0xFF5D72A6u, false}};
+static const float layout61_heights[] = {1.5f, 1.2f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f};
+static const GenLayout layout61 = {"Apricot PC", layout61_keys, 7, layout61_heights, false, true, {0xFFDEDCC6u, 0xFFEDEBDDu, 0xFF34352Fu, 0xFFE4E2D2u, 0xFF34352Fu, 0xFF59606Bu, 0xFFE6E8ECu, 0xFF55564Fu, 0xFF55564Fu, "apricot", 0xFF5D72A6u, "", 0xFF5D72A6u, false}};
 
-static const GenKeyDef layout61_keys[] = {
+static const GenKeyDef layout62_keys[] = {
     {0, "", -1000, "", "", 8.6f, false, -1, 0},
     {0, "", -1002, "", "", 11.2f, false, -1, 0},
     {1, "HELP", 1, "", "", 1.0f, false, -1, 2},
@@ -5036,10 +5104,10 @@ static const GenKeyDef layout61_keys[] = {
     {6, ".", 95, "", "", 1.0f, false, -1, 0},
     {6, "ENTER", 96, "", "", 1.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout61_heights[] = {0.0f};
-static const GenLayout layout61 = {"Apricot PC", layout61_keys, 7, layout61_heights, false, true, {0xFFDEDCC6u, 0xFFEDEBDDu, 0xFF34352Fu, 0xFFE4E2D2u, 0xFF34352Fu, 0xFF59606Bu, 0xFFE6E8ECu, 0xFF55564Fu, 0xFF55564Fu, "apricot", 0xFF5D72A6u, "", 0xFF5D72A6u, false}};
+static const float layout62_heights[] = {0.0f};
+static const GenLayout layout62 = {"Apricot PC", layout62_keys, 7, layout62_heights, false, true, {0xFFDEDCC6u, 0xFFEDEBDDu, 0xFF34352Fu, 0xFFE4E2D2u, 0xFF34352Fu, 0xFF59606Bu, 0xFFE6E8ECu, 0xFF55564Fu, 0xFF55564Fu, "apricot", 0xFF5D72A6u, "", 0xFF5D72A6u, false}};
 
-static const GenKeyDef layout62_keys[] = {
+static const GenKeyDef layout63_keys[] = {
     {0, "ESC", 27, "", "", 1.5f, false, -1, 2},
     {0, "", -1000, "", "", 0.5f, false, -1, 0},
     {0, "PF1", 288, "", "", 1.0f, false, -1, 2},
@@ -5114,10 +5182,10 @@ static const GenKeyDef layout62_keys[] = {
     {5, "LINE FEED", 10, "", "", 1.5f, false, -1, 1},
     {5, "", -1000, "", "", 1.5f, false, -1, 0},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout62_heights[] = {0.0f};
-static const GenLayout layout62 = {"Plexus P/20", layout62_keys, 6, layout62_heights, false, false, {0xFFCFC7B3u, 0xFFEDE7D8u, 0xFF2A2622u, 0xFF8A8072u, 0xFFF7F3EAu, 0xFF5C544Bu, 0xFFF7F3EAu, 0xFF5A554Eu, 0xFF5A554Eu, "PLEXUS ", 0xFF2A2622u, "P/20", 0xFF9C3B26u, false}};
+static const float layout63_heights[] = {0.0f};
+static const GenLayout layout63 = {"Plexus P/20", layout63_keys, 6, layout63_heights, false, false, {0xFFCFC7B3u, 0xFFEDE7D8u, 0xFF2A2622u, 0xFF8A8072u, 0xFFF7F3EAu, 0xFF5C544Bu, 0xFFF7F3EAu, 0xFF5A554Eu, 0xFF5A554Eu, "PLEXUS ", 0xFF2A2622u, "P/20", 0xFF9C3B26u, false}};
 
-static const GenKeyDef layout63_keys[] = {
+static const GenKeyDef layout64_keys[] = {
     {0, "Esc", 0, "", "", 1.5f, false, -1, 1},
     {0, "", -1000, "", "", 0.5f, false, -1, 0},
     {0, "F1", 1, "", "", 1.0f, false, -1, 2},
@@ -5215,10 +5283,10 @@ static const GenKeyDef layout63_keys[] = {
     {5, "Ctrl", 97, "", "", 1.5f, true, -1, 1},
     {5, "", -1000, "", "", 4.25f, false, -1, 0},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout63_heights[] = {0.0f};
-static const GenLayout layout63 = {"Acorn A3000", layout63_keys, 6, layout63_heights, false, false, {0xFFE4DFD0u, 0xFFF1EDE2u, 0xFF2B2926u, 0xFFA9A397u, 0xFF1E1C1Au, 0xFFC2412Fu, 0xFFFFF6EEu, 0xFF5A554Eu, 0xFF5A554Eu, "Acorn ", 0xFF2B2926u, "A3000", 0xFFC2412Fu, false}};
+static const float layout64_heights[] = {0.0f};
+static const GenLayout layout64 = {"Acorn A3000", layout64_keys, 6, layout64_heights, false, false, {0xFFE4DFD0u, 0xFFF1EDE2u, 0xFF2B2926u, 0xFFA9A397u, 0xFF1E1C1Au, 0xFFC2412Fu, 0xFFFFF6EEu, 0xFF5A554Eu, 0xFF5A554Eu, "Acorn ", 0xFF2B2926u, "A3000", 0xFFC2412Fu, false}};
 
-static const GenKeyDef layout64_keys[] = {
+static const GenKeyDef layout65_keys[] = {
     {0, "esc", 53, "", "", 1.0f, false, -1, 1},
     {0, "1", 18, "", "!", 1.0f, false, -1, 0},
     {0, "2", 19, "", "@", 1.0f, false, -1, 0},
@@ -5307,10 +5375,10 @@ static const GenKeyDef layout64_keys[] = {
     {4, ".", 65, "", "", 1.0f, false, -1, 0},
     {4, "enter", 76, "", "", 2.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout64_heights[] = {0.0f};
-static const GenLayout layout64 = {"Apple IIGS", layout64_keys, 5, layout64_heights, false, false, {0xFFD6D3CBu, 0xFFECEAE3u, 0xFF2B2A27u, 0xFFB9B5ACu, 0xFF22211Fu, 0xFFB9B5ACu, 0xFF22211Fu, 0xFF5C5850u, 0xFF5C5850u, "Apple ", 0xFF2B2A27u, "IIGS", 0xFF5E8F3Au, false}};
+static const float layout65_heights[] = {0.0f};
+static const GenLayout layout65 = {"Apple IIGS", layout65_keys, 5, layout65_heights, false, false, {0xFFD6D3CBu, 0xFFECEAE3u, 0xFF2B2A27u, 0xFFB9B5ACu, 0xFF22211Fu, 0xFFB9B5ACu, 0xFF22211Fu, 0xFF5C5850u, 0xFF5C5850u, "Apple ", 0xFF2B2A27u, "IIGS", 0xFF5E8F3Au, false}};
 
-static const GenKeyDef layout65_keys[] = {
+static const GenKeyDef layout66_keys[] = {
     {0, "`", 104, "", "~", 1.0f, false, -1, 0},
     {0, "1", 116, "", "!", 1.0f, false, -1, 0},
     {0, "2", 113, "", "@", 1.0f, false, -1, 0},
@@ -5394,10 +5462,10 @@ static const GenKeyDef layout65_keys[] = {
     {4, ".", 44, "", "", 1.0f, false, -1, 0},
     {4, "Enter", 47, "", "", 1.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout65_heights[] = {0.0f};
-static const GenLayout layout65 = {"Apple Lisa", layout65_keys, 5, layout65_heights, false, false, {0xFFD9D2C0u, 0xFFEFEADDu, 0xFF2A2824u, 0xFFDDD6C5u, 0xFF2A2824u, 0xFFDDD6C5u, 0xFF2A2824u, 0xFF5C5850u, 0xFF5C5850u, "Apple ", 0xFF2A2824u, "Lisa", 0xFF6A655Bu, false}};
+static const float layout66_heights[] = {0.0f};
+static const GenLayout layout66 = {"Apple Lisa", layout66_keys, 5, layout66_heights, false, false, {0xFFD9D2C0u, 0xFFEFEADDu, 0xFF2A2824u, 0xFFDDD6C5u, 0xFF2A2824u, 0xFFDDD6C5u, 0xFF2A2824u, 0xFF5C5850u, 0xFF5C5850u, "Apple ", 0xFF2A2824u, "Lisa", 0xFF6A655Bu, false}};
 
-static const GenKeyDef layout66_keys[] = {
+static const GenKeyDef layout67_keys[] = {
     {0, "1", 44, "DEL", "!", 1.0f, false, -1, 0},
     {0, "2", 12, "INS", "@", 1.0f, false, -1, 0},
     {0, "3", 20, "ERASE", "#", 1.0f, false, -1, 0},
@@ -5452,10 +5520,10 @@ static const GenKeyDef layout66_keys[] = {
     {4, "Fctn", 4, "", "", 1.25f, true, -1, 1},
     {4, "", -1000, "", "", 1.5f, false, -1, 0},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout66_heights[] = {0.0f};
-static const GenLayout layout66 = {"TI-99/4A", layout66_keys, 5, layout66_heights, false, false, {0xFF2A2A2Cu, 0xFF1A1A1Bu, 0xFFF0F0F0u, 0xFF333335u, 0xFFE6E6E6u, 0xFF1A1A1Bu, 0xFFF0F0F0u, 0xFFD0D0D0u, 0xFFB9B9BEu, "TEXAS INSTRUMENTS ", 0xFFDADADAu, "TI-99/4A", 0xFFB0B0B4u, false}};
+static const float layout67_heights[] = {0.0f};
+static const GenLayout layout67 = {"TI-99/4A", layout67_keys, 5, layout67_heights, false, false, {0xFF2A2A2Cu, 0xFF1A1A1Bu, 0xFFF0F0F0u, 0xFF333335u, 0xFFE6E6E6u, 0xFF1A1A1Bu, 0xFFF0F0F0u, 0xFFD0D0D0u, 0xFFB9B9BEu, "TEXAS INSTRUMENTS ", 0xFFDADADAu, "TI-99/4A", 0xFFB0B0B4u, false}};
 
-static const GenKeyDef layout67_keys[] = {
+static const GenKeyDef layout68_keys[] = {
     {0, "1", 7, "", "", 1.0f, false, -1, 0},
     {0, "2", 15, "", "", 1.0f, false, -1, 0},
     {0, "3", 23, "", "", 1.0f, false, -1, 0},
@@ -5497,10 +5565,10 @@ static const GenKeyDef layout67_keys[] = {
     {3, ".", 8, "", ",", 1.0f, false, -1, 0},
     {3, "Space", 5, "", "", 1.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout67_heights[] = {0.0f};
-static const GenLayout layout67 = {"TI-99/4", layout67_keys, 4, layout67_heights, false, false, {0xFF3A3530u, 0xFF8C8478u, 0xFF1C1A18u, 0xFF6B645Au, 0xFFF2EEE6u, 0xFF8C8478u, 0xFF1C1A18u, 0xFF2A2622u, 0xFFF2EEE6u, "TEXAS INSTRUMENTS ", 0xFFE8E2D6u, "TI-99/4", 0xFFC8C0B2u, false}};
+static const float layout68_heights[] = {0.0f};
+static const GenLayout layout68 = {"TI-99/4", layout68_keys, 4, layout68_heights, false, false, {0xFF3A3530u, 0xFF8C8478u, 0xFF1C1A18u, 0xFF6B645Au, 0xFFF2EEE6u, 0xFF8C8478u, 0xFF1C1A18u, 0xFF2A2622u, 0xFFF2EEE6u, "TEXAS INSTRUMENTS ", 0xFFE8E2D6u, "TI-99/4", 0xFFC8C0B2u, false}};
 
-static const GenKeyDef layout68_keys[] = {
+static const GenKeyDef layout69_keys[] = {
     {0, "!", 0, "", "", 1.0f, false, -1, 0},
     {0, "\"", 8, "", "", 1.0f, false, -1, 0},
     {0, "#", 1, "", "", 1.0f, false, -1, 0},
@@ -5577,10 +5645,10 @@ static const GenKeyDef layout68_keys[] = {
     {5, "*", 47, "", "", 1.0f, false, -1, 0},
     {5, "/", 31, "", "", 1.0f, false, -1, 0},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout68_heights[] = {0.0f};
-static const GenLayout layout68 = {"PET 4032", layout68_keys, 6, layout68_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "4032", 0xFFB8B4AAu, false}};
+static const float layout69_heights[] = {0.0f};
+static const GenLayout layout69 = {"PET 4032", layout69_keys, 6, layout69_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "4032", 0xFFB8B4AAu, false}};
 
-static const GenKeyDef layout69_keys[] = {
+static const GenKeyDef layout70_keys[] = {
     {0, "!", 0, "", "", 1.0f, false, -1, 0},
     {0, "\"", 8, "", "", 1.0f, false, -1, 0},
     {0, "#", 1, "", "", 1.0f, false, -1, 0},
@@ -5665,75 +5733,8 @@ static const GenKeyDef layout69_keys[] = {
     {4, ">", 68, "", "", 1.0f, false, -1, 0},
     {4, "", -1000, "", "", 7.2f, false, -1, 0},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout69_heights[] = {0.0f};
-static const GenLayout layout69 = {"PET 4032", layout69_keys, 5, layout69_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "4032", 0xFFB8B4AAu, false}};
-
-static const GenKeyDef layout70_keys[] = {
-    {0, "ESC", 16, "", "", 1.0f, false, -1, 1},
-    {0, "1", 8, "", "!", 1.0f, false, -1, 0},
-    {0, "2", 0, "", "\"", 1.0f, false, -1, 0},
-    {0, "3", 73, "", "#", 1.0f, false, -1, 0},
-    {0, "4", 9, "", "$", 1.0f, false, -1, 0},
-    {0, "5", 1, "", "%", 1.0f, false, -1, 0},
-    {0, "6", 74, "", "&", 1.0f, false, -1, 0},
-    {0, "7", 10, "", "'", 1.0f, false, -1, 0},
-    {0, "8", 2, "", "(", 1.0f, false, -1, 0},
-    {0, "9", 75, "", ")", 1.0f, false, -1, 0},
-    {0, "0", 60, "", "", 1.0f, false, -1, 0},
-    {0, ":", 77, "", "*", 1.0f, false, -1, 0},
-    {0, "-", 3, "", "=", 1.0f, false, -1, 0},
-    {0, "INST\nDEL", 39, "", "", 1.3f, false, -1, 1},
-    {1, "TAB", 32, "", "", 1.4f, false, -1, 1},
-    {1, "Q", 40, "", "", 1.0f, false, -1, 0},
-    {1, "W", 33, "", "", 1.0f, false, -1, 0},
-    {1, "E", 41, "", "", 1.0f, false, -1, 0},
-    {1, "R", 34, "", "", 1.0f, false, -1, 0},
-    {1, "T", 42, "", "", 1.0f, false, -1, 0},
-    {1, "Y", 35, "", "", 1.0f, false, -1, 0},
-    {1, "U", 43, "", "", 1.0f, false, -1, 0},
-    {1, "I", 37, "", "", 1.0f, false, -1, 0},
-    {1, "O", 45, "", "", 1.0f, false, -1, 0},
-    {1, "P", 38, "", "", 1.0f, false, -1, 0},
-    {1, "[", 46, "", "", 1.0f, false, -1, 0},
-    {1, "]", 20, "", "", 1.0f, false, -1, 0},
-    {1, "↑", 13, "", "", 1.0f, false, -1, 0},
-    {2, "SHIFT\nLOCK", 80, "", "", 1.7f, false, -1, 1},
-    {2, "A", 24, "", "", 1.0f, false, -1, 0},
-    {2, "S", 17, "", "", 1.0f, false, -1, 0},
-    {2, "D", 25, "", "", 1.0f, false, -1, 0},
-    {2, "F", 18, "", "", 1.0f, false, -1, 0},
-    {2, "G", 26, "", "", 1.0f, false, -1, 0},
-    {2, "H", 19, "", "", 1.0f, false, -1, 0},
-    {2, "J", 27, "", "", 1.0f, false, -1, 0},
-    {2, "K", 21, "", "", 1.0f, false, -1, 0},
-    {2, "L", 29, "", "", 1.0f, false, -1, 0},
-    {2, ";", 22, "", "+", 1.0f, false, -1, 0},
-    {2, "@", 30, "", "", 1.0f, false, -1, 0},
-    {2, "RETURN", 28, "", "", 1.6f, false, -1, 1},
-    {3, "SHIFT", 48, "", "", 2.0f, true, -1, 1},
-    {3, "Z", 56, "", "", 1.0f, false, -1, 0},
-    {3, "X", 65, "", "", 1.0f, false, -1, 0},
-    {3, "C", 49, "", "", 1.0f, false, -1, 0},
-    {3, "V", 57, "", "", 1.0f, false, -1, 0},
-    {3, "B", 50, "", "", 1.0f, false, -1, 0},
-    {3, "N", 58, "", "", 1.0f, false, -1, 0},
-    {3, "M", 67, "", "", 1.0f, false, -1, 0},
-    {3, ",", 59, "", "<", 1.0f, false, -1, 0},
-    {3, ".", 51, "", ">", 1.0f, false, -1, 0},
-    {3, "/", 70, "", "?", 1.0f, false, -1, 0},
-    {3, "SHIFT", 54, "", "", 2.0f, true, -1, 1},
-    {4, "RVS", 64, "", "", 1.2f, false, -1, 1},
-    {4, "RUN\nSTOP", 76, "", "", 1.2f, false, -1, 1},
-    {4, "CLR\nHOME", 68, "", "", 1.2f, false, -1, 1},
-    {4, "←", 72, "", "", 1.0f, false, -1, 0},
-    {4, "\\", 36, "", "", 1.0f, false, -1, 0},
-    {4, "", 66, "", "", 4.5f, false, -1, 0},
-    {4, "RPT", 62, "", "", 1.0f, false, -1, 1},
-    {4, "CRSR\n▼", 44, "", "", 1.2f, false, -1, 1},
-    {4, "CRSR\n▶", 5, "", "", 1.2f, false, -1, 1},
-    {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout70_heights[] = {0.0f};
-static const GenLayout layout70 = {"CBM 8032", layout70_keys, 5, layout70_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "8032", 0xFFB8B4AAu, false}};
+static const GenLayout layout70 = {"PET 4032", layout70_keys, 5, layout70_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "4032", 0xFFB8B4AAu, false}};
 
 static const GenKeyDef layout71_keys[] = {
     {0, "ESC", 16, "", "", 1.0f, false, -1, 1},
@@ -5749,6 +5750,73 @@ static const GenKeyDef layout71_keys[] = {
     {0, "0", 60, "", "", 1.0f, false, -1, 0},
     {0, ":", 77, "", "*", 1.0f, false, -1, 0},
     {0, "-", 3, "", "=", 1.0f, false, -1, 0},
+    {0, "INST\nDEL", 39, "", "", 1.3f, false, -1, 1},
+    {1, "TAB", 32, "", "", 1.4f, false, -1, 1},
+    {1, "Q", 40, "", "", 1.0f, false, -1, 0},
+    {1, "W", 33, "", "", 1.0f, false, -1, 0},
+    {1, "E", 41, "", "", 1.0f, false, -1, 0},
+    {1, "R", 34, "", "", 1.0f, false, -1, 0},
+    {1, "T", 42, "", "", 1.0f, false, -1, 0},
+    {1, "Y", 35, "", "", 1.0f, false, -1, 0},
+    {1, "U", 43, "", "", 1.0f, false, -1, 0},
+    {1, "I", 37, "", "", 1.0f, false, -1, 0},
+    {1, "O", 45, "", "", 1.0f, false, -1, 0},
+    {1, "P", 38, "", "", 1.0f, false, -1, 0},
+    {1, "[", 46, "", "", 1.0f, false, -1, 0},
+    {1, "]", 20, "", "", 1.0f, false, -1, 0},
+    {1, "↑", 13, "", "", 1.0f, false, -1, 0},
+    {2, "SHIFT\nLOCK", 80, "", "", 1.7f, false, -1, 1},
+    {2, "A", 24, "", "", 1.0f, false, -1, 0},
+    {2, "S", 17, "", "", 1.0f, false, -1, 0},
+    {2, "D", 25, "", "", 1.0f, false, -1, 0},
+    {2, "F", 18, "", "", 1.0f, false, -1, 0},
+    {2, "G", 26, "", "", 1.0f, false, -1, 0},
+    {2, "H", 19, "", "", 1.0f, false, -1, 0},
+    {2, "J", 27, "", "", 1.0f, false, -1, 0},
+    {2, "K", 21, "", "", 1.0f, false, -1, 0},
+    {2, "L", 29, "", "", 1.0f, false, -1, 0},
+    {2, ";", 22, "", "+", 1.0f, false, -1, 0},
+    {2, "@", 30, "", "", 1.0f, false, -1, 0},
+    {2, "RETURN", 28, "", "", 1.6f, false, -1, 1},
+    {3, "SHIFT", 48, "", "", 2.0f, true, -1, 1},
+    {3, "Z", 56, "", "", 1.0f, false, -1, 0},
+    {3, "X", 65, "", "", 1.0f, false, -1, 0},
+    {3, "C", 49, "", "", 1.0f, false, -1, 0},
+    {3, "V", 57, "", "", 1.0f, false, -1, 0},
+    {3, "B", 50, "", "", 1.0f, false, -1, 0},
+    {3, "N", 58, "", "", 1.0f, false, -1, 0},
+    {3, "M", 67, "", "", 1.0f, false, -1, 0},
+    {3, ",", 59, "", "<", 1.0f, false, -1, 0},
+    {3, ".", 51, "", ">", 1.0f, false, -1, 0},
+    {3, "/", 70, "", "?", 1.0f, false, -1, 0},
+    {3, "SHIFT", 54, "", "", 2.0f, true, -1, 1},
+    {4, "RVS", 64, "", "", 1.2f, false, -1, 1},
+    {4, "RUN\nSTOP", 76, "", "", 1.2f, false, -1, 1},
+    {4, "CLR\nHOME", 68, "", "", 1.2f, false, -1, 1},
+    {4, "←", 72, "", "", 1.0f, false, -1, 0},
+    {4, "\\", 36, "", "", 1.0f, false, -1, 0},
+    {4, "", 66, "", "", 4.5f, false, -1, 0},
+    {4, "RPT", 62, "", "", 1.0f, false, -1, 1},
+    {4, "CRSR\n▼", 44, "", "", 1.2f, false, -1, 1},
+    {4, "CRSR\n▶", 5, "", "", 1.2f, false, -1, 1},
+    {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
+static const float layout71_heights[] = {0.0f};
+static const GenLayout layout71 = {"CBM 8032", layout71_keys, 5, layout71_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "8032", 0xFFB8B4AAu, false}};
+
+static const GenKeyDef layout72_keys[] = {
+    {0, "ESC", 16, "", "", 1.0f, false, -1, 1},
+    {0, "1", 8, "", "!", 1.0f, false, -1, 0},
+    {0, "2", 0, "", "\"", 1.0f, false, -1, 0},
+    {0, "3", 73, "", "#", 1.0f, false, -1, 0},
+    {0, "4", 9, "", "$", 1.0f, false, -1, 0},
+    {0, "5", 1, "", "%", 1.0f, false, -1, 0},
+    {0, "6", 74, "", "&", 1.0f, false, -1, 0},
+    {0, "7", 10, "", "'", 1.0f, false, -1, 0},
+    {0, "8", 2, "", "(", 1.0f, false, -1, 0},
+    {0, "9", 75, "", ")", 1.0f, false, -1, 0},
+    {0, "0", 60, "", "", 1.0f, false, -1, 0},
+    {0, ":", 77, "", "*", 1.0f, false, -1, 0},
+    {0, "-", 3, "", "=", 1.0f, false, -1, 0},
     {0, "↑", 13, "", "", 1.0f, false, -1, 0},
     {0, "←", 72, "", "", 1.0f, false, -1, 0},
     {0, "CLR\nHOME", 68, "", "", 1.0f, false, -1, 1},
@@ -5815,88 +5883,8 @@ static const GenKeyDef layout71_keys[] = {
     {4, "CRSR\n▶", 5, "", "", 1.5f, false, -1, 1},
     {4, "", -1000, "", "", 5.35f, false, -1, 0},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout71_heights[] = {0.0f};
-static const GenLayout layout71 = {"CBM 8032", layout71_keys, 5, layout71_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "8032", 0xFFB8B4AAu, false}};
-
-static const GenKeyDef layout72_keys[] = {
-    {0, "!", 0, "", "", 1.0f, false, -1, 0},
-    {0, "\"", 8, "", "", 1.0f, false, -1, 0},
-    {0, "#", 1, "", "", 1.0f, false, -1, 0},
-    {0, "$", 9, "", "", 1.0f, false, -1, 0},
-    {0, "%", 2, "", "", 1.0f, false, -1, 0},
-    {0, "'", 10, "", "", 1.0f, false, -1, 0},
-    {0, "&", 3, "", "", 1.0f, false, -1, 0},
-    {0, "\\", 11, "", "", 1.0f, false, -1, 0},
-    {0, "(", 4, "", "", 1.0f, false, -1, 0},
-    {0, ")", 12, "", "", 1.0f, false, -1, 0},
-    {0, "←", 5, "", "", 1.0f, false, -1, 0},
-    {0, "CRSR\n▼", 14, "", "", 1.5f, false, -1, 1},
-    {0, "CRSR\n▶", 7, "", "", 1.5f, false, -1, 1},
-    {1, "1", 54, "", "", 1.0f, false, -1, 0},
-    {1, "2", 62, "", "", 1.0f, false, -1, 0},
-    {1, "3", 55, "", "", 1.0f, false, -1, 0},
-    {1, "4", 38, "", "", 1.0f, false, -1, 0},
-    {1, "5", 46, "", "", 1.0f, false, -1, 0},
-    {1, "6", 39, "", "", 1.0f, false, -1, 0},
-    {1, "7", 22, "", "", 1.0f, false, -1, 0},
-    {1, "8", 30, "", "", 1.0f, false, -1, 0},
-    {1, "9", 23, "", "", 1.0f, false, -1, 0},
-    {1, "0", 70, "", "", 1.0f, false, -1, 0},
-    {1, "CLR\nHOME", 6, "", "", 1.5f, false, -1, 1},
-    {1, "INST\nDEL", 15, "", "", 2.5f, false, -1, 1},
-    {2, "RVS", 72, "", "", 1.5f, false, -1, 1},
-    {2, "Q", 16, "", "", 1.0f, false, -1, 0},
-    {2, "W", 24, "", "", 1.0f, false, -1, 0},
-    {2, "E", 17, "", "", 1.0f, false, -1, 0},
-    {2, "R", 25, "", "", 1.0f, false, -1, 0},
-    {2, "T", 18, "", "", 1.0f, false, -1, 0},
-    {2, "Y", 26, "", "", 1.0f, false, -1, 0},
-    {2, "U", 19, "", "", 1.0f, false, -1, 0},
-    {2, "I", 27, "", "", 1.0f, false, -1, 0},
-    {2, "O", 20, "", "", 1.0f, false, -1, 0},
-    {2, "P", 28, "", "", 1.0f, false, -1, 0},
-    {2, "↑", 21, "", "π", 1.0f, false, -1, 0},
-    {2, "=", 79, "", "", 1.0f, false, -1, 0},
-    {2, "", -1000, "", "", 0.5f, false, -1, 0},
-    {3, "RUN\nSTOP", 76, "", "", 1.5f, false, -1, 1},
-    {3, "A", 32, "", "", 1.0f, false, -1, 0},
-    {3, "S", 40, "", "", 1.0f, false, -1, 0},
-    {3, "D", 33, "", "", 1.0f, false, -1, 0},
-    {3, "F", 41, "", "", 1.0f, false, -1, 0},
-    {3, "G", 34, "", "", 1.0f, false, -1, 0},
-    {3, "H", 42, "", "", 1.0f, false, -1, 0},
-    {3, "J", 35, "", "", 1.0f, false, -1, 0},
-    {3, "K", 43, "", "", 1.0f, false, -1, 0},
-    {3, "L", 36, "", "", 1.0f, false, -1, 0},
-    {3, ":", 44, "", "", 1.0f, false, -1, 0},
-    {3, "RETURN", 53, "", "", 2.5f, false, -1, 1},
-    {4, "SHIFT", 64, "", "", 2.0f, true, -1, 1},
-    {4, "Z", 48, "", "", 1.0f, false, -1, 0},
-    {4, "X", 56, "", "", 1.0f, false, -1, 0},
-    {4, "C", 49, "", "", 1.0f, false, -1, 0},
-    {4, "V", 57, "", "", 1.0f, false, -1, 0},
-    {4, "B", 50, "", "", 1.0f, false, -1, 0},
-    {4, "N", 58, "", "", 1.0f, false, -1, 0},
-    {4, "M", 51, "", "", 1.0f, false, -1, 0},
-    {4, ",", 59, "", "", 1.0f, false, -1, 0},
-    {4, ";", 52, "", "", 1.0f, false, -1, 0},
-    {4, "?", 60, "", "", 1.0f, false, -1, 0},
-    {4, "SHIFT", 69, "", "", 2.0f, true, -1, 1},
-    {5, "SHIFT\nLOCK", 80, "", "", 1.5f, false, -1, 1},
-    {5, "@", 65, "", "", 1.0f, false, -1, 0},
-    {5, "[", 73, "", "", 1.0f, false, -1, 0},
-    {5, "]", 66, "", "", 1.0f, false, -1, 0},
-    {5, "", 74, "", "", 2.5f, false, -1, 0},
-    {5, "<", 75, "", "", 1.0f, false, -1, 0},
-    {5, ">", 68, "", "", 1.0f, false, -1, 0},
-    {5, ".", 78, "", "", 1.0f, false, -1, 0},
-    {5, "+", 63, "", "", 1.0f, false, -1, 0},
-    {5, "-", 71, "", "", 1.0f, false, -1, 0},
-    {5, "*", 47, "", "", 1.0f, false, -1, 0},
-    {5, "/", 31, "", "", 1.0f, false, -1, 0},
-    {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout72_heights[] = {0.0f};
-static const GenLayout layout72 = {"PET 2001", layout72_keys, 6, layout72_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "2001", 0xFFB8B4AAu, false}};
+static const GenLayout layout72 = {"CBM 8032", layout72_keys, 5, layout72_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "8032", 0xFFB8B4AAu, false}};
 
 static const GenKeyDef layout73_keys[] = {
     {0, "!", 0, "", "", 1.0f, false, -1, 0},
@@ -5910,6 +5898,86 @@ static const GenKeyDef layout73_keys[] = {
     {0, "(", 4, "", "", 1.0f, false, -1, 0},
     {0, ")", 12, "", "", 1.0f, false, -1, 0},
     {0, "←", 5, "", "", 1.0f, false, -1, 0},
+    {0, "CRSR\n▼", 14, "", "", 1.5f, false, -1, 1},
+    {0, "CRSR\n▶", 7, "", "", 1.5f, false, -1, 1},
+    {1, "1", 54, "", "", 1.0f, false, -1, 0},
+    {1, "2", 62, "", "", 1.0f, false, -1, 0},
+    {1, "3", 55, "", "", 1.0f, false, -1, 0},
+    {1, "4", 38, "", "", 1.0f, false, -1, 0},
+    {1, "5", 46, "", "", 1.0f, false, -1, 0},
+    {1, "6", 39, "", "", 1.0f, false, -1, 0},
+    {1, "7", 22, "", "", 1.0f, false, -1, 0},
+    {1, "8", 30, "", "", 1.0f, false, -1, 0},
+    {1, "9", 23, "", "", 1.0f, false, -1, 0},
+    {1, "0", 70, "", "", 1.0f, false, -1, 0},
+    {1, "CLR\nHOME", 6, "", "", 1.5f, false, -1, 1},
+    {1, "INST\nDEL", 15, "", "", 2.5f, false, -1, 1},
+    {2, "RVS", 72, "", "", 1.5f, false, -1, 1},
+    {2, "Q", 16, "", "", 1.0f, false, -1, 0},
+    {2, "W", 24, "", "", 1.0f, false, -1, 0},
+    {2, "E", 17, "", "", 1.0f, false, -1, 0},
+    {2, "R", 25, "", "", 1.0f, false, -1, 0},
+    {2, "T", 18, "", "", 1.0f, false, -1, 0},
+    {2, "Y", 26, "", "", 1.0f, false, -1, 0},
+    {2, "U", 19, "", "", 1.0f, false, -1, 0},
+    {2, "I", 27, "", "", 1.0f, false, -1, 0},
+    {2, "O", 20, "", "", 1.0f, false, -1, 0},
+    {2, "P", 28, "", "", 1.0f, false, -1, 0},
+    {2, "↑", 21, "", "π", 1.0f, false, -1, 0},
+    {2, "=", 79, "", "", 1.0f, false, -1, 0},
+    {2, "", -1000, "", "", 0.5f, false, -1, 0},
+    {3, "RUN\nSTOP", 76, "", "", 1.5f, false, -1, 1},
+    {3, "A", 32, "", "", 1.0f, false, -1, 0},
+    {3, "S", 40, "", "", 1.0f, false, -1, 0},
+    {3, "D", 33, "", "", 1.0f, false, -1, 0},
+    {3, "F", 41, "", "", 1.0f, false, -1, 0},
+    {3, "G", 34, "", "", 1.0f, false, -1, 0},
+    {3, "H", 42, "", "", 1.0f, false, -1, 0},
+    {3, "J", 35, "", "", 1.0f, false, -1, 0},
+    {3, "K", 43, "", "", 1.0f, false, -1, 0},
+    {3, "L", 36, "", "", 1.0f, false, -1, 0},
+    {3, ":", 44, "", "", 1.0f, false, -1, 0},
+    {3, "RETURN", 53, "", "", 2.5f, false, -1, 1},
+    {4, "SHIFT", 64, "", "", 2.0f, true, -1, 1},
+    {4, "Z", 48, "", "", 1.0f, false, -1, 0},
+    {4, "X", 56, "", "", 1.0f, false, -1, 0},
+    {4, "C", 49, "", "", 1.0f, false, -1, 0},
+    {4, "V", 57, "", "", 1.0f, false, -1, 0},
+    {4, "B", 50, "", "", 1.0f, false, -1, 0},
+    {4, "N", 58, "", "", 1.0f, false, -1, 0},
+    {4, "M", 51, "", "", 1.0f, false, -1, 0},
+    {4, ",", 59, "", "", 1.0f, false, -1, 0},
+    {4, ";", 52, "", "", 1.0f, false, -1, 0},
+    {4, "?", 60, "", "", 1.0f, false, -1, 0},
+    {4, "SHIFT", 69, "", "", 2.0f, true, -1, 1},
+    {5, "SHIFT\nLOCK", 80, "", "", 1.5f, false, -1, 1},
+    {5, "@", 65, "", "", 1.0f, false, -1, 0},
+    {5, "[", 73, "", "", 1.0f, false, -1, 0},
+    {5, "]", 66, "", "", 1.0f, false, -1, 0},
+    {5, "", 74, "", "", 2.5f, false, -1, 0},
+    {5, "<", 75, "", "", 1.0f, false, -1, 0},
+    {5, ">", 68, "", "", 1.0f, false, -1, 0},
+    {5, ".", 78, "", "", 1.0f, false, -1, 0},
+    {5, "+", 63, "", "", 1.0f, false, -1, 0},
+    {5, "-", 71, "", "", 1.0f, false, -1, 0},
+    {5, "*", 47, "", "", 1.0f, false, -1, 0},
+    {5, "/", 31, "", "", 1.0f, false, -1, 0},
+    {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
+static const float layout73_heights[] = {0.0f};
+static const GenLayout layout73 = {"PET 2001", layout73_keys, 6, layout73_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "2001", 0xFFB8B4AAu, false}};
+
+static const GenKeyDef layout74_keys[] = {
+    {0, "!", 0, "", "", 1.0f, false, -1, 0},
+    {0, "\"", 8, "", "", 1.0f, false, -1, 0},
+    {0, "#", 1, "", "", 1.0f, false, -1, 0},
+    {0, "$", 9, "", "", 1.0f, false, -1, 0},
+    {0, "%", 2, "", "", 1.0f, false, -1, 0},
+    {0, "'", 10, "", "", 1.0f, false, -1, 0},
+    {0, "&", 3, "", "", 1.0f, false, -1, 0},
+    {0, "\\", 11, "", "", 1.0f, false, -1, 0},
+    {0, "(", 4, "", "", 1.0f, false, -1, 0},
+    {0, ")", 12, "", "", 1.0f, false, -1, 0},
+    {0, "←", 5, "", "", 1.0f, false, -1, 0},
     {0, "", -1000, "", "", 0.35f, false, -1, 0},
     {0, "CLR\nHOME", 6, "", "", 1.0f, false, -1, 1},
     {0, "CRSR\n▼", 14, "", "", 1.0f, false, -1, 1},
@@ -5983,10 +6051,10 @@ static const GenKeyDef layout73_keys[] = {
     {4, ">", 68, "", "", 1.0f, false, -1, 0},
     {4, "", -1000, "", "", 7.2f, false, -1, 0},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout73_heights[] = {0.0f};
-static const GenLayout layout73 = {"PET 2001", layout73_keys, 5, layout73_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "2001", 0xFFB8B4AAu, false}};
+static const float layout74_heights[] = {0.0f};
+static const GenLayout layout74 = {"PET 2001", layout74_keys, 5, layout74_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "2001", 0xFFB8B4AAu, false}};
 
-static const GenKeyDef layout74_keys[] = {
+static const GenKeyDef layout75_keys[] = {
     {0, "!", 0, "", "", 1.0f, false, -1, 0},
     {0, "\"", 8, "", "", 1.0f, false, -1, 0},
     {0, "#", 1, "", "", 1.0f, false, -1, 0},
@@ -6063,10 +6131,10 @@ static const GenKeyDef layout74_keys[] = {
     {5, "*", 47, "", "", 1.0f, false, -1, 0},
     {5, "/", 31, "", "", 1.0f, false, -1, 0},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout74_heights[] = {0.0f};
-static const GenLayout layout74 = {"PET 3032", layout74_keys, 6, layout74_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "3032", 0xFFB8B4AAu, false}};
+static const float layout75_heights[] = {0.0f};
+static const GenLayout layout75 = {"PET 3032", layout75_keys, 6, layout75_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "3032", 0xFFB8B4AAu, false}};
 
-static const GenKeyDef layout75_keys[] = {
+static const GenKeyDef layout76_keys[] = {
     {0, "!", 0, "", "", 1.0f, false, -1, 0},
     {0, "\"", 8, "", "", 1.0f, false, -1, 0},
     {0, "#", 1, "", "", 1.0f, false, -1, 0},
@@ -6151,10 +6219,10 @@ static const GenKeyDef layout75_keys[] = {
     {4, ">", 68, "", "", 1.0f, false, -1, 0},
     {4, "", -1000, "", "", 7.2f, false, -1, 0},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout75_heights[] = {0.0f};
-static const GenLayout layout75 = {"PET 3032", layout75_keys, 5, layout75_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "3032", 0xFFB8B4AAu, false}};
+static const float layout76_heights[] = {0.0f};
+static const GenLayout layout76 = {"PET 3032", layout76_keys, 5, layout76_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "3032", 0xFFB8B4AAu, false}};
 
-static const GenKeyDef layout76_keys[] = {
+static const GenKeyDef layout77_keys[] = {
     {0, "ESC", 16, "", "", 1.0f, false, -1, 1},
     {0, "1", 8, "", "!", 1.0f, false, -1, 0},
     {0, "2", 0, "", "\"", 1.0f, false, -1, 0},
@@ -6217,89 +6285,6 @@ static const GenKeyDef layout76_keys[] = {
     {4, "RPT", 62, "", "", 1.0f, false, -1, 1},
     {4, "CRSR\n▼", 44, "", "", 1.2f, false, -1, 1},
     {4, "CRSR\n▶", 5, "", "", 1.2f, false, -1, 1},
-    {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout76_heights[] = {0.0f};
-static const GenLayout layout76 = {"CBM 8096", layout76_keys, 5, layout76_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "8096", 0xFFB8B4AAu, false}};
-
-static const GenKeyDef layout77_keys[] = {
-    {0, "ESC", 16, "", "", 1.0f, false, -1, 1},
-    {0, "1", 8, "", "!", 1.0f, false, -1, 0},
-    {0, "2", 0, "", "\"", 1.0f, false, -1, 0},
-    {0, "3", 73, "", "#", 1.0f, false, -1, 0},
-    {0, "4", 9, "", "$", 1.0f, false, -1, 0},
-    {0, "5", 1, "", "%", 1.0f, false, -1, 0},
-    {0, "6", 74, "", "&", 1.0f, false, -1, 0},
-    {0, "7", 10, "", "'", 1.0f, false, -1, 0},
-    {0, "8", 2, "", "(", 1.0f, false, -1, 0},
-    {0, "9", 75, "", ")", 1.0f, false, -1, 0},
-    {0, "0", 60, "", "", 1.0f, false, -1, 0},
-    {0, ":", 77, "", "*", 1.0f, false, -1, 0},
-    {0, "-", 3, "", "=", 1.0f, false, -1, 0},
-    {0, "↑", 13, "", "", 1.0f, false, -1, 0},
-    {0, "←", 72, "", "", 1.0f, false, -1, 0},
-    {0, "CLR\nHOME", 68, "", "", 1.0f, false, -1, 1},
-    {0, "", -1000, "", "", 0.35f, false, -1, 0},
-    {0, "7", 12, "", "", 1.0f, false, -1, 2},
-    {0, "8", 4, "", "", 1.0f, false, -1, 2},
-    {0, "9", 15, "", "", 1.0f, false, -1, 2},
-    {1, "TAB", 32, "", "", 1.5f, false, -1, 1},
-    {1, "Q", 40, "", "", 1.0f, false, -1, 0},
-    {1, "W", 33, "", "", 1.0f, false, -1, 0},
-    {1, "E", 41, "", "", 1.0f, false, -1, 0},
-    {1, "R", 34, "", "", 1.0f, false, -1, 0},
-    {1, "T", 42, "", "", 1.0f, false, -1, 0},
-    {1, "Y", 35, "", "", 1.0f, false, -1, 0},
-    {1, "U", 43, "", "", 1.0f, false, -1, 0},
-    {1, "I", 37, "", "", 1.0f, false, -1, 0},
-    {1, "O", 45, "", "", 1.0f, false, -1, 0},
-    {1, "P", 38, "", "", 1.0f, false, -1, 0},
-    {1, "[", 46, "", "", 1.0f, false, -1, 0},
-    {1, "\\", 36, "", "", 1.0f, false, -1, 0},
-    {1, "]", 20, "", "", 1.0f, false, -1, 0},
-    {1, "INST\nDEL", 39, "", "", 1.5f, false, -1, 1},
-    {1, "", -1000, "", "", 0.35f, false, -1, 0},
-    {1, "4", 47, "", "", 1.0f, false, -1, 2},
-    {1, "5", 23, "", "", 1.0f, false, -1, 2},
-    {1, "6", 31, "", "", 1.0f, false, -1, 2},
-    {2, "SHIFT\nLOCK", 80, "", "", 1.8f, false, -1, 1},
-    {2, "A", 24, "", "", 1.0f, false, -1, 0},
-    {2, "S", 17, "", "", 1.0f, false, -1, 0},
-    {2, "D", 25, "", "", 1.0f, false, -1, 0},
-    {2, "F", 18, "", "", 1.0f, false, -1, 0},
-    {2, "G", 26, "", "", 1.0f, false, -1, 0},
-    {2, "H", 19, "", "", 1.0f, false, -1, 0},
-    {2, "J", 27, "", "", 1.0f, false, -1, 0},
-    {2, "K", 21, "", "", 1.0f, false, -1, 0},
-    {2, "L", 29, "", "", 1.0f, false, -1, 0},
-    {2, ";", 22, "", "+", 1.0f, false, -1, 0},
-    {2, "@", 30, "", "", 1.0f, false, -1, 0},
-    {2, "RETURN", 28, "", "", 3.2f, false, -1, 1},
-    {2, "", -1000, "", "", 0.35f, false, -1, 0},
-    {2, "1", 71, "", "", 1.0f, false, -1, 2},
-    {2, "2", 63, "", "", 1.0f, false, -1, 2},
-    {2, "3", 55, "", "", 1.0f, false, -1, 2},
-    {3, "SHIFT", 48, "", "", 2.3f, true, -1, 1},
-    {3, "Z", 56, "", "", 1.0f, false, -1, 0},
-    {3, "X", 65, "", "", 1.0f, false, -1, 0},
-    {3, "C", 49, "", "", 1.0f, false, -1, 0},
-    {3, "V", 57, "", "", 1.0f, false, -1, 0},
-    {3, "B", 50, "", "", 1.0f, false, -1, 0},
-    {3, "N", 58, "", "", 1.0f, false, -1, 0},
-    {3, "M", 67, "", "", 1.0f, false, -1, 0},
-    {3, ",", 59, "", "<", 1.0f, false, -1, 0},
-    {3, ".", 51, "", ">", 1.0f, false, -1, 0},
-    {3, "/", 70, "", "?", 1.0f, false, -1, 0},
-    {3, "SHIFT", 54, "", "", 2.7f, true, -1, 1},
-    {3, "RPT", 62, "", "", 1.0f, false, -1, 1},
-    {3, "", -1000, "", "", 0.35f, false, -1, 0},
-    {3, "0", 11, "", "", 2.0f, false, -1, 2},
-    {3, ".", 52, "", "", 1.0f, false, -1, 2},
-    {4, "RVS", 64, "", "", 1.5f, false, -1, 1},
-    {4, "RUN\nSTOP", 76, "", "", 1.5f, false, -1, 1},
-    {4, "", 66, "", "", 8.0f, false, -1, 0},
-    {4, "CRSR\n▼", 44, "", "", 1.5f, false, -1, 1},
-    {4, "CRSR\n▶", 5, "", "", 1.5f, false, -1, 1},
-    {4, "", -1000, "", "", 5.35f, false, -1, 0},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout77_heights[] = {0.0f};
 static const GenLayout layout77 = {"CBM 8096", layout77_keys, 5, layout77_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "8096", 0xFFB8B4AAu, false}};
@@ -6318,73 +6303,6 @@ static const GenKeyDef layout78_keys[] = {
     {0, "0", 60, "", "", 1.0f, false, -1, 0},
     {0, ":", 77, "", "*", 1.0f, false, -1, 0},
     {0, "-", 3, "", "=", 1.0f, false, -1, 0},
-    {0, "INST\nDEL", 39, "", "", 1.3f, false, -1, 1},
-    {1, "TAB", 32, "", "", 1.4f, false, -1, 1},
-    {1, "Q", 40, "", "", 1.0f, false, -1, 0},
-    {1, "W", 33, "", "", 1.0f, false, -1, 0},
-    {1, "E", 41, "", "", 1.0f, false, -1, 0},
-    {1, "R", 34, "", "", 1.0f, false, -1, 0},
-    {1, "T", 42, "", "", 1.0f, false, -1, 0},
-    {1, "Y", 35, "", "", 1.0f, false, -1, 0},
-    {1, "U", 43, "", "", 1.0f, false, -1, 0},
-    {1, "I", 37, "", "", 1.0f, false, -1, 0},
-    {1, "O", 45, "", "", 1.0f, false, -1, 0},
-    {1, "P", 38, "", "", 1.0f, false, -1, 0},
-    {1, "[", 46, "", "", 1.0f, false, -1, 0},
-    {1, "]", 20, "", "", 1.0f, false, -1, 0},
-    {1, "↑", 13, "", "", 1.0f, false, -1, 0},
-    {2, "SHIFT\nLOCK", 80, "", "", 1.7f, false, -1, 1},
-    {2, "A", 24, "", "", 1.0f, false, -1, 0},
-    {2, "S", 17, "", "", 1.0f, false, -1, 0},
-    {2, "D", 25, "", "", 1.0f, false, -1, 0},
-    {2, "F", 18, "", "", 1.0f, false, -1, 0},
-    {2, "G", 26, "", "", 1.0f, false, -1, 0},
-    {2, "H", 19, "", "", 1.0f, false, -1, 0},
-    {2, "J", 27, "", "", 1.0f, false, -1, 0},
-    {2, "K", 21, "", "", 1.0f, false, -1, 0},
-    {2, "L", 29, "", "", 1.0f, false, -1, 0},
-    {2, ";", 22, "", "+", 1.0f, false, -1, 0},
-    {2, "@", 30, "", "", 1.0f, false, -1, 0},
-    {2, "RETURN", 28, "", "", 1.6f, false, -1, 1},
-    {3, "SHIFT", 48, "", "", 2.0f, true, -1, 1},
-    {3, "Z", 56, "", "", 1.0f, false, -1, 0},
-    {3, "X", 65, "", "", 1.0f, false, -1, 0},
-    {3, "C", 49, "", "", 1.0f, false, -1, 0},
-    {3, "V", 57, "", "", 1.0f, false, -1, 0},
-    {3, "B", 50, "", "", 1.0f, false, -1, 0},
-    {3, "N", 58, "", "", 1.0f, false, -1, 0},
-    {3, "M", 67, "", "", 1.0f, false, -1, 0},
-    {3, ",", 59, "", "<", 1.0f, false, -1, 0},
-    {3, ".", 51, "", ">", 1.0f, false, -1, 0},
-    {3, "/", 70, "", "?", 1.0f, false, -1, 0},
-    {3, "SHIFT", 54, "", "", 2.0f, true, -1, 1},
-    {4, "RVS", 64, "", "", 1.2f, false, -1, 1},
-    {4, "RUN\nSTOP", 76, "", "", 1.2f, false, -1, 1},
-    {4, "CLR\nHOME", 68, "", "", 1.2f, false, -1, 1},
-    {4, "←", 72, "", "", 1.0f, false, -1, 0},
-    {4, "\\", 36, "", "", 1.0f, false, -1, 0},
-    {4, "", 66, "", "", 4.5f, false, -1, 0},
-    {4, "RPT", 62, "", "", 1.0f, false, -1, 1},
-    {4, "CRSR\n▼", 44, "", "", 1.2f, false, -1, 1},
-    {4, "CRSR\n▶", 5, "", "", 1.2f, false, -1, 1},
-    {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout78_heights[] = {0.0f};
-static const GenLayout layout78 = {"CBM 8296", layout78_keys, 5, layout78_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "8296", 0xFFB8B4AAu, false}};
-
-static const GenKeyDef layout79_keys[] = {
-    {0, "ESC", 16, "", "", 1.0f, false, -1, 1},
-    {0, "1", 8, "", "!", 1.0f, false, -1, 0},
-    {0, "2", 0, "", "\"", 1.0f, false, -1, 0},
-    {0, "3", 73, "", "#", 1.0f, false, -1, 0},
-    {0, "4", 9, "", "$", 1.0f, false, -1, 0},
-    {0, "5", 1, "", "%", 1.0f, false, -1, 0},
-    {0, "6", 74, "", "&", 1.0f, false, -1, 0},
-    {0, "7", 10, "", "'", 1.0f, false, -1, 0},
-    {0, "8", 2, "", "(", 1.0f, false, -1, 0},
-    {0, "9", 75, "", ")", 1.0f, false, -1, 0},
-    {0, "0", 60, "", "", 1.0f, false, -1, 0},
-    {0, ":", 77, "", "*", 1.0f, false, -1, 0},
-    {0, "-", 3, "", "=", 1.0f, false, -1, 0},
     {0, "↑", 13, "", "", 1.0f, false, -1, 0},
     {0, "←", 72, "", "", 1.0f, false, -1, 0},
     {0, "CLR\nHOME", 68, "", "", 1.0f, false, -1, 1},
@@ -6450,6 +6368,73 @@ static const GenKeyDef layout79_keys[] = {
     {4, "CRSR\n▼", 44, "", "", 1.5f, false, -1, 1},
     {4, "CRSR\n▶", 5, "", "", 1.5f, false, -1, 1},
     {4, "", -1000, "", "", 5.35f, false, -1, 0},
+    {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
+static const float layout78_heights[] = {0.0f};
+static const GenLayout layout78 = {"CBM 8096", layout78_keys, 5, layout78_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "8096", 0xFFB8B4AAu, false}};
+
+static const GenKeyDef layout79_keys[] = {
+    {0, "ESC", 16, "", "", 1.0f, false, -1, 1},
+    {0, "1", 8, "", "!", 1.0f, false, -1, 0},
+    {0, "2", 0, "", "\"", 1.0f, false, -1, 0},
+    {0, "3", 73, "", "#", 1.0f, false, -1, 0},
+    {0, "4", 9, "", "$", 1.0f, false, -1, 0},
+    {0, "5", 1, "", "%", 1.0f, false, -1, 0},
+    {0, "6", 74, "", "&", 1.0f, false, -1, 0},
+    {0, "7", 10, "", "'", 1.0f, false, -1, 0},
+    {0, "8", 2, "", "(", 1.0f, false, -1, 0},
+    {0, "9", 75, "", ")", 1.0f, false, -1, 0},
+    {0, "0", 60, "", "", 1.0f, false, -1, 0},
+    {0, ":", 77, "", "*", 1.0f, false, -1, 0},
+    {0, "-", 3, "", "=", 1.0f, false, -1, 0},
+    {0, "INST\nDEL", 39, "", "", 1.3f, false, -1, 1},
+    {1, "TAB", 32, "", "", 1.4f, false, -1, 1},
+    {1, "Q", 40, "", "", 1.0f, false, -1, 0},
+    {1, "W", 33, "", "", 1.0f, false, -1, 0},
+    {1, "E", 41, "", "", 1.0f, false, -1, 0},
+    {1, "R", 34, "", "", 1.0f, false, -1, 0},
+    {1, "T", 42, "", "", 1.0f, false, -1, 0},
+    {1, "Y", 35, "", "", 1.0f, false, -1, 0},
+    {1, "U", 43, "", "", 1.0f, false, -1, 0},
+    {1, "I", 37, "", "", 1.0f, false, -1, 0},
+    {1, "O", 45, "", "", 1.0f, false, -1, 0},
+    {1, "P", 38, "", "", 1.0f, false, -1, 0},
+    {1, "[", 46, "", "", 1.0f, false, -1, 0},
+    {1, "]", 20, "", "", 1.0f, false, -1, 0},
+    {1, "↑", 13, "", "", 1.0f, false, -1, 0},
+    {2, "SHIFT\nLOCK", 80, "", "", 1.7f, false, -1, 1},
+    {2, "A", 24, "", "", 1.0f, false, -1, 0},
+    {2, "S", 17, "", "", 1.0f, false, -1, 0},
+    {2, "D", 25, "", "", 1.0f, false, -1, 0},
+    {2, "F", 18, "", "", 1.0f, false, -1, 0},
+    {2, "G", 26, "", "", 1.0f, false, -1, 0},
+    {2, "H", 19, "", "", 1.0f, false, -1, 0},
+    {2, "J", 27, "", "", 1.0f, false, -1, 0},
+    {2, "K", 21, "", "", 1.0f, false, -1, 0},
+    {2, "L", 29, "", "", 1.0f, false, -1, 0},
+    {2, ";", 22, "", "+", 1.0f, false, -1, 0},
+    {2, "@", 30, "", "", 1.0f, false, -1, 0},
+    {2, "RETURN", 28, "", "", 1.6f, false, -1, 1},
+    {3, "SHIFT", 48, "", "", 2.0f, true, -1, 1},
+    {3, "Z", 56, "", "", 1.0f, false, -1, 0},
+    {3, "X", 65, "", "", 1.0f, false, -1, 0},
+    {3, "C", 49, "", "", 1.0f, false, -1, 0},
+    {3, "V", 57, "", "", 1.0f, false, -1, 0},
+    {3, "B", 50, "", "", 1.0f, false, -1, 0},
+    {3, "N", 58, "", "", 1.0f, false, -1, 0},
+    {3, "M", 67, "", "", 1.0f, false, -1, 0},
+    {3, ",", 59, "", "<", 1.0f, false, -1, 0},
+    {3, ".", 51, "", ">", 1.0f, false, -1, 0},
+    {3, "/", 70, "", "?", 1.0f, false, -1, 0},
+    {3, "SHIFT", 54, "", "", 2.0f, true, -1, 1},
+    {4, "RVS", 64, "", "", 1.2f, false, -1, 1},
+    {4, "RUN\nSTOP", 76, "", "", 1.2f, false, -1, 1},
+    {4, "CLR\nHOME", 68, "", "", 1.2f, false, -1, 1},
+    {4, "←", 72, "", "", 1.0f, false, -1, 0},
+    {4, "\\", 36, "", "", 1.0f, false, -1, 0},
+    {4, "", 66, "", "", 4.5f, false, -1, 0},
+    {4, "RPT", 62, "", "", 1.0f, false, -1, 1},
+    {4, "CRSR\n▼", 44, "", "", 1.2f, false, -1, 1},
+    {4, "CRSR\n▶", 5, "", "", 1.2f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout79_heights[] = {0.0f};
 static const GenLayout layout79 = {"CBM 8296", layout79_keys, 5, layout79_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "8296", 0xFFB8B4AAu, false}};
@@ -6468,6 +6453,89 @@ static const GenKeyDef layout80_keys[] = {
     {0, "0", 60, "", "", 1.0f, false, -1, 0},
     {0, ":", 77, "", "*", 1.0f, false, -1, 0},
     {0, "-", 3, "", "=", 1.0f, false, -1, 0},
+    {0, "↑", 13, "", "", 1.0f, false, -1, 0},
+    {0, "←", 72, "", "", 1.0f, false, -1, 0},
+    {0, "CLR\nHOME", 68, "", "", 1.0f, false, -1, 1},
+    {0, "", -1000, "", "", 0.35f, false, -1, 0},
+    {0, "7", 12, "", "", 1.0f, false, -1, 2},
+    {0, "8", 4, "", "", 1.0f, false, -1, 2},
+    {0, "9", 15, "", "", 1.0f, false, -1, 2},
+    {1, "TAB", 32, "", "", 1.5f, false, -1, 1},
+    {1, "Q", 40, "", "", 1.0f, false, -1, 0},
+    {1, "W", 33, "", "", 1.0f, false, -1, 0},
+    {1, "E", 41, "", "", 1.0f, false, -1, 0},
+    {1, "R", 34, "", "", 1.0f, false, -1, 0},
+    {1, "T", 42, "", "", 1.0f, false, -1, 0},
+    {1, "Y", 35, "", "", 1.0f, false, -1, 0},
+    {1, "U", 43, "", "", 1.0f, false, -1, 0},
+    {1, "I", 37, "", "", 1.0f, false, -1, 0},
+    {1, "O", 45, "", "", 1.0f, false, -1, 0},
+    {1, "P", 38, "", "", 1.0f, false, -1, 0},
+    {1, "[", 46, "", "", 1.0f, false, -1, 0},
+    {1, "\\", 36, "", "", 1.0f, false, -1, 0},
+    {1, "]", 20, "", "", 1.0f, false, -1, 0},
+    {1, "INST\nDEL", 39, "", "", 1.5f, false, -1, 1},
+    {1, "", -1000, "", "", 0.35f, false, -1, 0},
+    {1, "4", 47, "", "", 1.0f, false, -1, 2},
+    {1, "5", 23, "", "", 1.0f, false, -1, 2},
+    {1, "6", 31, "", "", 1.0f, false, -1, 2},
+    {2, "SHIFT\nLOCK", 80, "", "", 1.8f, false, -1, 1},
+    {2, "A", 24, "", "", 1.0f, false, -1, 0},
+    {2, "S", 17, "", "", 1.0f, false, -1, 0},
+    {2, "D", 25, "", "", 1.0f, false, -1, 0},
+    {2, "F", 18, "", "", 1.0f, false, -1, 0},
+    {2, "G", 26, "", "", 1.0f, false, -1, 0},
+    {2, "H", 19, "", "", 1.0f, false, -1, 0},
+    {2, "J", 27, "", "", 1.0f, false, -1, 0},
+    {2, "K", 21, "", "", 1.0f, false, -1, 0},
+    {2, "L", 29, "", "", 1.0f, false, -1, 0},
+    {2, ";", 22, "", "+", 1.0f, false, -1, 0},
+    {2, "@", 30, "", "", 1.0f, false, -1, 0},
+    {2, "RETURN", 28, "", "", 3.2f, false, -1, 1},
+    {2, "", -1000, "", "", 0.35f, false, -1, 0},
+    {2, "1", 71, "", "", 1.0f, false, -1, 2},
+    {2, "2", 63, "", "", 1.0f, false, -1, 2},
+    {2, "3", 55, "", "", 1.0f, false, -1, 2},
+    {3, "SHIFT", 48, "", "", 2.3f, true, -1, 1},
+    {3, "Z", 56, "", "", 1.0f, false, -1, 0},
+    {3, "X", 65, "", "", 1.0f, false, -1, 0},
+    {3, "C", 49, "", "", 1.0f, false, -1, 0},
+    {3, "V", 57, "", "", 1.0f, false, -1, 0},
+    {3, "B", 50, "", "", 1.0f, false, -1, 0},
+    {3, "N", 58, "", "", 1.0f, false, -1, 0},
+    {3, "M", 67, "", "", 1.0f, false, -1, 0},
+    {3, ",", 59, "", "<", 1.0f, false, -1, 0},
+    {3, ".", 51, "", ">", 1.0f, false, -1, 0},
+    {3, "/", 70, "", "?", 1.0f, false, -1, 0},
+    {3, "SHIFT", 54, "", "", 2.7f, true, -1, 1},
+    {3, "RPT", 62, "", "", 1.0f, false, -1, 1},
+    {3, "", -1000, "", "", 0.35f, false, -1, 0},
+    {3, "0", 11, "", "", 2.0f, false, -1, 2},
+    {3, ".", 52, "", "", 1.0f, false, -1, 2},
+    {4, "RVS", 64, "", "", 1.5f, false, -1, 1},
+    {4, "RUN\nSTOP", 76, "", "", 1.5f, false, -1, 1},
+    {4, "", 66, "", "", 8.0f, false, -1, 0},
+    {4, "CRSR\n▼", 44, "", "", 1.5f, false, -1, 1},
+    {4, "CRSR\n▶", 5, "", "", 1.5f, false, -1, 1},
+    {4, "", -1000, "", "", 5.35f, false, -1, 0},
+    {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
+static const float layout80_heights[] = {0.0f};
+static const GenLayout layout80 = {"CBM 8296", layout80_keys, 5, layout80_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "8296", 0xFFB8B4AAu, false}};
+
+static const GenKeyDef layout81_keys[] = {
+    {0, "ESC", 16, "", "", 1.0f, false, -1, 1},
+    {0, "1", 8, "", "!", 1.0f, false, -1, 0},
+    {0, "2", 0, "", "\"", 1.0f, false, -1, 0},
+    {0, "3", 73, "", "#", 1.0f, false, -1, 0},
+    {0, "4", 9, "", "$", 1.0f, false, -1, 0},
+    {0, "5", 1, "", "%", 1.0f, false, -1, 0},
+    {0, "6", 74, "", "&", 1.0f, false, -1, 0},
+    {0, "7", 10, "", "'", 1.0f, false, -1, 0},
+    {0, "8", 2, "", "(", 1.0f, false, -1, 0},
+    {0, "9", 75, "", ")", 1.0f, false, -1, 0},
+    {0, "0", 60, "", "", 1.0f, false, -1, 0},
+    {0, ":", 77, "", "*", 1.0f, false, -1, 0},
+    {0, "-", 3, "", "=", 1.0f, false, -1, 0},
     {0, "INST\nDEL", 39, "", "", 1.3f, false, -1, 1},
     {1, "TAB", 32, "", "", 1.4f, false, -1, 1},
     {1, "Q", 40, "", "", 1.0f, false, -1, 0},
@@ -6518,10 +6586,10 @@ static const GenKeyDef layout80_keys[] = {
     {4, "CRSR\n▼", 44, "", "", 1.2f, false, -1, 1},
     {4, "CRSR\n▶", 5, "", "", 1.2f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout80_heights[] = {0.0f};
-static const GenLayout layout80 = {"SuperPET", layout80_keys, 5, layout80_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "SuperPET", 0xFFB8B4AAu, false}};
+static const float layout81_heights[] = {0.0f};
+static const GenLayout layout81 = {"SuperPET", layout81_keys, 5, layout81_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "SuperPET", 0xFFB8B4AAu, false}};
 
-static const GenKeyDef layout81_keys[] = {
+static const GenKeyDef layout82_keys[] = {
     {0, "ESC", 16, "", "", 1.0f, false, -1, 1},
     {0, "1", 8, "", "!", 1.0f, false, -1, 0},
     {0, "2", 0, "", "\"", 1.0f, false, -1, 0},
@@ -6601,10 +6669,10 @@ static const GenKeyDef layout81_keys[] = {
     {4, "CRSR\n▶", 5, "", "", 1.5f, false, -1, 1},
     {4, "", -1000, "", "", 5.35f, false, -1, 0},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout81_heights[] = {0.0f};
-static const GenLayout layout81 = {"SuperPET", layout81_keys, 5, layout81_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "SuperPET", 0xFFB8B4AAu, false}};
+static const float layout82_heights[] = {0.0f};
+static const GenLayout layout82 = {"SuperPET", layout82_keys, 5, layout82_heights, false, false, {0xFF2C2B29u, 0xFF141416u, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFF4A4A4Eu, 0xFFF2F2F2u, 0xFFCFCFD4u, 0xFFCFCFD4u, "commodore ", 0xFFE9E5DAu, "SuperPET", 0xFFB8B4AAu, false}};
 
-static const GenKeyDef layout82_keys[] = {
+static const GenKeyDef layout83_keys[] = {
     {0, "Hold\nScreen", 86, "", "", 1.0f, false, -1, 2},
     {0, "Print\nScreen", 87, "", "", 1.0f, false, -1, 2},
     {0, "Set-Up", 88, "", "", 1.0f, false, -1, 2},
@@ -6679,10 +6747,10 @@ static const GenKeyDef layout82_keys[] = {
     {5, "▲", 170, "", "", 1.0f, false, -1, 1},
     {5, "▶", 168, "", "", 1.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout82_heights[] = {0.0f};
-static const GenLayout layout82 = {"Rainbow 100", layout82_keys, 6, layout82_heights, false, false, {0xFFCFCBC0u, 0xFFECE8DEu, 0xFF26241Fu, 0xFFA9A59Cu, 0xFF1C1B18u, 0xFF8D8A83u, 0xFFF4F2ECu, 0xFF55524Cu, 0xFF55524Cu, "digital ", 0xFF1F3F8Fu, "Rainbow 100", 0xFF55524Cu, false}};
+static const float layout83_heights[] = {0.0f};
+static const GenLayout layout83 = {"Rainbow 100", layout83_keys, 6, layout83_heights, false, false, {0xFFCFCBC0u, 0xFFECE8DEu, 0xFF26241Fu, 0xFFA9A59Cu, 0xFF1C1B18u, 0xFF8D8A83u, 0xFFF4F2ECu, 0xFF55524Cu, 0xFF55524Cu, "digital ", 0xFF1F3F8Fu, "Rainbow 100", 0xFF55524Cu, false}};
 
-static const GenKeyDef layout83_keys[] = {
+static const GenKeyDef layout84_keys[] = {
     {0, "Hold\nScreen", 86, "", "", 1.0f, false, -1, 2},
     {0, "Print\nScreen", 87, "", "", 1.0f, false, -1, 2},
     {0, "Set-Up", 88, "", "", 1.0f, false, -1, 2},
@@ -6801,10 +6869,10 @@ static const GenKeyDef layout83_keys[] = {
     {5, ".", 148, "", "", 1.0f, false, -1, 0},
     {5, "Enter", 149, "", "", 1.0f, false, -1, 2},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout83_heights[] = {0.0f};
-static const GenLayout layout83 = {"Rainbow 100", layout83_keys, 6, layout83_heights, false, false, {0xFFCFCBC0u, 0xFFECE8DEu, 0xFF26241Fu, 0xFFA9A59Cu, 0xFF1C1B18u, 0xFF8D8A83u, 0xFFF4F2ECu, 0xFF55524Cu, 0xFF55524Cu, "digital ", 0xFF1F3F8Fu, "Rainbow 100", 0xFF55524Cu, false}};
+static const float layout84_heights[] = {0.0f};
+static const GenLayout layout84 = {"Rainbow 100", layout84_keys, 6, layout84_heights, false, false, {0xFFCFCBC0u, 0xFFECE8DEu, 0xFF26241Fu, 0xFFA9A59Cu, 0xFF1C1B18u, 0xFF8D8A83u, 0xFFF4F2ECu, 0xFF55524Cu, 0xFF55524Cu, "digital ", 0xFF1F3F8Fu, "Rainbow 100", 0xFF55524Cu, false}};
 
-static const GenKeyDef layout84_keys[] = {
+static const GenKeyDef layout85_keys[] = {
     {0, "F1", 1, "", "", 1.0f, false, -1, 2},
     {0, "", -1000, "", "", 0.5f, false, -1, 0},
     {0, "ESC", 11, "", "", 1.0f, false, -1, 1},
@@ -6878,10 +6946,10 @@ static const GenKeyDef layout84_keys[] = {
     {4, "⇩", 15, "", "", 1.0f, false, -1, 1},
     {4, "ALT", 58, "", "", 1.75f, true, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout84_heights[] = {0.0f};
-static const GenLayout layout84 = {"Sinclair QL", layout84_keys, 5, layout84_heights, false, false, {0xFF161616u, 0xFF232323u, 0xFFF0F0F0u, 0xFF232323u, 0xFFF0F0F0u, 0xFF232323u, 0xFFF0F0F0u, 0xFFBDBDBDu, 0xFFBDBDBDu, "sinclair ", 0xFF7C7C7Cu, "QL", 0xFFB0B0B0u, false}};
+static const float layout85_heights[] = {0.0f};
+static const GenLayout layout85 = {"Sinclair QL", layout85_keys, 5, layout85_heights, false, false, {0xFF161616u, 0xFF232323u, 0xFFF0F0F0u, 0xFF232323u, 0xFFF0F0F0u, 0xFF232323u, 0xFFF0F0F0u, 0xFFBDBDBDu, 0xFFBDBDBDu, "sinclair ", 0xFF7C7C7Cu, "QL", 0xFFB0B0B0u, false}};
 
-static const GenKeyDef layout85_keys[] = {
+static const GenKeyDef layout86_keys[] = {
     {0, "Esc", 1, "", "", 1.0f, false, -1, 1},
     {0, "", -1000, "", "", 0.5f, false, -1, 0},
     {0, "F1", 59, "", "", 1.0f, false, -1, 2},
@@ -6960,10 +7028,10 @@ static const GenKeyDef layout85_keys[] = {
     {5, "↓", 336, "", "", 1.0f, false, -1, 1},
     {5, "→", 333, "", "", 1.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout85_heights[] = {0.0f};
-static const GenLayout layout85 = {"486 PC", layout85_keys, 6, layout85_heights, false, false, {0xFFD6D3CBu, 0xFFF0EEE8u, 0xFF232220u, 0xFFB5B2AAu, 0xFF1C1B19u, 0xFFB5B2AAu, 0xFF1C1B19u, 0xFF5A5852u, 0xFF5A5852u, "486 ", 0xFF2C3E73u, "Enhanced Keyboard", 0xFF3A3834u, false}};
+static const float layout86_heights[] = {0.0f};
+static const GenLayout layout86 = {"486 PC", layout86_keys, 6, layout86_heights, false, false, {0xFFD6D3CBu, 0xFFF0EEE8u, 0xFF232220u, 0xFFB5B2AAu, 0xFF1C1B19u, 0xFFB5B2AAu, 0xFF1C1B19u, 0xFF5A5852u, 0xFF5A5852u, "486 ", 0xFF2C3E73u, "Enhanced Keyboard", 0xFF3A3834u, false}};
 
-static const GenKeyDef layout86_keys[] = {
+static const GenKeyDef layout87_keys[] = {
     {0, "Esc", 1, "", "", 1.0f, false, -1, 1},
     {0, "", -1000, "", "", 0.6f, false, -1, 0},
     {0, "F1", 59, "", "", 1.0f, false, -1, 2},
@@ -7089,10 +7157,10 @@ static const GenKeyDef layout86_keys[] = {
     {5, ".", 83, "Del", "", 1.0f, false, -1, 0},
     {5, "", -1000, "", "", 1.0f, false, -1, 0},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout86_heights[] = {0.0f};
-static const GenLayout layout86 = {"486 PC", layout86_keys, 6, layout86_heights, false, false, {0xFFD6D3CBu, 0xFFF0EEE8u, 0xFF232220u, 0xFFB5B2AAu, 0xFF1C1B19u, 0xFFB5B2AAu, 0xFF1C1B19u, 0xFF5A5852u, 0xFF5A5852u, "486 ", 0xFF2C3E73u, "Enhanced Keyboard", 0xFF3A3834u, false}};
+static const float layout87_heights[] = {0.0f};
+static const GenLayout layout87 = {"486 PC", layout87_keys, 6, layout87_heights, false, false, {0xFFD6D3CBu, 0xFFF0EEE8u, 0xFF232220u, 0xFFB5B2AAu, 0xFF1C1B19u, 0xFFB5B2AAu, 0xFF1C1B19u, 0xFF5A5852u, 0xFF5A5852u, "486 ", 0xFF2C3E73u, "Enhanced Keyboard", 0xFF3A3834u, false}};
 
-static const GenKeyDef layout87_keys[] = {
+static const GenKeyDef layout88_keys[] = {
     {0, "ESC", 27, "", "", 1.25f, false, -1, 1},
     {0, "1", 49, "", "!", 1.0f, false, -1, 0},
     {0, "2", 50, "", "\"", 1.0f, false, -1, 0},
@@ -7154,10 +7222,10 @@ static const GenKeyDef layout87_keys[] = {
     {4, "↓", 273, "", "", 1.0f, false, -1, 1},
     {4, "→", 274, "", "", 1.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout87_heights[] = {0.0f};
-static const GenLayout layout87 = {"RM 380Z", layout87_keys, 5, layout87_heights, false, false, {0xFF8E9092u, 0xFF26272Au, 0xFFF2F2EEu, 0xFF4A4C50u, 0xFFF2F2EEu, 0xFFB0332Bu, 0xFFFFFFFFu, 0xFF5A554Eu, 0xFFCFCFC8u, "RM ", 0xFF1E1F22u, "380Z", 0xFFB0332Bu, false}};
+static const float layout88_heights[] = {0.0f};
+static const GenLayout layout88 = {"RM 380Z", layout88_keys, 5, layout88_heights, false, false, {0xFF8E9092u, 0xFF26272Au, 0xFFF2F2EEu, 0xFF4A4C50u, 0xFFF2F2EEu, 0xFFB0332Bu, 0xFFFFFFFFu, 0xFF5A554Eu, 0xFFCFCFC8u, "RM ", 0xFF1E1F22u, "380Z", 0xFFB0332Bu, false}};
 
-static const GenKeyDef layout88_keys[] = {
+static const GenKeyDef layout89_keys[] = {
     {0, "ESC", 47, "", "", 1.0f, false, -1, 1},
     {0, "1", 43, "", "!", 1.0f, false, -1, 0},
     {0, "2", 46, "", "\"", 1.0f, false, -1, 0},
@@ -7224,10 +7292,10 @@ static const GenKeyDef layout88_keys[] = {
     {4, "↓", 49, "", "", 1.0f, false, -1, 1},
     {4, "→", 50, "", "", 1.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout88_heights[] = {0.0f};
-static const GenLayout layout88 = {"RM LINK 480Z", layout88_keys, 5, layout88_heights, false, false, {0xFFD6CDB8u, 0xFF3A322Bu, 0xFFF4EFE4u, 0xFF6B5E50u, 0xFFF4EFE4u, 0xFFB0332Bu, 0xFFFFFFFFu, 0xFF5A554Eu, 0xFFD8D0C0u, "RM ", 0xFF3A322Bu, "LINK 480Z", 0xFFB0332Bu, false}};
+static const float layout89_heights[] = {0.0f};
+static const GenLayout layout89 = {"RM LINK 480Z", layout89_keys, 5, layout89_heights, false, false, {0xFFD6CDB8u, 0xFF3A322Bu, 0xFFF4EFE4u, 0xFF6B5E50u, 0xFFF4EFE4u, 0xFFB0332Bu, 0xFFFFFFFFu, 0xFF5A554Eu, 0xFFD8D0C0u, "RM ", 0xFF3A322Bu, "LINK 480Z", 0xFFB0332Bu, false}};
 
-static const GenKeyDef layout89_keys[] = {
+static const GenKeyDef layout90_keys[] = {
     {0, "F1", 59, "", "", 1.0f, false, -1, 2},
     {0, "F2", 60, "", "", 1.0f, false, -1, 2},
     {0, "F3", 61, "", "", 1.0f, false, -1, 2},
@@ -7300,10 +7368,10 @@ static const GenKeyDef layout89_keys[] = {
     {5, "←", 75, "", "", 1.0f, false, -1, 1},
     {5, "→", 77, "", "", 1.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout89_heights[] = {0.0f};
-static const GenLayout layout89 = {"RM Nimbus", layout89_keys, 6, layout89_heights, false, false, {0xFFBFC0BCu, 0xFFE9E9E4u, 0xFF26272Au, 0xFF8D8F8Cu, 0xFFF6F6F2u, 0xFF5E6064u, 0xFFF6F6F2u, 0xFF5A554Eu, 0xFF5A5C60u, "RM ", 0xFF26272Au, "Nimbus", 0xFF2F5FA8u, false}};
+static const float layout90_heights[] = {0.0f};
+static const GenLayout layout90 = {"RM Nimbus", layout90_keys, 6, layout90_heights, false, false, {0xFFBFC0BCu, 0xFFE9E9E4u, 0xFF26272Au, 0xFF8D8F8Cu, 0xFFF6F6F2u, 0xFF5E6064u, 0xFFF6F6F2u, 0xFF5A554Eu, 0xFF5A5C60u, "RM ", 0xFF26272Au, "Nimbus", 0xFF2F5FA8u, false}};
 
-static const GenKeyDef layout90_keys[] = {
+static const GenKeyDef layout91_keys[] = {
     {0, "ESC", 0, "", "", 1.0f, false, -1, 1},
     {0, "1", 8, "", "!", 1.0f, false, -1, 0},
     {0, "2", 9, "", "@", 1.0f, false, -1, 0},
@@ -7363,10 +7431,10 @@ static const GenKeyDef layout90_keys[] = {
     {4, "", 19, "", "", 7.5f, false, -1, 0},
     {4, "↓", 49, "", "", 1.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout90_heights[] = {0.0f};
-static const GenLayout layout90 = {"Osborne 1", layout90_keys, 5, layout90_heights, false, false, {0xFFB9B3A3u, 0xFFE6DFCCu, 0xFF2B2A28u, 0xFF8A8475u, 0xFFF6F2E6u, 0xFF3F5E8Cu, 0xFFFFFFFFu, 0xFF5A554Eu, 0xFF55524Bu, "OSBORNE ", 0xFF2B2A28u, "1", 0xFF3F5E8Cu, false}};
+static const float layout91_heights[] = {0.0f};
+static const GenLayout layout91 = {"Osborne 1", layout91_keys, 5, layout91_heights, false, false, {0xFFB9B3A3u, 0xFFE6DFCCu, 0xFF2B2A28u, 0xFF8A8475u, 0xFFF6F2E6u, 0xFF3F5E8Cu, 0xFFFFFFFFu, 0xFF5A554Eu, 0xFF55524Bu, "OSBORNE ", 0xFF2B2A28u, "1", 0xFF3F5E8Cu, false}};
 
-static const GenKeyDef layout91_keys[] = {
+static const GenKeyDef layout92_keys[] = {
     {0, "ESC", 0, "", "", 1.0f, false, -1, 1},
     {0, "1", 8, "", "!", 1.0f, false, -1, 0},
     {0, "2", 9, "", "@", 1.0f, false, -1, 0},
@@ -7425,10 +7493,10 @@ static const GenKeyDef layout91_keys[] = {
     {4, "", 19, "", "", 9.0f, false, -1, 0},
     {4, "↓", 49, "", "", 1.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout91_heights[] = {0.0f};
-static const GenLayout layout91 = {"Osborne Executive", layout91_keys, 5, layout91_heights, false, false, {0xFFC7B796u, 0xFFEDE4CFu, 0xFF2B2A28u, 0xFF8E7E60u, 0xFFF8F3E6u, 0xFF3F5E8Cu, 0xFFFFFFFFu, 0xFF5A554Eu, 0xFF55524Bu, "OSBORNE ", 0xFF2B2A28u, "EXECUTIVE", 0xFF3F5E8Cu, false}};
+static const float layout92_heights[] = {0.0f};
+static const GenLayout layout92 = {"Osborne Executive", layout92_keys, 5, layout92_heights, false, false, {0xFFC7B796u, 0xFFEDE4CFu, 0xFF2B2A28u, 0xFF8E7E60u, 0xFFF8F3E6u, 0xFF3F5E8Cu, 0xFFFFFFFFu, 0xFF5A554Eu, 0xFF55524Bu, "OSBORNE ", 0xFF2B2A28u, "EXECUTIVE", 0xFF3F5E8Cu, false}};
 
-static const GenKeyDef layout92_keys[] = {
+static const GenKeyDef layout93_keys[] = {
     {0, "ESC", 27, "", "", 1.0f, false, -1, 1},
     {0, "1", 49, "", "!", 1.0f, false, -1, 0},
     {0, "2", 50, "", "@", 1.0f, false, -1, 0},
@@ -7492,70 +7560,8 @@ static const GenKeyDef layout92_keys[] = {
     {4, "↓", 529, "", "", 1.0f, false, -1, 1},
     {4, "→", 531, "", "", 1.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout92_heights[] = {0.0f};
-static const GenLayout layout92 = {"Kaypro II", layout92_keys, 5, layout92_heights, false, false, {0xFF5F6F7Eu, 0xFF2C2F33u, 0xFFEDEBE4u, 0xFF4A5058u, 0xFFEDEBE4u, 0xFF7A8C9Cu, 0xFFFFFFFFu, 0xFF5A554Eu, 0xFFC9C6BCu, "KAYPRO ", 0xFFEDEBE4u, "II", 0xFF9FD7A8u, false}};
-
-static const GenKeyDef layout93_keys[] = {
-    {0, "ESC", 6, "", "", 1.0f, false, -1, 1},
-    {0, "1", 0, "", "!", 1.0f, false, -1, 0},
-    {0, "2", 16, "", "\"", 1.0f, false, -1, 0},
-    {0, "3", 8, "", "#", 1.0f, false, -1, 0},
-    {0, "4", 9, "", "$", 1.0f, false, -1, 0},
-    {0, "5", 24, "", "%", 1.0f, false, -1, 0},
-    {0, "6", 32, "", "&", 1.0f, false, -1, 0},
-    {0, "7", 40, "", "'", 1.0f, false, -1, 0},
-    {0, "8", 41, "", "(", 1.0f, false, -1, 0},
-    {0, "9", 48, "", ")", 1.0f, false, -1, 0},
-    {0, "0", 56, "", "", 1.0f, false, -1, 0},
-    {0, "-", 64, "", "=", 1.0f, false, -1, 0},
-    {0, "DEL", 72, "", "", 1.5f, false, -1, 1},
-    {1, "CTRL", 22, "", "", 1.5f, true, -1, 1},
-    {1, "Q", 17, "REM", "", 1.0f, false, -1, 0},
-    {1, "W", 18, "WHILE", "", 1.0f, false, -1, 0},
-    {1, "E", 10, "DATA", "", 1.0f, false, -1, 0},
-    {1, "R", 25, "REPEAT", "", 1.0f, false, -1, 0},
-    {1, "T", 26, "TRACE", "", 1.0f, false, -1, 0},
-    {1, "Y", 33, "RUN", "", 1.0f, false, -1, 0},
-    {1, "U", 42, "UNTIL", "", 1.0f, false, -1, 0},
-    {1, "I", 49, "INPUT", "", 1.0f, false, -1, 0},
-    {1, "O", 50, "ENDPROC", "", 1.0f, false, -1, 0},
-    {1, "P", 57, "PROC", "", 1.0f, false, -1, 0},
-    {1, "@", 65, "", "\\", 1.0f, false, -1, 0},
-    {1, "[", 66, "", "^", 1.0f, false, -1, 0},
-    {2, "A", 21, "AUTO", "", 1.0f, false, -1, 0},
-    {2, "S", 20, "STOP", "", 1.0f, false, -1, 0},
-    {2, "D", 12, "DEL", "", 1.0f, false, -1, 0},
-    {2, "F", 29, "DEFPROC", "", 1.0f, false, -1, 0},
-    {2, "G", 28, "GOTO", "", 1.0f, false, -1, 0},
-    {2, "H", 34, "GOSUB", "", 1.0f, false, -1, 0},
-    {2, "J", 45, "LABEL", "", 1.0f, false, -1, 0},
-    {2, "K", 53, "MON", "", 1.0f, false, -1, 0},
-    {2, "L", 58, "LIST", "", 1.0f, false, -1, 0},
-    {2, ";", 61, "", "+", 1.0f, false, -1, 0},
-    {2, ":", 69, "", "*", 1.0f, false, -1, 0},
-    {2, "]", 73, "", "", 1.0f, false, -1, 0},
-    {2, "RETURN", 75, "", "", 1.75f, false, -1, 1},
-    {3, "SHIFT", 7, "", "", 1.75f, true, -1, 1},
-    {3, "Z", 19, "RESTORE", "", 1.0f, false, -1, 0},
-    {3, "X", 11, "WEND", "", 1.0f, false, -1, 0},
-    {3, "C", 13, "CONT", "", 1.0f, false, -1, 0},
-    {3, "V", 27, "VERIFY", "", 1.0f, false, -1, 0},
-    {3, "B", 37, "BEEP", "", 1.0f, false, -1, 0},
-    {3, "N", 36, "NEXT", "", 1.0f, false, -1, 0},
-    {3, "M", 43, "RETURN", "", 1.0f, false, -1, 0},
-    {3, ",", 51, "", "<", 1.0f, false, -1, 0},
-    {3, ".", 59, "", ">", 1.0f, false, -1, 0},
-    {3, "/", 67, "", "?", 1.0f, false, -1, 0},
-    {3, "SHIFT", 7, "", "", 1.75f, true, -1, 1},
-    {4, "SPACE", 35, "", "", 6.0f, false, -1, 0},
-    {4, "◀", 74, "", "", 1.0f, false, -1, 2},
-    {4, "▲", 4, "", "", 1.0f, false, -1, 2},
-    {4, "▼", 5, "", "", 1.0f, false, -1, 2},
-    {4, "▶", 77, "", "", 1.0f, false, -1, 2},
-    {4, "END", 76, "", "", 1.0f, false, -1, 2},
-    {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout93_heights[] = {0.0f};
-static const GenLayout layout93 = {"Camputers Lynx", layout93_keys, 5, layout93_heights, false, false, {0xFF161616u, 0xFF3A3A3Cu, 0xFFF2F2F2u, 0xFF7E2424u, 0xFFFFFFFFu, 0xFF55555Au, 0xFFFFFFFFu, 0xFFBDBDBDu, 0xFFE36A5Eu, "CAMPUTERS ", 0xFFEDEDEDu, "Lynx 48K", 0xFFE04848u, false}};
+static const GenLayout layout93 = {"Kaypro II", layout93_keys, 5, layout93_heights, false, false, {0xFF5F6F7Eu, 0xFF2C2F33u, 0xFFEDEBE4u, 0xFF4A5058u, 0xFFEDEBE4u, 0xFF7A8C9Cu, 0xFFFFFFFFu, 0xFF5A554Eu, 0xFFC9C6BCu, "KAYPRO ", 0xFFEDEBE4u, "II", 0xFF9FD7A8u, false}};
 
 static const GenKeyDef layout94_keys[] = {
     {0, "ESC", 6, "", "", 1.0f, false, -1, 1},
@@ -7617,7 +7623,7 @@ static const GenKeyDef layout94_keys[] = {
     {4, "END", 76, "", "", 1.0f, false, -1, 2},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout94_heights[] = {0.0f};
-static const GenLayout layout94 = {"Camputers Lynx", layout94_keys, 5, layout94_heights, false, false, {0xFF161616u, 0xFF3A3A3Cu, 0xFFF2F2F2u, 0xFF7E2424u, 0xFFFFFFFFu, 0xFF55555Au, 0xFFFFFFFFu, 0xFFBDBDBDu, 0xFFE36A5Eu, "CAMPUTERS ", 0xFFEDEDEDu, "Lynx 96K", 0xFFE04848u, false}};
+static const GenLayout layout94 = {"Camputers Lynx", layout94_keys, 5, layout94_heights, false, false, {0xFF161616u, 0xFF3A3A3Cu, 0xFFF2F2F2u, 0xFF7E2424u, 0xFFFFFFFFu, 0xFF55555Au, 0xFFFFFFFFu, 0xFFBDBDBDu, 0xFFE36A5Eu, "CAMPUTERS ", 0xFFEDEDEDu, "Lynx 48K", 0xFFE04848u, false}};
 
 static const GenKeyDef layout95_keys[] = {
     {0, "ESC", 6, "", "", 1.0f, false, -1, 1},
@@ -7679,73 +7685,69 @@ static const GenKeyDef layout95_keys[] = {
     {4, "END", 76, "", "", 1.0f, false, -1, 2},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout95_heights[] = {0.0f};
-static const GenLayout layout95 = {"Camputers Lynx", layout95_keys, 5, layout95_heights, false, false, {0xFF161616u, 0xFF3A3A3Cu, 0xFFF2F2F2u, 0xFF7E2424u, 0xFFFFFFFFu, 0xFF55555Au, 0xFFFFFFFFu, 0xFFBDBDBDu, 0xFFE36A5Eu, "CAMPUTERS ", 0xFFEDEDEDu, "Lynx 128K", 0xFFE04848u, false}};
+static const GenLayout layout95 = {"Camputers Lynx", layout95_keys, 5, layout95_heights, false, false, {0xFF161616u, 0xFF3A3A3Cu, 0xFFF2F2F2u, 0xFF7E2424u, 0xFFFFFFFFu, 0xFF55555Au, 0xFFFFFFFFu, 0xFFBDBDBDu, 0xFFE36A5Eu, "CAMPUTERS ", 0xFFEDEDEDu, "Lynx 96K", 0xFFE04848u, false}};
 
 static const GenKeyDef layout96_keys[] = {
-    {0, "STOP", 1, "", "", 1.0f, false, -1, 1},
-    {0, "1", 34, "", "!", 1.0f, false, -1, 0},
-    {0, "2", 30, "", "\"", 1.0f, false, -1, 0},
-    {0, "3", 26, "", "#", 1.0f, false, -1, 0},
-    {0, "4", 22, "", "$", 1.0f, false, -1, 0},
-    {0, "5", 18, "", "%", 1.0f, false, -1, 0},
-    {0, "6", 14, "", "&", 1.0f, false, -1, 0},
-    {0, "7", 10, "", "'", 1.0f, false, -1, 0},
-    {0, "8", 9, "", "", 1.0f, false, -1, 0},
-    {0, "9", 13, "", "", 1.0f, false, -1, 0},
-    {0, "0", 17, "", "", 1.0f, false, -1, 0},
-    {0, "(", 21, "", "[", 1.0f, false, -1, 0},
-    {0, ")", 25, "", "]", 1.0f, false, -1, 0},
-    {0, "*", 29, "", "£", 1.0f, false, -1, 0},
-    {1, "Q", 54, "", "", 1.0f, false, -1, 0},
-    {1, "W", 50, "", "", 1.0f, false, -1, 0},
-    {1, "E", 46, "", "", 1.0f, false, -1, 0},
-    {1, "R", 42, "", "", 1.0f, false, -1, 0},
-    {1, "T", 38, "", "", 1.0f, false, -1, 0},
-    {1, "Y", 16, "", "", 1.0f, false, -1, 0},
-    {1, "U", 8, "", "", 1.0f, false, -1, 0},
-    {1, "I", 12, "", "", 1.0f, false, -1, 0},
-    {1, "O", 20, "", "", 1.0f, false, -1, 0},
-    {1, "P", 37, "", "", 1.0f, false, -1, 0},
-    {1, "=", 41, "", "@", 1.0f, false, -1, 0},
-    {1, "-", 45, "", "\\", 1.0f, false, -1, 0},
-    {1, "+", 49, "", "^", 1.0f, false, -1, 0},
-    {1, "INS", 51, "", "", 1.0f, false, -1, 1},
-    {2, "A", 52, "", "", 1.0f, false, -1, 0},
-    {2, "S", 48, "", "", 1.0f, false, -1, 0},
-    {2, "D", 44, "", "", 1.0f, false, -1, 0},
-    {2, "F", 40, "", "", 1.0f, false, -1, 0},
-    {2, "G", 36, "", "", 1.0f, false, -1, 0},
-    {2, "H", 32, "", "", 1.0f, false, -1, 0},
-    {2, "J", 11, "", "", 1.0f, false, -1, 0},
-    {2, "K", 55, "", "", 1.0f, false, -1, 0},
-    {2, "L", 24, "", "", 1.0f, false, -1, 0},
-    {2, ";", 28, "", ":", 1.0f, false, -1, 0},
-    {2, "NEW\nLINE", 53, "", "", 1.75f, false, -1, 1},
-    {3, "SHIFT", 60, "", "", 1.5f, true, -1, 1},
-    {3, "Z", 47, "", "", 1.0f, false, -1, 0},
-    {3, "X", 43, "", "", 1.0f, false, -1, 0},
-    {3, "C", 39, "", "", 1.0f, false, -1, 0},
-    {3, "V", 35, "", "", 1.0f, false, -1, 0},
-    {3, "B", 31, "", "", 1.0f, false, -1, 0},
-    {3, "N", 15, "", "", 1.0f, false, -1, 0},
-    {3, "M", 19, "", "", 1.0f, false, -1, 0},
-    {3, ",", 23, "", "<", 1.0f, false, -1, 0},
-    {3, ".", 27, "", ">", 1.0f, false, -1, 0},
-    {3, "/", 56, "", "?", 1.0f, false, -1, 0},
-    {3, "SHIFT", 60, "", "", 1.5f, true, -1, 1},
-    {4, "CTRL", 63, "", "", 1.25f, true, -1, 1},
-    {4, "GRAPH", 61, "", "", 1.25f, true, -1, 1},
-    {4, "RPT", 62, "", "", 1.0f, false, -1, 1},
-    {4, "SPACE", 58, "", "", 4.0f, false, -1, 0},
-    {4, "HOME", 59, "", "", 1.0f, false, -1, 2},
-    {4, "VIDEO", 33, "", "", 1.0f, false, -1, 2},
-    {4, "◀", 6, "", "", 1.0f, false, -1, 2},
-    {4, "▲", 7, "", "", 1.0f, false, -1, 2},
-    {4, "▼", 4, "", "", 1.0f, false, -1, 2},
-    {4, "▶", 5, "", "", 1.0f, false, -1, 2},
+    {0, "ESC", 6, "", "", 1.0f, false, -1, 1},
+    {0, "1", 0, "", "!", 1.0f, false, -1, 0},
+    {0, "2", 16, "", "\"", 1.0f, false, -1, 0},
+    {0, "3", 8, "", "#", 1.0f, false, -1, 0},
+    {0, "4", 9, "", "$", 1.0f, false, -1, 0},
+    {0, "5", 24, "", "%", 1.0f, false, -1, 0},
+    {0, "6", 32, "", "&", 1.0f, false, -1, 0},
+    {0, "7", 40, "", "'", 1.0f, false, -1, 0},
+    {0, "8", 41, "", "(", 1.0f, false, -1, 0},
+    {0, "9", 48, "", ")", 1.0f, false, -1, 0},
+    {0, "0", 56, "", "", 1.0f, false, -1, 0},
+    {0, "-", 64, "", "=", 1.0f, false, -1, 0},
+    {0, "DEL", 72, "", "", 1.5f, false, -1, 1},
+    {1, "CTRL", 22, "", "", 1.5f, true, -1, 1},
+    {1, "Q", 17, "REM", "", 1.0f, false, -1, 0},
+    {1, "W", 18, "WHILE", "", 1.0f, false, -1, 0},
+    {1, "E", 10, "DATA", "", 1.0f, false, -1, 0},
+    {1, "R", 25, "REPEAT", "", 1.0f, false, -1, 0},
+    {1, "T", 26, "TRACE", "", 1.0f, false, -1, 0},
+    {1, "Y", 33, "RUN", "", 1.0f, false, -1, 0},
+    {1, "U", 42, "UNTIL", "", 1.0f, false, -1, 0},
+    {1, "I", 49, "INPUT", "", 1.0f, false, -1, 0},
+    {1, "O", 50, "ENDPROC", "", 1.0f, false, -1, 0},
+    {1, "P", 57, "PROC", "", 1.0f, false, -1, 0},
+    {1, "@", 65, "", "\\", 1.0f, false, -1, 0},
+    {1, "[", 66, "", "^", 1.0f, false, -1, 0},
+    {2, "A", 21, "AUTO", "", 1.0f, false, -1, 0},
+    {2, "S", 20, "STOP", "", 1.0f, false, -1, 0},
+    {2, "D", 12, "DEL", "", 1.0f, false, -1, 0},
+    {2, "F", 29, "DEFPROC", "", 1.0f, false, -1, 0},
+    {2, "G", 28, "GOTO", "", 1.0f, false, -1, 0},
+    {2, "H", 34, "GOSUB", "", 1.0f, false, -1, 0},
+    {2, "J", 45, "LABEL", "", 1.0f, false, -1, 0},
+    {2, "K", 53, "MON", "", 1.0f, false, -1, 0},
+    {2, "L", 58, "LIST", "", 1.0f, false, -1, 0},
+    {2, ";", 61, "", "+", 1.0f, false, -1, 0},
+    {2, ":", 69, "", "*", 1.0f, false, -1, 0},
+    {2, "]", 73, "", "", 1.0f, false, -1, 0},
+    {2, "RETURN", 75, "", "", 1.75f, false, -1, 1},
+    {3, "SHIFT", 7, "", "", 1.75f, true, -1, 1},
+    {3, "Z", 19, "RESTORE", "", 1.0f, false, -1, 0},
+    {3, "X", 11, "WEND", "", 1.0f, false, -1, 0},
+    {3, "C", 13, "CONT", "", 1.0f, false, -1, 0},
+    {3, "V", 27, "VERIFY", "", 1.0f, false, -1, 0},
+    {3, "B", 37, "BEEP", "", 1.0f, false, -1, 0},
+    {3, "N", 36, "NEXT", "", 1.0f, false, -1, 0},
+    {3, "M", 43, "RETURN", "", 1.0f, false, -1, 0},
+    {3, ",", 51, "", "<", 1.0f, false, -1, 0},
+    {3, ".", 59, "", ">", 1.0f, false, -1, 0},
+    {3, "/", 67, "", "?", 1.0f, false, -1, 0},
+    {3, "SHIFT", 7, "", "", 1.75f, true, -1, 1},
+    {4, "SPACE", 35, "", "", 6.0f, false, -1, 0},
+    {4, "◀", 74, "", "", 1.0f, false, -1, 2},
+    {4, "▲", 4, "", "", 1.0f, false, -1, 2},
+    {4, "▼", 5, "", "", 1.0f, false, -1, 2},
+    {4, "▶", 77, "", "", 1.0f, false, -1, 2},
+    {4, "END", 76, "", "", 1.0f, false, -1, 2},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout96_heights[] = {0.0f};
-static const GenLayout layout96 = {"Grundy NewBrain", layout96_keys, 5, layout96_heights, false, false, {0xFF1E1E20u, 0xFF101012u, 0xFFEAE5D8u, 0xFF4F4840u, 0xFFF3EEE2u, 0xFF34322Fu, 0xFFF3EEE2u, 0xFFB8B2A4u, 0xFFE8A13Au, "Grundy ", 0xFFC2BBABu, "NewBrain", 0xFFE8A13Au, false}};
+static const GenLayout layout96 = {"Camputers Lynx", layout96_keys, 5, layout96_heights, false, false, {0xFF161616u, 0xFF3A3A3Cu, 0xFFF2F2F2u, 0xFF7E2424u, 0xFFFFFFFFu, 0xFF55555Au, 0xFFFFFFFFu, 0xFFBDBDBDu, 0xFFE36A5Eu, "CAMPUTERS ", 0xFFEDEDEDu, "Lynx 128K", 0xFFE04848u, false}};
 
 static const GenKeyDef layout97_keys[] = {
     {0, "STOP", 1, "", "", 1.0f, false, -1, 1},
@@ -7811,191 +7813,75 @@ static const GenKeyDef layout97_keys[] = {
     {4, "▶", 5, "", "", 1.0f, false, -1, 2},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout97_heights[] = {0.0f};
-static const GenLayout layout97 = {"Grundy NewBrain", layout97_keys, 5, layout97_heights, false, false, {0xFF1E1E20u, 0xFF101012u, 0xFFEAE5D8u, 0xFF4F4840u, 0xFFF3EEE2u, 0xFF34322Fu, 0xFFF3EEE2u, 0xFFB8B2A4u, 0xFFE8A13Au, "Grundy ", 0xFFC2BBABu, "NewBrain A", 0xFFE8A13Au, false}};
+static const GenLayout layout97 = {"Grundy NewBrain", layout97_keys, 5, layout97_heights, false, false, {0xFF1E1E20u, 0xFF101012u, 0xFFEAE5D8u, 0xFF4F4840u, 0xFFF3EEE2u, 0xFF34322Fu, 0xFFF3EEE2u, 0xFFB8B2A4u, 0xFFE8A13Au, "Grundy ", 0xFFC2BBABu, "NewBrain", 0xFFE8A13Au, false}};
 
 static const GenKeyDef layout98_keys[] = {
-    {0, "Esc", 1, "", "", 1.2f, false, -1, 1},
-    {0, "F1", 59, "", "", 1.0f, false, -1, 2},
-    {0, "F2", 60, "", "", 1.0f, false, -1, 2},
-    {0, "F3", 61, "", "", 1.0f, false, -1, 2},
-    {0, "F4", 62, "", "", 1.0f, false, -1, 2},
-    {0, "F5", 63, "", "", 1.0f, false, -1, 2},
-    {0, "F6", 64, "", "", 1.0f, false, -1, 2},
-    {0, "F7", 65, "", "", 1.0f, false, -1, 2},
-    {0, "F8", 66, "", "", 1.0f, false, -1, 2},
-    {0, "F9", 67, "", "", 1.0f, false, -1, 2},
-    {0, "F10", 68, "", "", 1.0f, false, -1, 2},
-    {0, "", -1000, "", "", 0.3f, false, -1, 0},
-    {0, "Del", 339, "", "", 1.0f, false, -1, 1},
-    {0, "Home", 327, "", "", 1.0f, false, -1, 1},
-    {0, "End", 335, "", "", 1.0f, false, -1, 1},
-    {1, "`", 41, "", "~", 1.0f, false, -1, 0},
-    {1, "1", 2, "", "!", 1.0f, false, -1, 0},
-    {1, "2", 3, "", "@", 1.0f, false, -1, 0},
-    {1, "3", 4, "", "#", 1.0f, false, -1, 0},
-    {1, "4", 5, "", "$", 1.0f, false, -1, 0},
-    {1, "5", 6, "", "%", 1.0f, false, -1, 0},
-    {1, "6", 7, "", "^", 1.0f, false, -1, 0},
-    {1, "7", 8, "", "&", 1.0f, false, -1, 0},
-    {1, "8", 9, "", "*", 1.0f, false, -1, 0},
-    {1, "9", 10, "", "(", 1.0f, false, -1, 0},
-    {1, "0", 11, "", ")", 1.0f, false, -1, 0},
-    {1, "-", 12, "", "_", 1.0f, false, -1, 0},
-    {1, "=", 13, "", "+", 1.0f, false, -1, 0},
-    {1, "⌫", 14, "", "", 1.5f, false, -1, 1},
-    {2, "Tab", 15, "", "", 1.5f, false, -1, 1},
-    {2, "Q", 16, "", "", 1.0f, false, -1, 0},
-    {2, "W", 17, "", "", 1.0f, false, -1, 0},
-    {2, "E", 18, "", "", 1.0f, false, -1, 0},
-    {2, "R", 19, "", "", 1.0f, false, -1, 0},
-    {2, "T", 20, "", "", 1.0f, false, -1, 0},
-    {2, "Y", 21, "", "", 1.0f, false, -1, 0},
-    {2, "U", 22, "", "", 1.0f, false, -1, 0},
-    {2, "I", 23, "", "", 1.0f, false, -1, 0},
-    {2, "O", 24, "", "", 1.0f, false, -1, 0},
-    {2, "P", 25, "", "", 1.0f, false, -1, 0},
-    {2, "[", 26, "", "{", 1.0f, false, -1, 0},
-    {2, "]", 27, "", "}", 1.0f, false, -1, 0},
-    {2, "\\", 43, "", "|", 1.0f, false, -1, 0},
-    {3, "Ctrl", 29, "", "", 1.8f, true, -1, 1},
-    {3, "A", 30, "", "", 1.0f, false, -1, 0},
-    {3, "S", 31, "", "", 1.0f, false, -1, 0},
-    {3, "D", 32, "", "", 1.0f, false, -1, 0},
-    {3, "F", 33, "", "", 1.0f, false, -1, 0},
-    {3, "G", 34, "", "", 1.0f, false, -1, 0},
-    {3, "H", 35, "", "", 1.0f, false, -1, 0},
-    {3, "J", 36, "", "", 1.0f, false, -1, 0},
-    {3, "K", 37, "", "", 1.0f, false, -1, 0},
-    {3, "L", 38, "", "", 1.0f, false, -1, 0},
-    {3, ";", 39, "", ":", 1.0f, false, -1, 0},
-    {3, "'", 40, "", "\"", 1.0f, false, -1, 0},
-    {3, "Enter", 28, "", "", 1.7f, false, -1, 1},
-    {4, "Shift", 42, "", "", 2.3f, true, -1, 1},
-    {4, "Z", 44, "", "", 1.0f, false, -1, 0},
-    {4, "X", 45, "", "", 1.0f, false, -1, 0},
-    {4, "C", 46, "", "", 1.0f, false, -1, 0},
-    {4, "V", 47, "", "", 1.0f, false, -1, 0},
-    {4, "B", 48, "", "", 1.0f, false, -1, 0},
-    {4, "N", 49, "", "", 1.0f, false, -1, 0},
-    {4, "M", 50, "", "", 1.0f, false, -1, 0},
-    {4, ",", 51, "", "<", 1.0f, false, -1, 0},
-    {4, ".", 52, "", ">", 1.0f, false, -1, 0},
-    {4, "/", 53, "", "?", 1.0f, false, -1, 0},
-    {4, "Shift", 54, "", "", 2.2f, true, -1, 1},
-    {5, "Caps", 58, "", "", 1.5f, false, -1, 1},
-    {5, "Alt", 56, "", "", 1.3f, true, -1, 1},
-    {5, "", 57, "", "", 6.7f, false, -1, 0},
-    {5, "Alt", 56, "", "", 1.0f, true, -1, 1},
-    {5, "←", 331, "", "", 1.0f, false, -1, 1},
-    {5, "↑", 328, "", "", 1.0f, false, -1, 1},
-    {5, "↓", 336, "", "", 1.0f, false, -1, 1},
-    {5, "→", 333, "", "", 1.0f, false, -1, 1},
+    {0, "STOP", 1, "", "", 1.0f, false, -1, 1},
+    {0, "1", 34, "", "!", 1.0f, false, -1, 0},
+    {0, "2", 30, "", "\"", 1.0f, false, -1, 0},
+    {0, "3", 26, "", "#", 1.0f, false, -1, 0},
+    {0, "4", 22, "", "$", 1.0f, false, -1, 0},
+    {0, "5", 18, "", "%", 1.0f, false, -1, 0},
+    {0, "6", 14, "", "&", 1.0f, false, -1, 0},
+    {0, "7", 10, "", "'", 1.0f, false, -1, 0},
+    {0, "8", 9, "", "", 1.0f, false, -1, 0},
+    {0, "9", 13, "", "", 1.0f, false, -1, 0},
+    {0, "0", 17, "", "", 1.0f, false, -1, 0},
+    {0, "(", 21, "", "[", 1.0f, false, -1, 0},
+    {0, ")", 25, "", "]", 1.0f, false, -1, 0},
+    {0, "*", 29, "", "£", 1.0f, false, -1, 0},
+    {1, "Q", 54, "", "", 1.0f, false, -1, 0},
+    {1, "W", 50, "", "", 1.0f, false, -1, 0},
+    {1, "E", 46, "", "", 1.0f, false, -1, 0},
+    {1, "R", 42, "", "", 1.0f, false, -1, 0},
+    {1, "T", 38, "", "", 1.0f, false, -1, 0},
+    {1, "Y", 16, "", "", 1.0f, false, -1, 0},
+    {1, "U", 8, "", "", 1.0f, false, -1, 0},
+    {1, "I", 12, "", "", 1.0f, false, -1, 0},
+    {1, "O", 20, "", "", 1.0f, false, -1, 0},
+    {1, "P", 37, "", "", 1.0f, false, -1, 0},
+    {1, "=", 41, "", "@", 1.0f, false, -1, 0},
+    {1, "-", 45, "", "\\", 1.0f, false, -1, 0},
+    {1, "+", 49, "", "^", 1.0f, false, -1, 0},
+    {1, "INS", 51, "", "", 1.0f, false, -1, 1},
+    {2, "A", 52, "", "", 1.0f, false, -1, 0},
+    {2, "S", 48, "", "", 1.0f, false, -1, 0},
+    {2, "D", 44, "", "", 1.0f, false, -1, 0},
+    {2, "F", 40, "", "", 1.0f, false, -1, 0},
+    {2, "G", 36, "", "", 1.0f, false, -1, 0},
+    {2, "H", 32, "", "", 1.0f, false, -1, 0},
+    {2, "J", 11, "", "", 1.0f, false, -1, 0},
+    {2, "K", 55, "", "", 1.0f, false, -1, 0},
+    {2, "L", 24, "", "", 1.0f, false, -1, 0},
+    {2, ";", 28, "", ":", 1.0f, false, -1, 0},
+    {2, "NEW\nLINE", 53, "", "", 1.75f, false, -1, 1},
+    {3, "SHIFT", 60, "", "", 1.5f, true, -1, 1},
+    {3, "Z", 47, "", "", 1.0f, false, -1, 0},
+    {3, "X", 43, "", "", 1.0f, false, -1, 0},
+    {3, "C", 39, "", "", 1.0f, false, -1, 0},
+    {3, "V", 35, "", "", 1.0f, false, -1, 0},
+    {3, "B", 31, "", "", 1.0f, false, -1, 0},
+    {3, "N", 15, "", "", 1.0f, false, -1, 0},
+    {3, "M", 19, "", "", 1.0f, false, -1, 0},
+    {3, ",", 23, "", "<", 1.0f, false, -1, 0},
+    {3, ".", 27, "", ">", 1.0f, false, -1, 0},
+    {3, "/", 56, "", "?", 1.0f, false, -1, 0},
+    {3, "SHIFT", 60, "", "", 1.5f, true, -1, 1},
+    {4, "CTRL", 63, "", "", 1.25f, true, -1, 1},
+    {4, "GRAPH", 61, "", "", 1.25f, true, -1, 1},
+    {4, "RPT", 62, "", "", 1.0f, false, -1, 1},
+    {4, "SPACE", 58, "", "", 4.0f, false, -1, 0},
+    {4, "HOME", 59, "", "", 1.0f, false, -1, 2},
+    {4, "VIDEO", 33, "", "", 1.0f, false, -1, 2},
+    {4, "◀", 6, "", "", 1.0f, false, -1, 2},
+    {4, "▲", 7, "", "", 1.0f, false, -1, 2},
+    {4, "▼", 4, "", "", 1.0f, false, -1, 2},
+    {4, "▶", 5, "", "", 1.0f, false, -1, 2},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout98_heights[] = {0.0f};
-static const GenLayout layout98 = {"Amstrad PC1512", layout98_keys, 6, layout98_heights, false, false, {0xFFD6D3CCu, 0xFFECE9E1u, 0xFF262626u, 0xFFAAA69Du, 0xFF262626u, 0xFF7D7A73u, 0xFFFFFFFFu, 0xFF5A5852u, 0xFF5A5852u, "AMSTRAD ", 0xFF262626u, "PC1512", 0xFFC8282Du, false}};
+static const GenLayout layout98 = {"Grundy NewBrain", layout98_keys, 5, layout98_heights, false, false, {0xFF1E1E20u, 0xFF101012u, 0xFFEAE5D8u, 0xFF4F4840u, 0xFFF3EEE2u, 0xFF34322Fu, 0xFFF3EEE2u, 0xFFB8B2A4u, 0xFFE8A13Au, "Grundy ", 0xFFC2BBABu, "NewBrain A", 0xFFE8A13Au, false}};
 
 static const GenKeyDef layout99_keys[] = {
-    {0, "F1", 59, "", "", 1.0f, false, -1, 2},
-    {0, "F2", 60, "", "", 1.0f, false, -1, 2},
-    {0, "", -1000, "", "", 0.3f, false, -1, 0},
-    {0, "Esc", 1, "", "", 1.0f, false, -1, 1},
-    {0, "1", 2, "", "!", 1.0f, false, -1, 0},
-    {0, "2", 3, "", "@", 1.0f, false, -1, 0},
-    {0, "3", 4, "", "#", 1.0f, false, -1, 0},
-    {0, "4", 5, "", "$", 1.0f, false, -1, 0},
-    {0, "5", 6, "", "%", 1.0f, false, -1, 0},
-    {0, "6", 7, "", "^", 1.0f, false, -1, 0},
-    {0, "7", 8, "", "&", 1.0f, false, -1, 0},
-    {0, "8", 9, "", "*", 1.0f, false, -1, 0},
-    {0, "9", 10, "", "(", 1.0f, false, -1, 0},
-    {0, "0", 11, "", ")", 1.0f, false, -1, 0},
-    {0, "-", 12, "", "_", 1.0f, false, -1, 0},
-    {0, "=", 13, "", "+", 1.0f, false, -1, 0},
-    {0, "⌫", 14, "", "", 1.5f, false, -1, 1},
-    {0, "", -1000, "", "", 0.3f, false, -1, 0},
-    {0, "Num Lock", 69, "", "", 2.0f, false, -1, 1},
-    {0, "Scroll", 70, "", "", 2.0f, false, -1, 1},
-    {1, "F3", 61, "", "", 1.0f, false, -1, 2},
-    {1, "F4", 62, "", "", 1.0f, false, -1, 2},
-    {1, "", -1000, "", "", 0.3f, false, -1, 0},
-    {1, "Tab", 15, "", "", 1.5f, false, -1, 1},
-    {1, "Q", 16, "", "", 1.0f, false, -1, 0},
-    {1, "W", 17, "", "", 1.0f, false, -1, 0},
-    {1, "E", 18, "", "", 1.0f, false, -1, 0},
-    {1, "R", 19, "", "", 1.0f, false, -1, 0},
-    {1, "T", 20, "", "", 1.0f, false, -1, 0},
-    {1, "Y", 21, "", "", 1.0f, false, -1, 0},
-    {1, "U", 22, "", "", 1.0f, false, -1, 0},
-    {1, "I", 23, "", "", 1.0f, false, -1, 0},
-    {1, "O", 24, "", "", 1.0f, false, -1, 0},
-    {1, "P", 25, "", "", 1.0f, false, -1, 0},
-    {1, "[", 26, "", "{", 1.0f, false, -1, 0},
-    {1, "]", 27, "", "}", 1.0f, false, -1, 0},
-    {1, "", -1000, "", "", 1.0f, false, -1, 0},
-    {1, "", -1000, "", "", 0.3f, false, -1, 0},
-    {1, "7", 71, "Home", "", 1.0f, false, -1, 0},
-    {1, "8", 72, "↑", "", 1.0f, false, -1, 0},
-    {1, "9", 73, "PgUp", "", 1.0f, false, -1, 0},
-    {1, "−", 74, "", "", 1.0f, false, -1, 1},
-    {2, "F5", 63, "", "", 1.0f, false, -1, 2},
-    {2, "F6", 64, "", "", 1.0f, false, -1, 2},
-    {2, "", -1000, "", "", 0.3f, false, -1, 0},
-    {2, "Ctrl", 29, "", "", 1.5f, true, -1, 1},
-    {2, "A", 30, "", "", 1.0f, false, -1, 0},
-    {2, "S", 31, "", "", 1.0f, false, -1, 0},
-    {2, "D", 32, "", "", 1.0f, false, -1, 0},
-    {2, "F", 33, "", "", 1.0f, false, -1, 0},
-    {2, "G", 34, "", "", 1.0f, false, -1, 0},
-    {2, "H", 35, "", "", 1.0f, false, -1, 0},
-    {2, "J", 36, "", "", 1.0f, false, -1, 0},
-    {2, "K", 37, "", "", 1.0f, false, -1, 0},
-    {2, "L", 38, "", "", 1.0f, false, -1, 0},
-    {2, ";", 39, "", ":", 1.0f, false, -1, 0},
-    {2, "'", 40, "", "\"", 1.0f, false, -1, 0},
-    {2, "`", 41, "", "~", 1.0f, false, -1, 0},
-    {2, "↵", 28, "", "", 1.0f, false, -1, 1},
-    {2, "", -1000, "", "", 0.3f, false, -1, 0},
-    {2, "4", 75, "←", "", 1.0f, false, -1, 0},
-    {2, "5", 76, "", "", 1.0f, false, -1, 0},
-    {2, "6", 77, "→", "", 1.0f, false, -1, 0},
-    {2, "+", 78, "", "", 1.0f, false, -1, 1},
-    {3, "F7", 65, "", "", 1.0f, false, -1, 2},
-    {3, "F8", 66, "", "", 1.0f, false, -1, 2},
-    {3, "", -1000, "", "", 0.3f, false, -1, 0},
-    {3, "Shift", 42, "", "", 1.2f, true, -1, 1},
-    {3, "\\", 43, "", "|", 1.0f, false, -1, 0},
-    {3, "Z", 44, "", "", 1.0f, false, -1, 0},
-    {3, "X", 45, "", "", 1.0f, false, -1, 0},
-    {3, "C", 46, "", "", 1.0f, false, -1, 0},
-    {3, "V", 47, "", "", 1.0f, false, -1, 0},
-    {3, "B", 48, "", "", 1.0f, false, -1, 0},
-    {3, "N", 49, "", "", 1.0f, false, -1, 0},
-    {3, "M", 50, "", "", 1.0f, false, -1, 0},
-    {3, ",", 51, "", "<", 1.0f, false, -1, 0},
-    {3, ".", 52, "", ">", 1.0f, false, -1, 0},
-    {3, "/", 53, "", "?", 1.0f, false, -1, 0},
-    {3, "Shift", 54, "", "", 1.3f, true, -1, 1},
-    {3, "PrtSc", 55, "", "", 1.0f, false, -1, 1},
-    {3, "", -1000, "", "", 0.3f, false, -1, 0},
-    {3, "1", 79, "End", "", 1.0f, false, -1, 0},
-    {3, "2", 80, "↓", "", 1.0f, false, -1, 0},
-    {3, "3", 81, "PgDn", "", 1.0f, false, -1, 0},
-    {3, "", -1000, "", "", 1.0f, false, -1, 0},
-    {4, "F9", 67, "", "", 1.0f, false, -1, 2},
-    {4, "F10", 68, "", "", 1.0f, false, -1, 2},
-    {4, "", -1000, "", "", 0.3f, false, -1, 0},
-    {4, "Alt", 56, "", "", 1.5f, true, -1, 1},
-    {4, "", 57, "", "", 11.0f, false, -1, 0},
-    {4, "Caps Lock", 58, "", "", 2.0f, false, -1, 1},
-    {4, "", -1000, "", "", 0.3f, false, -1, 0},
-    {4, "0", 82, "Ins", "", 2.0f, false, -1, 0},
-    {4, ".", 83, "Del", "", 1.0f, false, -1, 0},
-    {4, "", -1000, "", "", 1.0f, false, -1, 0},
-    {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout99_heights[] = {0.0f};
-static const GenLayout layout99 = {"Amstrad PC1512", layout99_keys, 5, layout99_heights, false, false, {0xFFD6D3CCu, 0xFFECE9E1u, 0xFF262626u, 0xFFAAA69Du, 0xFF262626u, 0xFF7D7A73u, 0xFFFFFFFFu, 0xFF5A5852u, 0xFF5A5852u, "AMSTRAD ", 0xFF262626u, "PC1512", 0xFFC8282Du, false}};
-
-static const GenKeyDef layout100_keys[] = {
     {0, "Esc", 1, "", "", 1.2f, false, -1, 1},
     {0, "F1", 59, "", "", 1.0f, false, -1, 2},
     {0, "F2", 60, "", "", 1.0f, false, -1, 2},
@@ -8073,10 +7959,10 @@ static const GenKeyDef layout100_keys[] = {
     {5, "↓", 336, "", "", 1.0f, false, -1, 1},
     {5, "→", 333, "", "", 1.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout100_heights[] = {0.0f};
-static const GenLayout layout100 = {"Amstrad PC1640", layout100_keys, 6, layout100_heights, false, false, {0xFFD6D3CCu, 0xFFECE9E1u, 0xFF262626u, 0xFFAAA69Du, 0xFF262626u, 0xFF7D7A73u, 0xFFFFFFFFu, 0xFF5A5852u, 0xFF5A5852u, "AMSTRAD ", 0xFF262626u, "PC1640", 0xFFC8282Du, false}};
+static const float layout99_heights[] = {0.0f};
+static const GenLayout layout99 = {"Amstrad PC1512", layout99_keys, 6, layout99_heights, false, false, {0xFFD6D3CCu, 0xFFECE9E1u, 0xFF262626u, 0xFFAAA69Du, 0xFF262626u, 0xFF7D7A73u, 0xFFFFFFFFu, 0xFF5A5852u, 0xFF5A5852u, "AMSTRAD ", 0xFF262626u, "PC1512", 0xFFC8282Du, false}};
 
-static const GenKeyDef layout101_keys[] = {
+static const GenKeyDef layout100_keys[] = {
     {0, "F1", 59, "", "", 1.0f, false, -1, 2},
     {0, "F2", 60, "", "", 1.0f, false, -1, 2},
     {0, "", -1000, "", "", 0.3f, false, -1, 0},
@@ -8174,88 +8060,190 @@ static const GenKeyDef layout101_keys[] = {
     {4, ".", 83, "Del", "", 1.0f, false, -1, 0},
     {4, "", -1000, "", "", 1.0f, false, -1, 0},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
+static const float layout100_heights[] = {0.0f};
+static const GenLayout layout100 = {"Amstrad PC1512", layout100_keys, 5, layout100_heights, false, false, {0xFFD6D3CCu, 0xFFECE9E1u, 0xFF262626u, 0xFFAAA69Du, 0xFF262626u, 0xFF7D7A73u, 0xFFFFFFFFu, 0xFF5A5852u, 0xFF5A5852u, "AMSTRAD ", 0xFF262626u, "PC1512", 0xFFC8282Du, false}};
+
+static const GenKeyDef layout101_keys[] = {
+    {0, "Esc", 1, "", "", 1.2f, false, -1, 1},
+    {0, "F1", 59, "", "", 1.0f, false, -1, 2},
+    {0, "F2", 60, "", "", 1.0f, false, -1, 2},
+    {0, "F3", 61, "", "", 1.0f, false, -1, 2},
+    {0, "F4", 62, "", "", 1.0f, false, -1, 2},
+    {0, "F5", 63, "", "", 1.0f, false, -1, 2},
+    {0, "F6", 64, "", "", 1.0f, false, -1, 2},
+    {0, "F7", 65, "", "", 1.0f, false, -1, 2},
+    {0, "F8", 66, "", "", 1.0f, false, -1, 2},
+    {0, "F9", 67, "", "", 1.0f, false, -1, 2},
+    {0, "F10", 68, "", "", 1.0f, false, -1, 2},
+    {0, "", -1000, "", "", 0.3f, false, -1, 0},
+    {0, "Del", 339, "", "", 1.0f, false, -1, 1},
+    {0, "Home", 327, "", "", 1.0f, false, -1, 1},
+    {0, "End", 335, "", "", 1.0f, false, -1, 1},
+    {1, "`", 41, "", "~", 1.0f, false, -1, 0},
+    {1, "1", 2, "", "!", 1.0f, false, -1, 0},
+    {1, "2", 3, "", "@", 1.0f, false, -1, 0},
+    {1, "3", 4, "", "#", 1.0f, false, -1, 0},
+    {1, "4", 5, "", "$", 1.0f, false, -1, 0},
+    {1, "5", 6, "", "%", 1.0f, false, -1, 0},
+    {1, "6", 7, "", "^", 1.0f, false, -1, 0},
+    {1, "7", 8, "", "&", 1.0f, false, -1, 0},
+    {1, "8", 9, "", "*", 1.0f, false, -1, 0},
+    {1, "9", 10, "", "(", 1.0f, false, -1, 0},
+    {1, "0", 11, "", ")", 1.0f, false, -1, 0},
+    {1, "-", 12, "", "_", 1.0f, false, -1, 0},
+    {1, "=", 13, "", "+", 1.0f, false, -1, 0},
+    {1, "⌫", 14, "", "", 1.5f, false, -1, 1},
+    {2, "Tab", 15, "", "", 1.5f, false, -1, 1},
+    {2, "Q", 16, "", "", 1.0f, false, -1, 0},
+    {2, "W", 17, "", "", 1.0f, false, -1, 0},
+    {2, "E", 18, "", "", 1.0f, false, -1, 0},
+    {2, "R", 19, "", "", 1.0f, false, -1, 0},
+    {2, "T", 20, "", "", 1.0f, false, -1, 0},
+    {2, "Y", 21, "", "", 1.0f, false, -1, 0},
+    {2, "U", 22, "", "", 1.0f, false, -1, 0},
+    {2, "I", 23, "", "", 1.0f, false, -1, 0},
+    {2, "O", 24, "", "", 1.0f, false, -1, 0},
+    {2, "P", 25, "", "", 1.0f, false, -1, 0},
+    {2, "[", 26, "", "{", 1.0f, false, -1, 0},
+    {2, "]", 27, "", "}", 1.0f, false, -1, 0},
+    {2, "\\", 43, "", "|", 1.0f, false, -1, 0},
+    {3, "Ctrl", 29, "", "", 1.8f, true, -1, 1},
+    {3, "A", 30, "", "", 1.0f, false, -1, 0},
+    {3, "S", 31, "", "", 1.0f, false, -1, 0},
+    {3, "D", 32, "", "", 1.0f, false, -1, 0},
+    {3, "F", 33, "", "", 1.0f, false, -1, 0},
+    {3, "G", 34, "", "", 1.0f, false, -1, 0},
+    {3, "H", 35, "", "", 1.0f, false, -1, 0},
+    {3, "J", 36, "", "", 1.0f, false, -1, 0},
+    {3, "K", 37, "", "", 1.0f, false, -1, 0},
+    {3, "L", 38, "", "", 1.0f, false, -1, 0},
+    {3, ";", 39, "", ":", 1.0f, false, -1, 0},
+    {3, "'", 40, "", "\"", 1.0f, false, -1, 0},
+    {3, "Enter", 28, "", "", 1.7f, false, -1, 1},
+    {4, "Shift", 42, "", "", 2.3f, true, -1, 1},
+    {4, "Z", 44, "", "", 1.0f, false, -1, 0},
+    {4, "X", 45, "", "", 1.0f, false, -1, 0},
+    {4, "C", 46, "", "", 1.0f, false, -1, 0},
+    {4, "V", 47, "", "", 1.0f, false, -1, 0},
+    {4, "B", 48, "", "", 1.0f, false, -1, 0},
+    {4, "N", 49, "", "", 1.0f, false, -1, 0},
+    {4, "M", 50, "", "", 1.0f, false, -1, 0},
+    {4, ",", 51, "", "<", 1.0f, false, -1, 0},
+    {4, ".", 52, "", ">", 1.0f, false, -1, 0},
+    {4, "/", 53, "", "?", 1.0f, false, -1, 0},
+    {4, "Shift", 54, "", "", 2.2f, true, -1, 1},
+    {5, "Caps", 58, "", "", 1.5f, false, -1, 1},
+    {5, "Alt", 56, "", "", 1.3f, true, -1, 1},
+    {5, "", 57, "", "", 6.7f, false, -1, 0},
+    {5, "Alt", 56, "", "", 1.0f, true, -1, 1},
+    {5, "←", 331, "", "", 1.0f, false, -1, 1},
+    {5, "↑", 328, "", "", 1.0f, false, -1, 1},
+    {5, "↓", 336, "", "", 1.0f, false, -1, 1},
+    {5, "→", 333, "", "", 1.0f, false, -1, 1},
+    {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout101_heights[] = {0.0f};
-static const GenLayout layout101 = {"Amstrad PC1640", layout101_keys, 5, layout101_heights, false, false, {0xFFD6D3CCu, 0xFFECE9E1u, 0xFF262626u, 0xFFAAA69Du, 0xFF262626u, 0xFF7D7A73u, 0xFFFFFFFFu, 0xFF5A5852u, 0xFF5A5852u, "AMSTRAD ", 0xFF262626u, "PC1640", 0xFFC8282Du, false}};
+static const GenLayout layout101 = {"Amstrad PC1640", layout101_keys, 6, layout101_heights, false, false, {0xFFD6D3CCu, 0xFFECE9E1u, 0xFF262626u, 0xFFAAA69Du, 0xFF262626u, 0xFF7D7A73u, 0xFFFFFFFFu, 0xFF5A5852u, 0xFF5A5852u, "AMSTRAD ", 0xFF262626u, "PC1640", 0xFFC8282Du, false}};
 
 static const GenKeyDef layout102_keys[] = {
-    {0, "F1\nF2", 2, "", "", 1.0f, false, -1, 2},
-    {0, "F3\nF4", 0, "", "", 1.0f, false, -1, 2},
-    {0, "F5\nF6", 80, "", "", 1.0f, false, -1, 2},
-    {0, "F7\nF8", 84, "", "", 1.0f, false, -1, 2},
-    {0, "EXIT", 8, "", "", 1.0f, false, -1, 1},
-    {0, "PTR", 9, "", "", 1.0f, false, -1, 1},
-    {0, "CUT", 10, "", "", 1.0f, false, -1, 1},
-    {0, "COPY", 11, "", "", 1.0f, false, -1, 1},
-    {0, "PASTE", 3, "", "", 1.0f, false, -1, 1},
-    {0, "CAN", 82, "", "", 1.0f, false, -1, 1},
-    {1, "STOP", 66, "", "", 1.0f, false, -1, 1},
-    {1, "1", 64, "", "!", 1.0f, false, -1, 0},
-    {1, "2", 65, "", "\"", 1.0f, false, -1, 0},
-    {1, "3", 57, "", "£", 1.0f, false, -1, 0},
-    {1, "4", 56, "", "$", 1.0f, false, -1, 0},
-    {1, "5", 49, "", "%", 1.0f, false, -1, 0},
-    {1, "6", 48, "", "'", 1.0f, false, -1, 0},
-    {1, "7", 41, "", "&", 1.0f, false, -1, 0},
-    {1, "8", 40, "", "*", 1.0f, false, -1, 0},
-    {1, "9", 33, "", "(", 1.0f, false, -1, 0},
-    {1, "0", 32, "", ")", 1.0f, false, -1, 0},
-    {1, "-", 25, "", "_", 1.0f, false, -1, 0},
-    {1, "=", 24, "", "+", 1.0f, false, -1, 0},
-    {1, "←DEL", 79, "", "", 1.5f, false, -1, 1},
-    {2, "TAB", 68, "", "", 1.5f, false, -1, 1},
-    {2, "Q", 67, "", "", 1.0f, false, -1, 0},
-    {2, "W", 59, "", "", 1.0f, false, -1, 0},
-    {2, "E", 58, "", "", 1.0f, false, -1, 0},
-    {2, "R", 50, "", "", 1.0f, false, -1, 0},
-    {2, "T", 51, "", "", 1.0f, false, -1, 0},
-    {2, "Y", 43, "", "", 1.0f, false, -1, 0},
-    {2, "U", 42, "", "", 1.0f, false, -1, 0},
-    {2, "I", 35, "", "", 1.0f, false, -1, 0},
-    {2, "O", 34, "", "", 1.0f, false, -1, 0},
-    {2, "P", 27, "", "", 1.0f, false, -1, 0},
-    {2, "[", 26, "", "{", 1.0f, false, -1, 0},
-    {2, "]", 17, "", "}", 1.0f, false, -1, 0},
-    {2, "DEL→", 16, "", "", 1.5f, false, -1, 1},
-    {3, "LOCK", 70, "", "", 1.75f, false, -1, 1},
-    {3, "A", 69, "", "", 1.0f, false, -1, 0},
-    {3, "S", 60, "", "", 1.0f, false, -1, 0},
-    {3, "D", 61, "", "", 1.0f, false, -1, 0},
-    {3, "F", 53, "", "", 1.0f, false, -1, 0},
-    {3, "G", 52, "", "", 1.0f, false, -1, 0},
-    {3, "H", 44, "", "", 1.0f, false, -1, 0},
-    {3, "J", 45, "", "", 1.0f, false, -1, 0},
-    {3, "K", 37, "", "", 1.0f, false, -1, 0},
-    {3, "L", 36, "", "", 1.0f, false, -1, 0},
-    {3, ";", 29, "", ":", 1.0f, false, -1, 0},
-    {3, "#", 19, "", ">", 1.0f, false, -1, 0},
-    {3, "RETURN", 18, "", "", 1.75f, false, -1, 1},
-    {4, "SHIFT", 21, "", "", 1.5f, true, -1, 1},
-    {4, "<", 28, "", "§", 1.0f, false, -1, 0},
-    {4, "Z", 71, "", "", 1.0f, false, -1, 0},
-    {4, "X", 63, "", "", 1.0f, false, -1, 0},
-    {4, "C", 62, "", "", 1.0f, false, -1, 0},
-    {4, "V", 55, "", "", 1.0f, false, -1, 0},
-    {4, "B", 54, "", "", 1.0f, false, -1, 0},
-    {4, "N", 46, "", "", 1.0f, false, -1, 0},
-    {4, "M", 38, "", "", 1.0f, false, -1, 0},
-    {4, ",", 39, "", "", 1.0f, false, -1, 0},
-    {4, ".", 31, "", "", 1.0f, false, -1, 0},
-    {4, "/", 30, "", "?", 1.0f, false, -1, 0},
-    {4, "½", 22, "", "@", 1.0f, false, -1, 0},
-    {4, "SHIFT", 21, "", "", 1.5f, true, -1, 1},
-    {5, "EXTRA", 81, "", "", 1.5f, true, -1, 1},
-    {5, "ALT", 87, "", "", 1.25f, true, -1, 1},
-    {5, "[+]", 23, "", "", 1.0f, false, -1, 2},
-    {5, "SPACE", 47, "", "", 5.0f, false, -1, 0},
-    {5, "[-]", 83, "", "", 1.0f, false, -1, 2},
-    {5, "◀", 15, "", "", 1.0f, false, -1, 2},
-    {5, "▲", 14, "", "", 1.0f, false, -1, 2},
-    {5, "▼", 86, "", "", 1.0f, false, -1, 2},
-    {5, "▶", 6, "", "", 1.0f, false, -1, 2},
-    {5, "ENTER", 85, "", "", 1.5f, false, -1, 2},
+    {0, "F1", 59, "", "", 1.0f, false, -1, 2},
+    {0, "F2", 60, "", "", 1.0f, false, -1, 2},
+    {0, "", -1000, "", "", 0.3f, false, -1, 0},
+    {0, "Esc", 1, "", "", 1.0f, false, -1, 1},
+    {0, "1", 2, "", "!", 1.0f, false, -1, 0},
+    {0, "2", 3, "", "@", 1.0f, false, -1, 0},
+    {0, "3", 4, "", "#", 1.0f, false, -1, 0},
+    {0, "4", 5, "", "$", 1.0f, false, -1, 0},
+    {0, "5", 6, "", "%", 1.0f, false, -1, 0},
+    {0, "6", 7, "", "^", 1.0f, false, -1, 0},
+    {0, "7", 8, "", "&", 1.0f, false, -1, 0},
+    {0, "8", 9, "", "*", 1.0f, false, -1, 0},
+    {0, "9", 10, "", "(", 1.0f, false, -1, 0},
+    {0, "0", 11, "", ")", 1.0f, false, -1, 0},
+    {0, "-", 12, "", "_", 1.0f, false, -1, 0},
+    {0, "=", 13, "", "+", 1.0f, false, -1, 0},
+    {0, "⌫", 14, "", "", 1.5f, false, -1, 1},
+    {0, "", -1000, "", "", 0.3f, false, -1, 0},
+    {0, "Num Lock", 69, "", "", 2.0f, false, -1, 1},
+    {0, "Scroll", 70, "", "", 2.0f, false, -1, 1},
+    {1, "F3", 61, "", "", 1.0f, false, -1, 2},
+    {1, "F4", 62, "", "", 1.0f, false, -1, 2},
+    {1, "", -1000, "", "", 0.3f, false, -1, 0},
+    {1, "Tab", 15, "", "", 1.5f, false, -1, 1},
+    {1, "Q", 16, "", "", 1.0f, false, -1, 0},
+    {1, "W", 17, "", "", 1.0f, false, -1, 0},
+    {1, "E", 18, "", "", 1.0f, false, -1, 0},
+    {1, "R", 19, "", "", 1.0f, false, -1, 0},
+    {1, "T", 20, "", "", 1.0f, false, -1, 0},
+    {1, "Y", 21, "", "", 1.0f, false, -1, 0},
+    {1, "U", 22, "", "", 1.0f, false, -1, 0},
+    {1, "I", 23, "", "", 1.0f, false, -1, 0},
+    {1, "O", 24, "", "", 1.0f, false, -1, 0},
+    {1, "P", 25, "", "", 1.0f, false, -1, 0},
+    {1, "[", 26, "", "{", 1.0f, false, -1, 0},
+    {1, "]", 27, "", "}", 1.0f, false, -1, 0},
+    {1, "", -1000, "", "", 1.0f, false, -1, 0},
+    {1, "", -1000, "", "", 0.3f, false, -1, 0},
+    {1, "7", 71, "Home", "", 1.0f, false, -1, 0},
+    {1, "8", 72, "↑", "", 1.0f, false, -1, 0},
+    {1, "9", 73, "PgUp", "", 1.0f, false, -1, 0},
+    {1, "−", 74, "", "", 1.0f, false, -1, 1},
+    {2, "F5", 63, "", "", 1.0f, false, -1, 2},
+    {2, "F6", 64, "", "", 1.0f, false, -1, 2},
+    {2, "", -1000, "", "", 0.3f, false, -1, 0},
+    {2, "Ctrl", 29, "", "", 1.5f, true, -1, 1},
+    {2, "A", 30, "", "", 1.0f, false, -1, 0},
+    {2, "S", 31, "", "", 1.0f, false, -1, 0},
+    {2, "D", 32, "", "", 1.0f, false, -1, 0},
+    {2, "F", 33, "", "", 1.0f, false, -1, 0},
+    {2, "G", 34, "", "", 1.0f, false, -1, 0},
+    {2, "H", 35, "", "", 1.0f, false, -1, 0},
+    {2, "J", 36, "", "", 1.0f, false, -1, 0},
+    {2, "K", 37, "", "", 1.0f, false, -1, 0},
+    {2, "L", 38, "", "", 1.0f, false, -1, 0},
+    {2, ";", 39, "", ":", 1.0f, false, -1, 0},
+    {2, "'", 40, "", "\"", 1.0f, false, -1, 0},
+    {2, "`", 41, "", "~", 1.0f, false, -1, 0},
+    {2, "↵", 28, "", "", 1.0f, false, -1, 1},
+    {2, "", -1000, "", "", 0.3f, false, -1, 0},
+    {2, "4", 75, "←", "", 1.0f, false, -1, 0},
+    {2, "5", 76, "", "", 1.0f, false, -1, 0},
+    {2, "6", 77, "→", "", 1.0f, false, -1, 0},
+    {2, "+", 78, "", "", 1.0f, false, -1, 1},
+    {3, "F7", 65, "", "", 1.0f, false, -1, 2},
+    {3, "F8", 66, "", "", 1.0f, false, -1, 2},
+    {3, "", -1000, "", "", 0.3f, false, -1, 0},
+    {3, "Shift", 42, "", "", 1.2f, true, -1, 1},
+    {3, "\\", 43, "", "|", 1.0f, false, -1, 0},
+    {3, "Z", 44, "", "", 1.0f, false, -1, 0},
+    {3, "X", 45, "", "", 1.0f, false, -1, 0},
+    {3, "C", 46, "", "", 1.0f, false, -1, 0},
+    {3, "V", 47, "", "", 1.0f, false, -1, 0},
+    {3, "B", 48, "", "", 1.0f, false, -1, 0},
+    {3, "N", 49, "", "", 1.0f, false, -1, 0},
+    {3, "M", 50, "", "", 1.0f, false, -1, 0},
+    {3, ",", 51, "", "<", 1.0f, false, -1, 0},
+    {3, ".", 52, "", ">", 1.0f, false, -1, 0},
+    {3, "/", 53, "", "?", 1.0f, false, -1, 0},
+    {3, "Shift", 54, "", "", 1.3f, true, -1, 1},
+    {3, "PrtSc", 55, "", "", 1.0f, false, -1, 1},
+    {3, "", -1000, "", "", 0.3f, false, -1, 0},
+    {3, "1", 79, "End", "", 1.0f, false, -1, 0},
+    {3, "2", 80, "↓", "", 1.0f, false, -1, 0},
+    {3, "3", 81, "PgDn", "", 1.0f, false, -1, 0},
+    {3, "", -1000, "", "", 1.0f, false, -1, 0},
+    {4, "F9", 67, "", "", 1.0f, false, -1, 2},
+    {4, "F10", 68, "", "", 1.0f, false, -1, 2},
+    {4, "", -1000, "", "", 0.3f, false, -1, 0},
+    {4, "Alt", 56, "", "", 1.5f, true, -1, 1},
+    {4, "", 57, "", "", 11.0f, false, -1, 0},
+    {4, "Caps Lock", 58, "", "", 2.0f, false, -1, 1},
+    {4, "", -1000, "", "", 0.3f, false, -1, 0},
+    {4, "0", 82, "Ins", "", 2.0f, false, -1, 0},
+    {4, ".", 83, "Del", "", 1.0f, false, -1, 0},
+    {4, "", -1000, "", "", 1.0f, false, -1, 0},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout102_heights[] = {0.0f};
-static const GenLayout layout102 = {"Amstrad PCW", layout102_keys, 6, layout102_heights, false, false, {0xFFDAD6CCu, 0xFFEEEBE3u, 0xFF2A2A2Au, 0xFF8E8B84u, 0xFFFFFFFFu, 0xFF4A4A4Cu, 0xFFFFFFFFu, 0xFF5A5852u, 0xFF5A5852u, "AMSTRAD ", 0xFF2A2A2Au, "PCW8256", 0xFFC8282Du, false}};
+static const GenLayout layout102 = {"Amstrad PC1640", layout102_keys, 5, layout102_heights, false, false, {0xFFD6D3CCu, 0xFFECE9E1u, 0xFF262626u, 0xFFAAA69Du, 0xFF262626u, 0xFF7D7A73u, 0xFFFFFFFFu, 0xFF5A5852u, 0xFF5A5852u, "AMSTRAD ", 0xFF262626u, "PC1640", 0xFFC8282Du, false}};
 
 static const GenKeyDef layout103_keys[] = {
     {0, "F1\nF2", 2, "", "", 1.0f, false, -1, 2},
@@ -8335,106 +8323,89 @@ static const GenKeyDef layout103_keys[] = {
     {5, "ENTER", 85, "", "", 1.5f, false, -1, 2},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout103_heights[] = {0.0f};
-static const GenLayout layout103 = {"Amstrad PCW", layout103_keys, 6, layout103_heights, false, false, {0xFFDAD6CCu, 0xFFEEEBE3u, 0xFF2A2A2Au, 0xFF8E8B84u, 0xFFFFFFFFu, 0xFF4A4A4Cu, 0xFFFFFFFFu, 0xFF5A5852u, 0xFF5A5852u, "AMSTRAD ", 0xFF2A2A2Au, "PCW8512", 0xFFC8282Du, false}};
+static const GenLayout layout103 = {"Amstrad PCW", layout103_keys, 6, layout103_heights, false, false, {0xFFDAD6CCu, 0xFFEEEBE3u, 0xFF2A2A2Au, 0xFF8E8B84u, 0xFFFFFFFFu, 0xFF4A4A4Cu, 0xFFFFFFFFu, 0xFF5A5852u, 0xFF5A5852u, "AMSTRAD ", 0xFF2A2A2Au, "PCW8256", 0xFFC8282Du, false}};
 
 static const GenKeyDef layout104_keys[] = {
-    {0, "ESC", 27, "", "", 1.25f, false, -1, 1},
-    {0, "1", 49, "", "!", 1.0f, false, -1, 0},
-    {0, "2", 50, "", "@", 1.0f, false, -1, 0},
-    {0, "3", 51, "", "#", 1.0f, false, -1, 0},
-    {0, "4", 52, "", "$", 1.0f, false, -1, 0},
-    {0, "5", 53, "", "%", 1.0f, false, -1, 0},
-    {0, "6", 54, "", "^", 1.0f, false, -1, 0},
-    {0, "7", 55, "", "&", 1.0f, false, -1, 0},
-    {0, "8", 56, "", "*", 1.0f, false, -1, 0},
-    {0, "9", 57, "", "(", 1.0f, false, -1, 0},
-    {0, "0", 48, "", ")", 1.0f, false, -1, 0},
-    {0, "-", 45, "", "_", 1.0f, false, -1, 0},
-    {0, "=", 61, "", "+", 1.0f, false, -1, 0},
-    {0, "`", 96, "", "~", 1.0f, false, -1, 0},
-    {0, "BACK SPACE", 8, "", "", 1.75f, false, -1, 1},
-    {1, "TAB", 9, "", "", 1.5f, false, -1, 1},
-    {1, "Q", 81, "", "", 1.0f, false, -1, 0},
-    {1, "W", 87, "", "", 1.0f, false, -1, 0},
-    {1, "E", 69, "", "", 1.0f, false, -1, 0},
-    {1, "R", 82, "", "", 1.0f, false, -1, 0},
-    {1, "T", 84, "", "", 1.0f, false, -1, 0},
-    {1, "Y", 89, "", "", 1.0f, false, -1, 0},
-    {1, "U", 85, "", "", 1.0f, false, -1, 0},
-    {1, "I", 73, "", "", 1.0f, false, -1, 0},
-    {1, "O", 79, "", "", 1.0f, false, -1, 0},
-    {1, "P", 80, "", "", 1.0f, false, -1, 0},
-    {1, "[", 91, "", "{", 1.0f, false, -1, 0},
-    {1, "]", 93, "", "}", 1.0f, false, -1, 0},
-    {1, "LINE FEED", 10, "", "", 1.25f, false, -1, 1},
-    {1, "RUB OUT", 127, "", "", 1.25f, false, -1, 1},
-    {2, "CTRL", 257, "", "", 1.75f, true, -1, 1},
-    {2, "A", 65, "", "", 1.0f, false, -1, 0},
-    {2, "S", 83, "", "", 1.0f, false, -1, 0},
-    {2, "D", 68, "", "", 1.0f, false, -1, 0},
-    {2, "F", 70, "", "", 1.0f, false, -1, 0},
-    {2, "G", 71, "", "", 1.0f, false, -1, 0},
-    {2, "H", 72, "", "", 1.0f, false, -1, 0},
-    {2, "J", 74, "", "", 1.0f, false, -1, 0},
-    {2, "K", 75, "", "", 1.0f, false, -1, 0},
-    {2, "L", 76, "", "", 1.0f, false, -1, 0},
-    {2, ";", 59, "", ":", 1.0f, false, -1, 0},
-    {2, "'", 39, "", "\"", 1.0f, false, -1, 0},
-    {2, "RETURN", 13, "", "", 2.25f, false, -1, 1},
-    {3, "SHIFT", 256, "", "", 2.25f, true, -1, 1},
-    {3, "Z", 90, "", "", 1.0f, false, -1, 0},
-    {3, "X", 88, "", "", 1.0f, false, -1, 0},
-    {3, "C", 67, "", "", 1.0f, false, -1, 0},
-    {3, "V", 86, "", "", 1.0f, false, -1, 0},
-    {3, "B", 66, "", "", 1.0f, false, -1, 0},
-    {3, "N", 78, "", "", 1.0f, false, -1, 0},
-    {3, "M", 77, "", "", 1.0f, false, -1, 0},
-    {3, ",", 44, "", "<", 1.0f, false, -1, 0},
-    {3, ".", 46, "", ">", 1.0f, false, -1, 0},
-    {3, "/", 47, "", "?", 1.0f, false, -1, 0},
-    {3, "\\", 92, "", "|", 1.0f, false, -1, 0},
-    {3, "SHIFT", 256, "", "", 1.75f, true, -1, 1},
-    {4, "CAPS LOCK", 258, "", "", 2.0f, false, -1, 1},
-    {4, "", 32, "", "", 9.0f, false, -1, 0},
-    {4, "←", 275, "", "", 1.0f, false, -1, 1},
-    {4, "↑", 272, "", "", 1.0f, false, -1, 1},
-    {4, "↓", 273, "", "", 1.0f, false, -1, 1},
-    {4, "→", 274, "", "", 1.0f, false, -1, 1},
+    {0, "F1\nF2", 2, "", "", 1.0f, false, -1, 2},
+    {0, "F3\nF4", 0, "", "", 1.0f, false, -1, 2},
+    {0, "F5\nF6", 80, "", "", 1.0f, false, -1, 2},
+    {0, "F7\nF8", 84, "", "", 1.0f, false, -1, 2},
+    {0, "EXIT", 8, "", "", 1.0f, false, -1, 1},
+    {0, "PTR", 9, "", "", 1.0f, false, -1, 1},
+    {0, "CUT", 10, "", "", 1.0f, false, -1, 1},
+    {0, "COPY", 11, "", "", 1.0f, false, -1, 1},
+    {0, "PASTE", 3, "", "", 1.0f, false, -1, 1},
+    {0, "CAN", 82, "", "", 1.0f, false, -1, 1},
+    {1, "STOP", 66, "", "", 1.0f, false, -1, 1},
+    {1, "1", 64, "", "!", 1.0f, false, -1, 0},
+    {1, "2", 65, "", "\"", 1.0f, false, -1, 0},
+    {1, "3", 57, "", "£", 1.0f, false, -1, 0},
+    {1, "4", 56, "", "$", 1.0f, false, -1, 0},
+    {1, "5", 49, "", "%", 1.0f, false, -1, 0},
+    {1, "6", 48, "", "'", 1.0f, false, -1, 0},
+    {1, "7", 41, "", "&", 1.0f, false, -1, 0},
+    {1, "8", 40, "", "*", 1.0f, false, -1, 0},
+    {1, "9", 33, "", "(", 1.0f, false, -1, 0},
+    {1, "0", 32, "", ")", 1.0f, false, -1, 0},
+    {1, "-", 25, "", "_", 1.0f, false, -1, 0},
+    {1, "=", 24, "", "+", 1.0f, false, -1, 0},
+    {1, "←DEL", 79, "", "", 1.5f, false, -1, 1},
+    {2, "TAB", 68, "", "", 1.5f, false, -1, 1},
+    {2, "Q", 67, "", "", 1.0f, false, -1, 0},
+    {2, "W", 59, "", "", 1.0f, false, -1, 0},
+    {2, "E", 58, "", "", 1.0f, false, -1, 0},
+    {2, "R", 50, "", "", 1.0f, false, -1, 0},
+    {2, "T", 51, "", "", 1.0f, false, -1, 0},
+    {2, "Y", 43, "", "", 1.0f, false, -1, 0},
+    {2, "U", 42, "", "", 1.0f, false, -1, 0},
+    {2, "I", 35, "", "", 1.0f, false, -1, 0},
+    {2, "O", 34, "", "", 1.0f, false, -1, 0},
+    {2, "P", 27, "", "", 1.0f, false, -1, 0},
+    {2, "[", 26, "", "{", 1.0f, false, -1, 0},
+    {2, "]", 17, "", "}", 1.0f, false, -1, 0},
+    {2, "DEL→", 16, "", "", 1.5f, false, -1, 1},
+    {3, "LOCK", 70, "", "", 1.75f, false, -1, 1},
+    {3, "A", 69, "", "", 1.0f, false, -1, 0},
+    {3, "S", 60, "", "", 1.0f, false, -1, 0},
+    {3, "D", 61, "", "", 1.0f, false, -1, 0},
+    {3, "F", 53, "", "", 1.0f, false, -1, 0},
+    {3, "G", 52, "", "", 1.0f, false, -1, 0},
+    {3, "H", 44, "", "", 1.0f, false, -1, 0},
+    {3, "J", 45, "", "", 1.0f, false, -1, 0},
+    {3, "K", 37, "", "", 1.0f, false, -1, 0},
+    {3, "L", 36, "", "", 1.0f, false, -1, 0},
+    {3, ";", 29, "", ":", 1.0f, false, -1, 0},
+    {3, "#", 19, "", ">", 1.0f, false, -1, 0},
+    {3, "RETURN", 18, "", "", 1.75f, false, -1, 1},
+    {4, "SHIFT", 21, "", "", 1.5f, true, -1, 1},
+    {4, "<", 28, "", "§", 1.0f, false, -1, 0},
+    {4, "Z", 71, "", "", 1.0f, false, -1, 0},
+    {4, "X", 63, "", "", 1.0f, false, -1, 0},
+    {4, "C", 62, "", "", 1.0f, false, -1, 0},
+    {4, "V", 55, "", "", 1.0f, false, -1, 0},
+    {4, "B", 54, "", "", 1.0f, false, -1, 0},
+    {4, "N", 46, "", "", 1.0f, false, -1, 0},
+    {4, "M", 38, "", "", 1.0f, false, -1, 0},
+    {4, ",", 39, "", "", 1.0f, false, -1, 0},
+    {4, ".", 31, "", "", 1.0f, false, -1, 0},
+    {4, "/", 30, "", "?", 1.0f, false, -1, 0},
+    {4, "½", 22, "", "@", 1.0f, false, -1, 0},
+    {4, "SHIFT", 21, "", "", 1.5f, true, -1, 1},
+    {5, "EXTRA", 81, "", "", 1.5f, true, -1, 1},
+    {5, "ALT", 87, "", "", 1.25f, true, -1, 1},
+    {5, "[+]", 23, "", "", 1.0f, false, -1, 2},
+    {5, "SPACE", 47, "", "", 5.0f, false, -1, 0},
+    {5, "[-]", 83, "", "", 1.0f, false, -1, 2},
+    {5, "◀", 15, "", "", 1.0f, false, -1, 2},
+    {5, "▲", 14, "", "", 1.0f, false, -1, 2},
+    {5, "▼", 86, "", "", 1.0f, false, -1, 2},
+    {5, "▶", 6, "", "", 1.0f, false, -1, 2},
+    {5, "ENTER", 85, "", "", 1.5f, false, -1, 2},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout104_heights[] = {0.0f};
-static const GenLayout layout104 = {"Altair 8800 terminal", layout104_keys, 5, layout104_heights, false, false, {0xFFB8B4AAu, 0xFFECE8DDu, 0xFF24221Eu, 0xFF5B5852u, 0xFFF4F1EAu, 0xFF2F5E95u, 0xFFFFFFFFu, 0xFF5A554Eu, 0xFF5A554Eu, "ALTAIR ", 0xFF24221Eu, "8800", 0xFF2F5E95u, false}};
+static const GenLayout layout104 = {"Amstrad PCW", layout104_keys, 6, layout104_heights, false, false, {0xFFDAD6CCu, 0xFFEEEBE3u, 0xFF2A2A2Au, 0xFF8E8B84u, 0xFFFFFFFFu, 0xFF4A4A4Cu, 0xFFFFFFFFu, 0xFF5A5852u, 0xFF5A5852u, "AMSTRAD ", 0xFF2A2A2Au, "PCW8512", 0xFFC8282Du, false}};
 
 static const GenKeyDef layout105_keys[] = {
-    {0, "15", 527, "SENSE", "", 1.0f, false, -1, 0},
-    {0, "14", 526, "SENSE", "", 1.0f, false, -1, 0},
-    {0, "13", 525, "SENSE", "", 1.0f, false, -1, 0},
-    {0, "12", 524, "SENSE", "", 1.0f, false, -1, 0},
-    {0, "11", 523, "SENSE", "", 1.0f, false, -1, 0},
-    {0, "10", 522, "SENSE", "", 1.0f, false, -1, 0},
-    {0, "9", 521, "SENSE", "", 1.0f, false, -1, 0},
-    {0, "8", 520, "SENSE", "", 1.0f, false, -1, 0},
-    {1, "7", 519, "", "", 1.0f, false, -1, 0},
-    {1, "6", 518, "", "", 1.0f, false, -1, 0},
-    {1, "5", 517, "", "", 1.0f, false, -1, 0},
-    {1, "4", 516, "", "", 1.0f, false, -1, 0},
-    {1, "3", 515, "", "", 1.0f, false, -1, 0},
-    {1, "2", 514, "", "", 1.0f, false, -1, 0},
-    {1, "1", 513, "", "", 1.0f, false, -1, 0},
-    {1, "0", 512, "", "", 1.0f, false, -1, 0},
-    {2, "STOP", 529, "", "", 1.5f, false, -1, 1},
-    {2, "RUN", 528, "", "", 1.5f, false, -1, 1},
-    {2, "SINGLE STEP", 530, "", "", 1.5f, false, -1, 1},
-    {2, "RESET", 535, "", "", 1.5f, false, -1, 1},
-    {2, "ALL DOWN", 536, "", "", 1.5f, false, -1, 2},
-    {3, "EXAMINE", 531, "", "", 2.0f, false, -1, 1},
-    {3, "EXAMINE NEXT", 532, "", "", 2.0f, false, -1, 1},
-    {3, "DEPOSIT", 533, "", "", 2.0f, false, -1, 1},
-    {3, "DEPOSIT NEXT", 534, "", "", 2.0f, false, -1, 1},
-    {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout105_heights[] = {0.0f};
-static const GenLayout layout105 = {"Altair 8800 front panel", layout105_keys, 4, layout105_heights, false, false, {0xFF1E2229u, 0xFFC8CCD2u, 0xFF1E2229u, 0xFF2C5D96u, 0xFFFFFFFFu, 0xFF6E747Cu, 0xFFFFFFFFu, 0xFFB0B8C8u, 0xFFB0B8C8u, "ALTAIR ", 0xFFF2F2F2u, "8800 front panel", 0xFF6FA6E0u, false}};
-
-static const GenKeyDef layout106_keys[] = {
     {0, "ESC", 27, "", "", 1.25f, false, -1, 1},
     {0, "1", 49, "", "!", 1.0f, false, -1, 0},
     {0, "2", 50, "", "@", 1.0f, false, -1, 0},
@@ -8498,10 +8469,10 @@ static const GenKeyDef layout106_keys[] = {
     {4, "↓", 273, "", "", 1.0f, false, -1, 1},
     {4, "→", 274, "", "", 1.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout106_heights[] = {0.0f};
-static const GenLayout layout106 = {"IMSAI 8080 terminal", layout106_keys, 5, layout106_heights, false, false, {0xFFB8B4AAu, 0xFFECE8DDu, 0xFF24221Eu, 0xFF5B5852u, 0xFFF4F1EAu, 0xFFB8322Cu, 0xFFFFFFFFu, 0xFF5A554Eu, 0xFF5A554Eu, "IMSAI ", 0xFF24221Eu, "8080", 0xFFB8322Cu, false}};
+static const float layout105_heights[] = {0.0f};
+static const GenLayout layout105 = {"Altair 8800 terminal", layout105_keys, 5, layout105_heights, false, false, {0xFFB8B4AAu, 0xFFECE8DDu, 0xFF24221Eu, 0xFF5B5852u, 0xFFF4F1EAu, 0xFF2F5E95u, 0xFFFFFFFFu, 0xFF5A554Eu, 0xFF5A554Eu, "ALTAIR ", 0xFF24221Eu, "8800", 0xFF2F5E95u, false}};
 
-static const GenKeyDef layout107_keys[] = {
+static const GenKeyDef layout106_keys[] = {
     {0, "15", 527, "SENSE", "", 1.0f, false, -1, 0},
     {0, "14", 526, "SENSE", "", 1.0f, false, -1, 0},
     {0, "13", 525, "SENSE", "", 1.0f, false, -1, 0},
@@ -8528,10 +8499,107 @@ static const GenKeyDef layout107_keys[] = {
     {3, "DEPOSIT", 533, "", "", 2.0f, false, -1, 1},
     {3, "DEPOSIT NEXT", 534, "", "", 2.0f, false, -1, 1},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
+static const float layout106_heights[] = {0.0f};
+static const GenLayout layout106 = {"Altair 8800 front panel", layout106_keys, 4, layout106_heights, false, false, {0xFF1E2229u, 0xFFC8CCD2u, 0xFF1E2229u, 0xFF2C5D96u, 0xFFFFFFFFu, 0xFF6E747Cu, 0xFFFFFFFFu, 0xFFB0B8C8u, 0xFFB0B8C8u, "ALTAIR ", 0xFFF2F2F2u, "8800 front panel", 0xFF6FA6E0u, false}};
+
+static const GenKeyDef layout107_keys[] = {
+    {0, "ESC", 27, "", "", 1.25f, false, -1, 1},
+    {0, "1", 49, "", "!", 1.0f, false, -1, 0},
+    {0, "2", 50, "", "@", 1.0f, false, -1, 0},
+    {0, "3", 51, "", "#", 1.0f, false, -1, 0},
+    {0, "4", 52, "", "$", 1.0f, false, -1, 0},
+    {0, "5", 53, "", "%", 1.0f, false, -1, 0},
+    {0, "6", 54, "", "^", 1.0f, false, -1, 0},
+    {0, "7", 55, "", "&", 1.0f, false, -1, 0},
+    {0, "8", 56, "", "*", 1.0f, false, -1, 0},
+    {0, "9", 57, "", "(", 1.0f, false, -1, 0},
+    {0, "0", 48, "", ")", 1.0f, false, -1, 0},
+    {0, "-", 45, "", "_", 1.0f, false, -1, 0},
+    {0, "=", 61, "", "+", 1.0f, false, -1, 0},
+    {0, "`", 96, "", "~", 1.0f, false, -1, 0},
+    {0, "BACK SPACE", 8, "", "", 1.75f, false, -1, 1},
+    {1, "TAB", 9, "", "", 1.5f, false, -1, 1},
+    {1, "Q", 81, "", "", 1.0f, false, -1, 0},
+    {1, "W", 87, "", "", 1.0f, false, -1, 0},
+    {1, "E", 69, "", "", 1.0f, false, -1, 0},
+    {1, "R", 82, "", "", 1.0f, false, -1, 0},
+    {1, "T", 84, "", "", 1.0f, false, -1, 0},
+    {1, "Y", 89, "", "", 1.0f, false, -1, 0},
+    {1, "U", 85, "", "", 1.0f, false, -1, 0},
+    {1, "I", 73, "", "", 1.0f, false, -1, 0},
+    {1, "O", 79, "", "", 1.0f, false, -1, 0},
+    {1, "P", 80, "", "", 1.0f, false, -1, 0},
+    {1, "[", 91, "", "{", 1.0f, false, -1, 0},
+    {1, "]", 93, "", "}", 1.0f, false, -1, 0},
+    {1, "LINE FEED", 10, "", "", 1.25f, false, -1, 1},
+    {1, "RUB OUT", 127, "", "", 1.25f, false, -1, 1},
+    {2, "CTRL", 257, "", "", 1.75f, true, -1, 1},
+    {2, "A", 65, "", "", 1.0f, false, -1, 0},
+    {2, "S", 83, "", "", 1.0f, false, -1, 0},
+    {2, "D", 68, "", "", 1.0f, false, -1, 0},
+    {2, "F", 70, "", "", 1.0f, false, -1, 0},
+    {2, "G", 71, "", "", 1.0f, false, -1, 0},
+    {2, "H", 72, "", "", 1.0f, false, -1, 0},
+    {2, "J", 74, "", "", 1.0f, false, -1, 0},
+    {2, "K", 75, "", "", 1.0f, false, -1, 0},
+    {2, "L", 76, "", "", 1.0f, false, -1, 0},
+    {2, ";", 59, "", ":", 1.0f, false, -1, 0},
+    {2, "'", 39, "", "\"", 1.0f, false, -1, 0},
+    {2, "RETURN", 13, "", "", 2.25f, false, -1, 1},
+    {3, "SHIFT", 256, "", "", 2.25f, true, -1, 1},
+    {3, "Z", 90, "", "", 1.0f, false, -1, 0},
+    {3, "X", 88, "", "", 1.0f, false, -1, 0},
+    {3, "C", 67, "", "", 1.0f, false, -1, 0},
+    {3, "V", 86, "", "", 1.0f, false, -1, 0},
+    {3, "B", 66, "", "", 1.0f, false, -1, 0},
+    {3, "N", 78, "", "", 1.0f, false, -1, 0},
+    {3, "M", 77, "", "", 1.0f, false, -1, 0},
+    {3, ",", 44, "", "<", 1.0f, false, -1, 0},
+    {3, ".", 46, "", ">", 1.0f, false, -1, 0},
+    {3, "/", 47, "", "?", 1.0f, false, -1, 0},
+    {3, "\\", 92, "", "|", 1.0f, false, -1, 0},
+    {3, "SHIFT", 256, "", "", 1.75f, true, -1, 1},
+    {4, "CAPS LOCK", 258, "", "", 2.0f, false, -1, 1},
+    {4, "", 32, "", "", 9.0f, false, -1, 0},
+    {4, "←", 275, "", "", 1.0f, false, -1, 1},
+    {4, "↑", 272, "", "", 1.0f, false, -1, 1},
+    {4, "↓", 273, "", "", 1.0f, false, -1, 1},
+    {4, "→", 274, "", "", 1.0f, false, -1, 1},
+    {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
 static const float layout107_heights[] = {0.0f};
-static const GenLayout layout107 = {"IMSAI 8080 front panel", layout107_keys, 4, layout107_heights, false, false, {0xFF1C2E6Au, 0xFF2E5FC8u, 0xFFFFFFFFu, 0xFFC8302Cu, 0xFFFFFFFFu, 0xFF8A93B5u, 0xFF101830u, 0xFFB0B8C8u, 0xFFB0B8C8u, "IMSAI ", 0xFFF2F2F2u, "8080 front panel", 0xFFFF7060u, false}};
+static const GenLayout layout107 = {"IMSAI 8080 terminal", layout107_keys, 5, layout107_heights, false, false, {0xFFB8B4AAu, 0xFFECE8DDu, 0xFF24221Eu, 0xFF5B5852u, 0xFFF4F1EAu, 0xFFB8322Cu, 0xFFFFFFFFu, 0xFF5A554Eu, 0xFF5A554Eu, "IMSAI ", 0xFF24221Eu, "8080", 0xFFB8322Cu, false}};
 
 static const GenKeyDef layout108_keys[] = {
+    {0, "15", 527, "SENSE", "", 1.0f, false, -1, 0},
+    {0, "14", 526, "SENSE", "", 1.0f, false, -1, 0},
+    {0, "13", 525, "SENSE", "", 1.0f, false, -1, 0},
+    {0, "12", 524, "SENSE", "", 1.0f, false, -1, 0},
+    {0, "11", 523, "SENSE", "", 1.0f, false, -1, 0},
+    {0, "10", 522, "SENSE", "", 1.0f, false, -1, 0},
+    {0, "9", 521, "SENSE", "", 1.0f, false, -1, 0},
+    {0, "8", 520, "SENSE", "", 1.0f, false, -1, 0},
+    {1, "7", 519, "", "", 1.0f, false, -1, 0},
+    {1, "6", 518, "", "", 1.0f, false, -1, 0},
+    {1, "5", 517, "", "", 1.0f, false, -1, 0},
+    {1, "4", 516, "", "", 1.0f, false, -1, 0},
+    {1, "3", 515, "", "", 1.0f, false, -1, 0},
+    {1, "2", 514, "", "", 1.0f, false, -1, 0},
+    {1, "1", 513, "", "", 1.0f, false, -1, 0},
+    {1, "0", 512, "", "", 1.0f, false, -1, 0},
+    {2, "STOP", 529, "", "", 1.5f, false, -1, 1},
+    {2, "RUN", 528, "", "", 1.5f, false, -1, 1},
+    {2, "SINGLE STEP", 530, "", "", 1.5f, false, -1, 1},
+    {2, "RESET", 535, "", "", 1.5f, false, -1, 1},
+    {2, "ALL DOWN", 536, "", "", 1.5f, false, -1, 2},
+    {3, "EXAMINE", 531, "", "", 2.0f, false, -1, 1},
+    {3, "EXAMINE NEXT", 532, "", "", 2.0f, false, -1, 1},
+    {3, "DEPOSIT", 533, "", "", 2.0f, false, -1, 1},
+    {3, "DEPOSIT NEXT", 534, "", "", 2.0f, false, -1, 1},
+    {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
+static const float layout108_heights[] = {0.0f};
+static const GenLayout layout108 = {"IMSAI 8080 front panel", layout108_keys, 4, layout108_heights, false, false, {0xFF1C2E6Au, 0xFF2E5FC8u, 0xFFFFFFFFu, 0xFFC8302Cu, 0xFFFFFFFFu, 0xFF8A93B5u, 0xFF101830u, 0xFFB0B8C8u, 0xFFB0B8C8u, "IMSAI ", 0xFFF2F2F2u, "8080 front panel", 0xFFFF7060u, false}};
+
+static const GenKeyDef layout109_keys[] = {
     {0, "MODE SELECT", 288, "", "", 1.5f, false, -1, 2},
     {0, "CLEAR", 289, "", "", 1.25f, false, -1, 1},
     {0, "HOME CURSOR", 290, "", "", 1.25f, false, -1, 1},
@@ -8602,8 +8670,8 @@ static const GenKeyDef layout108_keys[] = {
     {5, "", 32, "", "", 10.75f, false, -1, 0},
     {5, "", -1000, "", "", 2.0f, false, -1, 0},
     {-1, nullptr, 0, nullptr, nullptr, 0, false, -1, 0}};
-static const float layout108_heights[] = {0.0f};
-static const GenLayout layout108 = {"Sol-20", layout108_keys, 6, layout108_heights, false, false, {0xFF2F4E7Eu, 0xFFEDEAE2u, 0xFF22252Bu, 0xFF8C93A0u, 0xFFFFFFFFu, 0xFFD9772Bu, 0xFFFFFFFFu, 0xFF5A5852u, 0xFF5A5852u, "Sol", 0xFFF2F2F2u, "-20", 0xFFF2B36Au, false}};
+static const float layout109_heights[] = {0.0f};
+static const GenLayout layout109 = {"Sol-20", layout109_keys, 6, layout109_heights, false, false, {0xFF2F4E7Eu, 0xFFEDEAE2u, 0xFF22252Bu, 0xFF8C93A0u, 0xFFFFFFFFu, 0xFFD9772Bu, 0xFFFFFFFFu, 0xFF5A5852u, 0xFF5A5852u, "Sol", 0xFFF2F2F2u, "-20", 0xFFF2B36Au, false}};
 
 static const char* const spectrum_roms[] = {"spectrum48.rom", "spectrum128-0.rom", "spectrum128-1.rom", "spectrum-plus3.rom", "spectrum-plus2.rom", "spectrum-pentagon.rom", "spectrum-trdos.rom", "spectrum-if1.rom", nullptr};
 static const char* const spectrum_types[] = {"csw", "dsk", "mdr", "pzx", "rzx", "scl", "sna", "szx", "tap", "trd", "tzx", "z80", nullptr};
@@ -17439,13 +17507,339 @@ static const GenJoy atom_joys[] = {
 static const char* const atom_pad[] = {"fire", "key:72", "key:49", "key:5", "save", "load", "none", "ff", "none", "none", "menu", "kbd"};
 static const GenKeyName atom_keynames[] = {{-1, nullptr}};
 
+static const char* const acornsys_roms[] = {"acornsys-dos3.rom", "acornsys-dos5.rom", "acornsys-char80.rom", "acornsys-basic.rom", "acornsys-float.rom", "bbc-teletext.rom", nullptr};
+static const char* const acornsys_types[] = {"ssd", nullptr};
+static const GenModel acornsys_models[] = {
+    {3, "Acorn System 3", "the 1980 rack computer: 6502 at 1 MHz, teletext screen, Acorn DOS (GO C2B2 for BASIC)"},
+    {5, "Acorn System 5", "the last of them, 1982: 6502A at 2 MHz, 80 columns, Acorn DOS (GO C2B2 for BASIC)"},
+    {0, nullptr, nullptr}};
+static const GenModelLayout acornsys_layouts[] = {{3, &layout55, nullptr}, {5, &layout55, nullptr}, {0, nullptr, nullptr}};
+static const GenKey acornsys_keys[] = {
+    {3, 7, 1, {48}},
+    {3, 8, 1, {49}},
+    {3, 9, 1, {50}},
+    {3, 10, 1, {51}},
+    {3, 11, 1, {52}},
+    {3, 12, 1, {53}},
+    {3, 13, 1, {54}},
+    {3, 14, 1, {55}},
+    {3, 15, 1, {56}},
+    {3, 16, 1, {57}},
+    {3, 29, 1, {65}},
+    {3, 30, 1, {66}},
+    {3, 31, 1, {67}},
+    {3, 32, 1, {68}},
+    {3, 33, 1, {69}},
+    {3, 34, 1, {70}},
+    {3, 35, 1, {71}},
+    {3, 36, 1, {72}},
+    {3, 37, 1, {73}},
+    {3, 38, 1, {74}},
+    {3, 39, 1, {75}},
+    {3, 40, 1, {76}},
+    {3, 41, 1, {77}},
+    {3, 42, 1, {78}},
+    {3, 43, 1, {79}},
+    {3, 44, 1, {80}},
+    {3, 45, 1, {81}},
+    {3, 46, 1, {82}},
+    {3, 47, 1, {83}},
+    {3, 48, 1, {84}},
+    {3, 49, 1, {85}},
+    {3, 50, 1, {86}},
+    {3, 51, 1, {87}},
+    {3, 52, 1, {88}},
+    {3, 53, 1, {89}},
+    {3, 54, 1, {90}},
+    {3, 62, 1, {32}},
+    {3, 66, 1, {13}},
+    {3, 160, 1, {13}},
+    {3, 67, 1, {127}},
+    {3, 61, 1, {9}},
+    {3, 111, 1, {27}},
+    {3, 59, 1, {224}},
+    {3, 60, 1, {224}},
+    {3, 113, 1, {225}},
+    {3, 114, 1, {225}},
+    {3, 115, 1, {226}},
+    {3, 19, 1, {215}},
+    {3, 20, 1, {218}},
+    {3, 21, 1, {193}},
+    {3, 22, 1, {211}},
+    {3, 55, 1, {44}},
+    {3, 56, 1, {46}},
+    {3, 69, 1, {45}},
+    {3, 71, 1, {91}},
+    {3, 72, 1, {93}},
+    {3, 73, 1, {92}},
+    {3, 74, 1, {59}},
+    {3, 76, 1, {47}},
+    {3, 123, 1, {209}},
+    {3, 142, 1, {128}},
+    {3, 160, 1, {13}},
+    {5, 7, 1, {48}},
+    {5, 8, 1, {49}},
+    {5, 9, 1, {50}},
+    {5, 10, 1, {51}},
+    {5, 11, 1, {52}},
+    {5, 12, 1, {53}},
+    {5, 13, 1, {54}},
+    {5, 14, 1, {55}},
+    {5, 15, 1, {56}},
+    {5, 16, 1, {57}},
+    {5, 29, 1, {65}},
+    {5, 30, 1, {66}},
+    {5, 31, 1, {67}},
+    {5, 32, 1, {68}},
+    {5, 33, 1, {69}},
+    {5, 34, 1, {70}},
+    {5, 35, 1, {71}},
+    {5, 36, 1, {72}},
+    {5, 37, 1, {73}},
+    {5, 38, 1, {74}},
+    {5, 39, 1, {75}},
+    {5, 40, 1, {76}},
+    {5, 41, 1, {77}},
+    {5, 42, 1, {78}},
+    {5, 43, 1, {79}},
+    {5, 44, 1, {80}},
+    {5, 45, 1, {81}},
+    {5, 46, 1, {82}},
+    {5, 47, 1, {83}},
+    {5, 48, 1, {84}},
+    {5, 49, 1, {85}},
+    {5, 50, 1, {86}},
+    {5, 51, 1, {87}},
+    {5, 52, 1, {88}},
+    {5, 53, 1, {89}},
+    {5, 54, 1, {90}},
+    {5, 62, 1, {32}},
+    {5, 66, 1, {13}},
+    {5, 160, 1, {13}},
+    {5, 67, 1, {127}},
+    {5, 61, 1, {9}},
+    {5, 111, 1, {27}},
+    {5, 59, 1, {224}},
+    {5, 60, 1, {224}},
+    {5, 113, 1, {225}},
+    {5, 114, 1, {225}},
+    {5, 115, 1, {226}},
+    {5, 19, 1, {215}},
+    {5, 20, 1, {218}},
+    {5, 21, 1, {193}},
+    {5, 22, 1, {211}},
+    {5, 55, 1, {44}},
+    {5, 56, 1, {46}},
+    {5, 69, 1, {45}},
+    {5, 71, 1, {91}},
+    {5, 72, 1, {93}},
+    {5, 73, 1, {92}},
+    {5, 74, 1, {59}},
+    {5, 76, 1, {47}},
+    {5, 123, 1, {209}},
+    {5, 142, 1, {128}},
+    {5, 160, 1, {13}},
+    {0, -1, 0, {0}}};
+static const GenTypeKey acornsys_typing[] = {
+    {3, 32, 2, 1, {32, 0, 0, 0}},
+    {3, 33, 2, 2, {224, 49, 0, 0}},
+    {3, 34, 2, 2, {224, 50, 0, 0}},
+    {3, 35, 2, 2, {224, 51, 0, 0}},
+    {3, 36, 2, 2, {224, 52, 0, 0}},
+    {3, 37, 2, 2, {224, 53, 0, 0}},
+    {3, 38, 2, 2, {224, 54, 0, 0}},
+    {3, 39, 2, 2, {224, 55, 0, 0}},
+    {3, 40, 2, 2, {224, 56, 0, 0}},
+    {3, 41, 2, 2, {224, 57, 0, 0}},
+    {3, 42, 2, 2, {224, 58, 0, 0}},
+    {3, 43, 2, 2, {224, 59, 0, 0}},
+    {3, 44, 2, 1, {44, 0, 0, 0}},
+    {3, 45, 2, 1, {45, 0, 0, 0}},
+    {3, 46, 2, 1, {46, 0, 0, 0}},
+    {3, 47, 2, 1, {47, 0, 0, 0}},
+    {3, 48, 2, 1, {48, 0, 0, 0}},
+    {3, 49, 2, 1, {49, 0, 0, 0}},
+    {3, 50, 2, 1, {50, 0, 0, 0}},
+    {3, 51, 2, 1, {51, 0, 0, 0}},
+    {3, 52, 2, 1, {52, 0, 0, 0}},
+    {3, 53, 2, 1, {53, 0, 0, 0}},
+    {3, 54, 2, 1, {54, 0, 0, 0}},
+    {3, 55, 2, 1, {55, 0, 0, 0}},
+    {3, 56, 2, 1, {56, 0, 0, 0}},
+    {3, 57, 2, 1, {57, 0, 0, 0}},
+    {3, 58, 2, 1, {58, 0, 0, 0}},
+    {3, 59, 2, 1, {59, 0, 0, 0}},
+    {3, 60, 2, 2, {224, 44, 0, 0}},
+    {3, 61, 2, 2, {224, 45, 0, 0}},
+    {3, 62, 2, 2, {224, 46, 0, 0}},
+    {3, 63, 2, 2, {224, 47, 0, 0}},
+    {3, 64, 2, 1, {64, 0, 0, 0}},
+    {3, 65, 2, 1, {65, 0, 0, 0}},
+    {3, 66, 2, 1, {66, 0, 0, 0}},
+    {3, 67, 2, 1, {67, 0, 0, 0}},
+    {3, 68, 2, 1, {68, 0, 0, 0}},
+    {3, 69, 2, 1, {69, 0, 0, 0}},
+    {3, 70, 2, 1, {70, 0, 0, 0}},
+    {3, 71, 2, 1, {71, 0, 0, 0}},
+    {3, 72, 2, 1, {72, 0, 0, 0}},
+    {3, 73, 2, 1, {73, 0, 0, 0}},
+    {3, 74, 2, 1, {74, 0, 0, 0}},
+    {3, 75, 2, 1, {75, 0, 0, 0}},
+    {3, 76, 2, 1, {76, 0, 0, 0}},
+    {3, 77, 2, 1, {77, 0, 0, 0}},
+    {3, 78, 2, 1, {78, 0, 0, 0}},
+    {3, 79, 2, 1, {79, 0, 0, 0}},
+    {3, 80, 2, 1, {80, 0, 0, 0}},
+    {3, 81, 2, 1, {81, 0, 0, 0}},
+    {3, 82, 2, 1, {82, 0, 0, 0}},
+    {3, 83, 2, 1, {83, 0, 0, 0}},
+    {3, 84, 2, 1, {84, 0, 0, 0}},
+    {3, 85, 2, 1, {85, 0, 0, 0}},
+    {3, 86, 2, 1, {86, 0, 0, 0}},
+    {3, 87, 2, 1, {87, 0, 0, 0}},
+    {3, 88, 2, 1, {88, 0, 0, 0}},
+    {3, 89, 2, 1, {89, 0, 0, 0}},
+    {3, 90, 2, 1, {90, 0, 0, 0}},
+    {3, 91, 2, 1, {91, 0, 0, 0}},
+    {3, 92, 2, 1, {92, 0, 0, 0}},
+    {3, 93, 2, 1, {93, 0, 0, 0}},
+    {3, 94, 2, 1, {94, 0, 0, 0}},
+    {3, 97, 2, 1, {65, 0, 0, 0}},
+    {3, 98, 2, 1, {66, 0, 0, 0}},
+    {3, 99, 2, 1, {67, 0, 0, 0}},
+    {3, 100, 2, 1, {68, 0, 0, 0}},
+    {3, 101, 2, 1, {69, 0, 0, 0}},
+    {3, 102, 2, 1, {70, 0, 0, 0}},
+    {3, 103, 2, 1, {71, 0, 0, 0}},
+    {3, 104, 2, 1, {72, 0, 0, 0}},
+    {3, 105, 2, 1, {73, 0, 0, 0}},
+    {3, 106, 2, 1, {74, 0, 0, 0}},
+    {3, 107, 2, 1, {75, 0, 0, 0}},
+    {3, 108, 2, 1, {76, 0, 0, 0}},
+    {3, 109, 2, 1, {77, 0, 0, 0}},
+    {3, 110, 2, 1, {78, 0, 0, 0}},
+    {3, 111, 2, 1, {79, 0, 0, 0}},
+    {3, 112, 2, 1, {80, 0, 0, 0}},
+    {3, 113, 2, 1, {81, 0, 0, 0}},
+    {3, 114, 2, 1, {82, 0, 0, 0}},
+    {3, 115, 2, 1, {83, 0, 0, 0}},
+    {3, 116, 2, 1, {84, 0, 0, 0}},
+    {3, 117, 2, 1, {85, 0, 0, 0}},
+    {3, 118, 2, 1, {86, 0, 0, 0}},
+    {3, 119, 2, 1, {87, 0, 0, 0}},
+    {3, 120, 2, 1, {88, 0, 0, 0}},
+    {3, 121, 2, 1, {89, 0, 0, 0}},
+    {3, 122, 2, 1, {90, 0, 0, 0}},
+    {3, 124, 2, 2, {224, 92, 0, 0}},
+    {3, 126, 2, 2, {224, 94, 0, 0}},
+    {3, 10, 10, 1, {13, 0, 0, 0}},
+    {3, 9, 2, 1, {9, 0, 0, 0}},
+    {5, 32, 2, 1, {32, 0, 0, 0}},
+    {5, 33, 2, 2, {224, 49, 0, 0}},
+    {5, 34, 2, 2, {224, 50, 0, 0}},
+    {5, 35, 2, 2, {224, 51, 0, 0}},
+    {5, 36, 2, 2, {224, 52, 0, 0}},
+    {5, 37, 2, 2, {224, 53, 0, 0}},
+    {5, 38, 2, 2, {224, 54, 0, 0}},
+    {5, 39, 2, 2, {224, 55, 0, 0}},
+    {5, 40, 2, 2, {224, 56, 0, 0}},
+    {5, 41, 2, 2, {224, 57, 0, 0}},
+    {5, 42, 2, 2, {224, 58, 0, 0}},
+    {5, 43, 2, 2, {224, 59, 0, 0}},
+    {5, 44, 2, 1, {44, 0, 0, 0}},
+    {5, 45, 2, 1, {45, 0, 0, 0}},
+    {5, 46, 2, 1, {46, 0, 0, 0}},
+    {5, 47, 2, 1, {47, 0, 0, 0}},
+    {5, 48, 2, 1, {48, 0, 0, 0}},
+    {5, 49, 2, 1, {49, 0, 0, 0}},
+    {5, 50, 2, 1, {50, 0, 0, 0}},
+    {5, 51, 2, 1, {51, 0, 0, 0}},
+    {5, 52, 2, 1, {52, 0, 0, 0}},
+    {5, 53, 2, 1, {53, 0, 0, 0}},
+    {5, 54, 2, 1, {54, 0, 0, 0}},
+    {5, 55, 2, 1, {55, 0, 0, 0}},
+    {5, 56, 2, 1, {56, 0, 0, 0}},
+    {5, 57, 2, 1, {57, 0, 0, 0}},
+    {5, 58, 2, 1, {58, 0, 0, 0}},
+    {5, 59, 2, 1, {59, 0, 0, 0}},
+    {5, 60, 2, 2, {224, 44, 0, 0}},
+    {5, 61, 2, 2, {224, 45, 0, 0}},
+    {5, 62, 2, 2, {224, 46, 0, 0}},
+    {5, 63, 2, 2, {224, 47, 0, 0}},
+    {5, 64, 2, 1, {64, 0, 0, 0}},
+    {5, 65, 2, 1, {65, 0, 0, 0}},
+    {5, 66, 2, 1, {66, 0, 0, 0}},
+    {5, 67, 2, 1, {67, 0, 0, 0}},
+    {5, 68, 2, 1, {68, 0, 0, 0}},
+    {5, 69, 2, 1, {69, 0, 0, 0}},
+    {5, 70, 2, 1, {70, 0, 0, 0}},
+    {5, 71, 2, 1, {71, 0, 0, 0}},
+    {5, 72, 2, 1, {72, 0, 0, 0}},
+    {5, 73, 2, 1, {73, 0, 0, 0}},
+    {5, 74, 2, 1, {74, 0, 0, 0}},
+    {5, 75, 2, 1, {75, 0, 0, 0}},
+    {5, 76, 2, 1, {76, 0, 0, 0}},
+    {5, 77, 2, 1, {77, 0, 0, 0}},
+    {5, 78, 2, 1, {78, 0, 0, 0}},
+    {5, 79, 2, 1, {79, 0, 0, 0}},
+    {5, 80, 2, 1, {80, 0, 0, 0}},
+    {5, 81, 2, 1, {81, 0, 0, 0}},
+    {5, 82, 2, 1, {82, 0, 0, 0}},
+    {5, 83, 2, 1, {83, 0, 0, 0}},
+    {5, 84, 2, 1, {84, 0, 0, 0}},
+    {5, 85, 2, 1, {85, 0, 0, 0}},
+    {5, 86, 2, 1, {86, 0, 0, 0}},
+    {5, 87, 2, 1, {87, 0, 0, 0}},
+    {5, 88, 2, 1, {88, 0, 0, 0}},
+    {5, 89, 2, 1, {89, 0, 0, 0}},
+    {5, 90, 2, 1, {90, 0, 0, 0}},
+    {5, 91, 2, 1, {91, 0, 0, 0}},
+    {5, 92, 2, 1, {92, 0, 0, 0}},
+    {5, 93, 2, 1, {93, 0, 0, 0}},
+    {5, 94, 2, 1, {94, 0, 0, 0}},
+    {5, 97, 2, 1, {65, 0, 0, 0}},
+    {5, 98, 2, 1, {66, 0, 0, 0}},
+    {5, 99, 2, 1, {67, 0, 0, 0}},
+    {5, 100, 2, 1, {68, 0, 0, 0}},
+    {5, 101, 2, 1, {69, 0, 0, 0}},
+    {5, 102, 2, 1, {70, 0, 0, 0}},
+    {5, 103, 2, 1, {71, 0, 0, 0}},
+    {5, 104, 2, 1, {72, 0, 0, 0}},
+    {5, 105, 2, 1, {73, 0, 0, 0}},
+    {5, 106, 2, 1, {74, 0, 0, 0}},
+    {5, 107, 2, 1, {75, 0, 0, 0}},
+    {5, 108, 2, 1, {76, 0, 0, 0}},
+    {5, 109, 2, 1, {77, 0, 0, 0}},
+    {5, 110, 2, 1, {78, 0, 0, 0}},
+    {5, 111, 2, 1, {79, 0, 0, 0}},
+    {5, 112, 2, 1, {80, 0, 0, 0}},
+    {5, 113, 2, 1, {81, 0, 0, 0}},
+    {5, 114, 2, 1, {82, 0, 0, 0}},
+    {5, 115, 2, 1, {83, 0, 0, 0}},
+    {5, 116, 2, 1, {84, 0, 0, 0}},
+    {5, 117, 2, 1, {85, 0, 0, 0}},
+    {5, 118, 2, 1, {86, 0, 0, 0}},
+    {5, 119, 2, 1, {87, 0, 0, 0}},
+    {5, 120, 2, 1, {88, 0, 0, 0}},
+    {5, 121, 2, 1, {89, 0, 0, 0}},
+    {5, 122, 2, 1, {90, 0, 0, 0}},
+    {5, 124, 2, 2, {224, 92, 0, 0}},
+    {5, 126, 2, 2, {224, 94, 0, 0}},
+    {5, 10, 10, 1, {13, 0, 0, 0}},
+    {5, 9, 2, 1, {9, 0, 0, 0}},
+    {0, -1, 0, 0, {0}}};
+static const GenJoy acornsys_joys[] = {
+    {nullptr, {}}};
+static const char* const acornsys_pad[] = {"fire", "key:32", "key:13", "key:27", "save", "load", "none", "ff", "none", "none", "menu", "kbd"};
+static const GenKeyName acornsys_keynames[] = {{-1, nullptr}};
+
 static const char* const plus4_roms[] = {"plus4-basic.rom", "plus4-kernal.rom", "plus4-3plus1-lo.rom", "plus4-3plus1-hi.rom", nullptr};
 static const char* const plus4_types[] = {"d64", "p00", "prg", "t64", nullptr};
 static const GenModel plus4_models[] = {
     {4, "Commodore Plus/4", "64K with the 3-plus-1 software; PRG, T64 and D64"},
     {16, "Commodore 16", "16K; for C16 games"},
     {0, nullptr, nullptr}};
-static const GenModelLayout plus4_layouts[] = {{4, &layout55, nullptr}, {16, &layout56, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout plus4_layouts[] = {{4, &layout56, nullptr}, {16, &layout57, nullptr}, {0, nullptr, nullptr}};
 static const GenKey plus4_keys[] = {
     {4, 8, 1, {56}},
     {4, 9, 1, {59}},
@@ -17764,7 +18158,7 @@ static const char* const c128_types[] = {"d64", "prg", "t64", nullptr};
 static const GenModel c128_models[] = {
     {128, "Commodore 128", "BASIC 7.0, 40 and 80 columns (the 40/80 key), C64 mode"},
     {0, nullptr, nullptr}};
-static const GenModelLayout c128_layouts[] = {{128, &layout57, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout c128_layouts[] = {{128, &layout58, nullptr}, {0, nullptr, nullptr}};
 static const GenKey c128_keys[] = {
     {128, 7, 1, {35}},
     {128, 8, 1, {56}},
@@ -17933,7 +18327,7 @@ static const char* const victor9k_types[] = {"hdd", "img", nullptr};
 static const GenModel victor9k_models[] = {
     {1, "Victor 9000 / Sirius 1", "512K; MS-DOS from a hard disk image or 1.2 MB floppies"},
     {0, nullptr, nullptr}};
-static const GenModelLayout victor9k_layouts[] = {{1, &layout58, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout victor9k_layouts[] = {{1, &layout59, nullptr}, {0, nullptr, nullptr}};
 static const GenKey victor9k_keys[] = {
     {1, 7, 1, {41}},
     {1, 8, 1, {100}},
@@ -18113,7 +18507,7 @@ static const char* const max80_types[] = {"dmk", "imd", nullptr};
 static const GenModel max80_models[] = {
     {1, "LOBO MAX-80", "128K; CP/M 2.2 and 3, LDOS, MAXDOS, DOSPLUS, MultiDOS from IMD/DMK floppies"},
     {0, nullptr, nullptr}};
-static const GenModelLayout max80_layouts[] = {{1, &layout59, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout max80_layouts[] = {{1, &layout60, nullptr}, {0, nullptr, nullptr}};
 static const GenKey max80_keys[] = {
     {1, 7, 1, {32}},
     {1, 8, 1, {33}},
@@ -18288,7 +18682,7 @@ static const char* const apricot_types[] = {"dsk", "hdd", "img", nullptr};
 static const GenModel apricot_models[] = {
     {1, "ACT Apricot PC / Xi", "768K, 8089 I/O processor, MicroScreen; MS-DOS from APRIDISK floppies or a Winchester"},
     {0, nullptr, nullptr}};
-static const GenModelLayout apricot_layouts[] = {{1, &layout60, &layout61}, {0, nullptr, nullptr}};
+static const GenModelLayout apricot_layouts[] = {{1, &layout61, &layout62}, {0, nullptr, nullptr}};
 static const GenKey apricot_keys[] = {
     {1, 7, 1, {25}},
     {1, 8, 1, {16}},
@@ -18476,7 +18870,7 @@ static const char* const plexus_types[] = {"gz", "img", nullptr};
 static const GenModel plexus_models[] = {
     {1, "Plexus P/20", "two 68010s, 2 MB; UNIX System V from a hard disk image"},
     {0, nullptr, nullptr}};
-static const GenModelLayout plexus_layouts[] = {{1, &layout62, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout plexus_layouts[] = {{1, &layout63, nullptr}, {0, nullptr, nullptr}};
 static const GenKey plexus_keys[] = {
     {1, 7, 1, {48}},
     {1, 8, 1, {49}},
@@ -18657,7 +19051,7 @@ static const char* const archimedes_types[] = {"adf", "adl", "hdf", nullptr};
 static const GenModel archimedes_models[] = {
     {3000, "Acorn A3000", "ARM2, 4 MB, RISC OS 3.11; ADFS floppies (ADF, ADL) and an ST506 hard disc (HDF)"},
     {0, nullptr, nullptr}};
-static const GenModelLayout archimedes_layouts[] = {{3000, &layout63, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout archimedes_layouts[] = {{3000, &layout64, nullptr}, {0, nullptr, nullptr}};
 static const GenKey archimedes_keys[] = {
     {3000, 7, 1, {26}},
     {3000, 8, 1, {17}},
@@ -18871,7 +19265,7 @@ static const char* const apple2gs_types[] = {"2img", "2mg", "do", "dsk", "hdv", 
 static const GenModel apple2gs_models[] = {
     {3, "Apple IIGS", "65C816, 4 MB, ROM 3; GS/OS and ProDOS volumes (PO, 2MG, HDV) and 5.25-inch disks"},
     {0, nullptr, nullptr}};
-static const GenModelLayout apple2gs_layouts[] = {{3, &layout64, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout apple2gs_layouts[] = {{3, &layout65, nullptr}, {0, nullptr, nullptr}};
 static const GenKey apple2gs_keys[] = {
     {3, 7, 1, {29}},
     {3, 8, 1, {18}},
@@ -19070,7 +19464,7 @@ static const char* const lisa_types[] = {"dc", "dc4", "dc42", "diskcopy", "image
 static const GenModel lisa_models[] = {
     {2, "Lisa 2/5", "68000, 2 MB, ProFile hard disk; the Lisa Office System"},
     {0, nullptr, nullptr}};
-static const GenModelLayout lisa_layouts[] = {{2, &layout65, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout lisa_layouts[] = {{2, &layout66, nullptr}, {0, nullptr, nullptr}};
 static const GenKey lisa_keys[] = {
     {2, 7, 1, {81}},
     {2, 8, 1, {116}},
@@ -19267,7 +19661,7 @@ static const GenModel ti99_models[] = {
     {2, "TI-99/4A", "32K expansion, disk drive; cartridges (RPK, BIN) and V9T9 disks"},
     {1, "TI-99/4", "The original (1979): calculator keyboard, TMS9918; 32K expansion, disk drive"},
     {0, nullptr, nullptr}};
-static const GenModelLayout ti99_layouts[] = {{2, &layout66, nullptr}, {1, &layout67, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout ti99_layouts[] = {{2, &layout67, nullptr}, {1, &layout68, nullptr}, {0, nullptr, nullptr}};
 static const GenKey ti99_keys[] = {
     {2, 7, 1, {43}},
     {2, 8, 1, {44}},
@@ -19583,7 +19977,7 @@ static const GenModel pet_models[] = {
     {8296, "CBM 8296", "BASIC 4, 80 columns; its extra RAM banked as on the 8096"},
     {9000, "SuperPET SP9000", "An 8032 with a 6809 and the Waterloo languages menu"},
     {0, nullptr, nullptr}};
-static const GenModelLayout pet_layouts[] = {{4032, &layout68, &layout69}, {8032, &layout70, &layout71}, {2001, &layout72, &layout73}, {3032, &layout74, &layout75}, {8096, &layout76, &layout77}, {8296, &layout78, &layout79}, {9000, &layout80, &layout81}, {0, nullptr, nullptr}};
+static const GenModelLayout pet_layouts[] = {{4032, &layout69, &layout70}, {8032, &layout71, &layout72}, {2001, &layout73, &layout74}, {3032, &layout75, &layout76}, {8096, &layout77, &layout78}, {8296, &layout79, &layout80}, {9000, &layout81, &layout82}, {0, nullptr, nullptr}};
 static const GenKey pet_keys[] = {
     {4032, 7, 1, {70}},
     {4032, 8, 1, {54}},
@@ -20703,7 +21097,7 @@ static const GenModel rainbow_models[] = {
     {256, "Rainbow 100-B", "256K; MS-DOS and CP/M-86/80 on RX50 disks (IMG, TD0, IMD)"},
     {896, "Rainbow 100-B (896K)", "Fully expanded memory"},
     {0, nullptr, nullptr}};
-static const GenModelLayout rainbow_layouts[] = {{256, &layout82, &layout83}, {896, &layout82, &layout83}, {0, nullptr, nullptr}};
+static const GenModelLayout rainbow_layouts[] = {{256, &layout83, &layout84}, {896, &layout83, &layout84}, {0, nullptr, nullptr}};
 static const GenKey rainbow_keys[] = {
     {256, 7, 1, {239}},
     {256, 8, 1, {192}},
@@ -21069,7 +21463,7 @@ static const GenModel ql_models[] = {
     {640, "Sinclair QL + 512K", "Toolkit II too: for Pointer Environment software"},
     {98, "Sinclair QL (Minerva)", "Minerva 1.98, 640K and Toolkit II"},
     {0, nullptr, nullptr}};
-static const GenModelLayout ql_layouts[] = {{128, &layout84, nullptr}, {640, &layout84, nullptr}, {98, &layout84, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout ql_layouts[] = {{128, &layout85, nullptr}, {640, &layout85, nullptr}, {98, &layout85, nullptr}, {0, nullptr, nullptr}};
 static const GenKey ql_keys[] = {
     {128, 7, 1, {53}},
     {128, 8, 1, {35}},
@@ -21586,7 +21980,7 @@ static const GenModel pc486_models[] = {
     {100, "486DX4-100 PC", "The fastest 486: the same PC with a 100 MHz CPU"},
     {33, "486DX-33 PC", "The same PC at 33 MHz, for games that run too fast"},
     {0, nullptr, nullptr}};
-static const GenModelLayout pc486_layouts[] = {{66, &layout85, &layout86}, {100, &layout85, &layout86}, {33, &layout85, &layout86}, {0, nullptr, nullptr}};
+static const GenModelLayout pc486_layouts[] = {{66, &layout86, &layout87}, {100, &layout86, &layout87}, {33, &layout86, &layout87}, {0, nullptr, nullptr}};
 static const GenKey pc486_keys[] = {
     {66, 7, 1, {11}},
     {66, 8, 1, {2}},
@@ -22206,7 +22600,7 @@ static const char* const rm380z_types[] = {"imd", "img", nullptr};
 static const GenModel rm380z_models[] = {
     {1, "RM 380Z", "Z80, 56K, COS 4.0, 80-column VDU; CP/M from FDS/MDS floppies (IMD, IMG)"},
     {0, nullptr, nullptr}};
-static const GenModelLayout rm380z_layouts[] = {{1, &layout87, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout rm380z_layouts[] = {{1, &layout88, nullptr}, {0, nullptr, nullptr}};
 static const GenKey rm380z_keys[] = {
     {1, 7, 1, {48}},
     {1, 8, 1, {49}},
@@ -22380,7 +22774,7 @@ static const char* const rm480z_types[] = {"imd", "img", nullptr};
 static const GenModel rm480z_models[] = {
     {1, "RM LINK 480Z", "Z80, 256K, ROS 2.2 with BASIC; CP/M on an MQ2 dual drive (IMD, IMG)"},
     {0, nullptr, nullptr}};
-static const GenModelLayout rm480z_layouts[] = {{1, &layout88, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout rm480z_layouts[] = {{1, &layout89, nullptr}, {0, nullptr, nullptr}};
 static const GenKey rm480z_keys[] = {
     {1, 7, 1, {6}},
     {1, 8, 1, {43}},
@@ -22559,7 +22953,7 @@ static const char* const nimbus_types[] = {"flp", "imd", "img", nullptr};
 static const GenModel nimbus_models[] = {
     {1, "RM Nimbus PC-186", "80186, 1 MB; MS-DOS from 3.5-inch 720K floppies (IMG, IMD)"},
     {0, nullptr, nullptr}};
-static const GenModelLayout nimbus_layouts[] = {{1, &layout89, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout nimbus_layouts[] = {{1, &layout90, nullptr}, {0, nullptr, nullptr}};
 static const GenKey nimbus_keys[] = {
     {1, 7, 1, {11}},
     {1, 8, 1, {2}},
@@ -22748,7 +23142,7 @@ static const char* const osborne1_types[] = {"imd", "img", "td0", nullptr};
 static const GenModel osborne1_models[] = {
     {1, "Osborne 1", "Z80, 64K, 52-column window on a 128 x 32 screen; CP/M 2.2 from single- or double-density floppies (TD0, IMD, IMG)"},
     {0, nullptr, nullptr}};
-static const GenModelLayout osborne1_layouts[] = {{1, &layout90, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout osborne1_layouts[] = {{1, &layout91, nullptr}, {0, nullptr, nullptr}};
 static const GenKey osborne1_keys[] = {
     {1, 7, 1, {18}},
     {1, 8, 1, {8}},
@@ -22919,7 +23313,7 @@ static const char* const osbexec_types[] = {"imd", "img", "td0", nullptr};
 static const GenModel osbexec_models[] = {
     {1, "Osborne Executive", "Z80, 128K, 80-column screen with attributes; CP/M 3 or CP/M 2.2 from Osborne floppies (TD0, IMD, IMG)"},
     {0, nullptr, nullptr}};
-static const GenModelLayout osbexec_layouts[] = {{1, &layout91, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout osbexec_layouts[] = {{1, &layout92, nullptr}, {0, nullptr, nullptr}};
 static const GenKey osbexec_keys[] = {
     {1, 7, 1, {18}},
     {1, 8, 1, {8}},
@@ -23090,7 +23484,7 @@ static const char* const kaypro_types[] = {"imd", "img", "td0", nullptr};
 static const GenModel kaypro_models[] = {
     {1, "Kaypro II", "Z80, 64K, 80 x 24 green screen; CP/M 2.2 from single-sided double-density floppies (TD0, IMD, IMG)"},
     {0, nullptr, nullptr}};
-static const GenModelLayout kaypro_layouts[] = {{1, &layout92, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout kaypro_layouts[] = {{1, &layout93, nullptr}, {0, nullptr, nullptr}};
 static const GenKey kaypro_keys[] = {
     {1, 7, 1, {48}},
     {1, 8, 1, {49}},
@@ -23269,7 +23663,7 @@ static const GenModel lynx_models[] = {
     {96, "Lynx 96K", "More RAM, and the disc drive (XROM, then EXT DIR)"},
     {128, "Lynx 128K", "Z80 at 6 MHz, 512 x 248, discs and CP/M 2.2 (XROM, EXT BOOT)"},
     {0, nullptr, nullptr}};
-static const GenModelLayout lynx_layouts[] = {{48, &layout93, nullptr}, {96, &layout94, nullptr}, {128, &layout95, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout lynx_layouts[] = {{48, &layout94, nullptr}, {96, &layout95, nullptr}, {128, &layout96, nullptr}, {0, nullptr, nullptr}};
 static const GenKey lynx_keys[] = {
     {48, 7, 1, {56}},
     {48, 8, 1, {0}},
@@ -23734,7 +24128,7 @@ static const GenModel newbrain_models[] = {
     {6, "NewBrain AD + MicroPage", "GFG's MicroPage: its menu, HiSoft Devpac 3.2, Typing Master and the terminal, 8K of RAM"},
     {7, "NewBrain AD + PI box", "The NBUG PI box: its EPROM's devices (serial memory 20, Centronics 21 and more) and 8K of battery-backed RAM"},
     {0, nullptr, nullptr}};
-static const GenModelLayout newbrain_layouts[] = {{1, &layout96, nullptr}, {2, &layout96, nullptr}, {3, &layout96, nullptr}, {4, &layout97, nullptr}, {5, &layout96, nullptr}, {6, &layout96, nullptr}, {7, &layout96, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout newbrain_layouts[] = {{1, &layout97, nullptr}, {2, &layout97, nullptr}, {3, &layout97, nullptr}, {4, &layout98, nullptr}, {5, &layout97, nullptr}, {6, &layout97, nullptr}, {7, &layout97, nullptr}, {0, nullptr, nullptr}};
 static const GenKey newbrain_keys[] = {
     {1, 7, 1, {17}},
     {1, 8, 1, {34}},
@@ -24792,7 +25186,7 @@ static const char* const pc1512_types[] = {"flp", "hdd", "hdf", "ima", "img", "v
 static const GenModel pc1512_models[] = {
     {1, "PC1512", "8086 at 8 MHz, 512K, CGA plus 640 x 200 in 16 colours, the Amstrad mouse and joystick"},
     {0, nullptr, nullptr}};
-static const GenModelLayout pc1512_layouts[] = {{1, &layout98, &layout99}, {0, nullptr, nullptr}};
+static const GenModelLayout pc1512_layouts[] = {{1, &layout99, &layout100}, {0, nullptr, nullptr}};
 static const GenKey pc1512_keys[] = {
     {1, 7, 1, {11}},
     {1, 8, 1, {2}},
@@ -25006,7 +25400,7 @@ static const char* const pc1640_types[] = {"flp", "hdd", "hdf", "ima", "img", "v
 static const GenModel pc1640_models[] = {
     {1, "PC1640", "8086 at 8 MHz, 640K, EGA (the Paradise IGA), the Amstrad mouse and joystick"},
     {0, nullptr, nullptr}};
-static const GenModelLayout pc1640_layouts[] = {{1, &layout100, &layout101}, {0, nullptr, nullptr}};
+static const GenModelLayout pc1640_layouts[] = {{1, &layout101, &layout102}, {0, nullptr, nullptr}};
 static const GenKey pc1640_keys[] = {
     {1, 7, 1, {11}},
     {1, 8, 1, {2}},
@@ -25222,7 +25616,7 @@ static const GenModel pcw_models[] = {
     {8512, "PCW8512", "Z80, 512K, a 180K drive A and a 720K drive B"},
     {9512, "PCW9512", "Z80, 512K, a 720K drive, a daisywheel printer"},
     {0, nullptr, nullptr}};
-static const GenModelLayout pcw_layouts[] = {{8256, &layout102, nullptr}, {8512, &layout103, nullptr}, {9512, &layout102, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout pcw_layouts[] = {{8256, &layout103, nullptr}, {8512, &layout104, nullptr}, {9512, &layout103, nullptr}, {0, nullptr, nullptr}};
 static const GenKey pcw_keys[] = {
     {8256, 7, 1, {32}},
     {8256, 8, 1, {64}},
@@ -25727,7 +26121,7 @@ static const GenModel altair_models[] = {
     {1, "Altair 8800", "8080, 64K, front panel; terminal on an 88-2SIO, 8-inch drives on an 88-DCDD: CP/M and Altair BASIC from .DSK; North Star DOS from .NSI"},
     {2, "IMSAI 8080", "8080, 64K, front panel with programmed output lights; the same terminal and Altair disc cards"},
     {0, nullptr, nullptr}};
-static const GenModelLayout altair_layouts[] = {{1, &layout104, &layout105}, {2, &layout106, &layout107}, {0, nullptr, nullptr}};
+static const GenModelLayout altair_layouts[] = {{1, &layout105, &layout106}, {2, &layout107, &layout108}, {0, nullptr, nullptr}};
 static const GenKey altair_keys[] = {
     {1, 7, 1, {48}},
     {1, 8, 1, {49}},
@@ -26067,7 +26461,7 @@ static const GenModel sol20_models[] = {
     {1, "Sol-20 (SOLOS)", "8080, 48K, 64 x 16 screen, SOLOS: games and BASIC from tape (.SVT) or ENT files, North Star DOS and CP/M (.NSI) and PTDOS on the Helios (.SVH) from disc"},
     {2, "Sol-20 (DPMON)", "The same Sol with the DPMON monitor"},
     {0, nullptr, nullptr}};
-static const GenModelLayout sol20_layouts[] = {{1, &layout108, nullptr}, {2, &layout108, nullptr}, {0, nullptr, nullptr}};
+static const GenModelLayout sol20_layouts[] = {{1, &layout109, nullptr}, {2, &layout109, nullptr}, {0, nullptr, nullptr}};
 static const GenKey sol20_keys[] = {
     {1, 7, 1, {48}},
     {1, 8, 1, {49}},
@@ -26424,6 +26818,7 @@ static const GenProfile GEN_PROFILES[] = {
     {"amiga", 16, "Amiga", amiga_roms, amiga_models, amiga_types, amiga_keys, amiga_joys, amiga_layouts, amiga_typing, true, false, false, amiga_pad, amiga_keynames},
     {"msx", 17, "MSX", msx_roms, msx_models, msx_types, msx_keys, msx_joys, msx_layouts, msx_typing, false, false, false, msx_pad, msx_keynames},
     {"atom", 18, "Acorn Atom", atom_roms, atom_models, atom_types, atom_keys, atom_joys, atom_layouts, atom_typing, false, false, false, atom_pad, atom_keynames},
+    {"acornsys", 46, "Acorn System", acornsys_roms, acornsys_models, acornsys_types, acornsys_keys, acornsys_joys, acornsys_layouts, acornsys_typing, false, false, false, acornsys_pad, acornsys_keynames},
     {"plus4", 19, "Commodore 16 / Plus/4", plus4_roms, plus4_models, plus4_types, plus4_keys, plus4_joys, plus4_layouts, plus4_typing, false, false, false, plus4_pad, plus4_keynames},
     {"c128", 20, "Commodore 128", c128_roms, c128_models, c128_types, c128_keys, c128_joys, c128_layouts, c128_typing, false, false, false, c128_pad, c128_keynames},
     {"victor9k", 21, "Victor 9000", victor9k_roms, victor9k_models, victor9k_types, victor9k_keys, victor9k_joys, victor9k_layouts, victor9k_typing, false, false, false, victor9k_pad, victor9k_keynames},
@@ -26453,7 +26848,7 @@ static const GenProfile GEN_PROFILES[] = {
     {"sol20", 45, "Processor Technology Sol-20", sol20_roms, sol20_models, sol20_types, sol20_keys, sol20_joys, sol20_layouts, sol20_typing, false, false, false, sol20_pad, sol20_keynames},
     {nullptr, 0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, false, false, false, nullptr, nullptr}};
 static const GenMakerEntry maker0_machines[] = {{"apricot", 1}, {nullptr, 0}};
-static const GenMakerEntry maker1_machines[] = {{"archimedes", 3000}, {"atom", 1}, {"bbc", 1}, {"bbc", 2}, {"bbc", 3}, {"bbc", 4}, {"bbc", 129}, {"bbc", 5}, {"bbc", 128}, {"electron", 1}, {nullptr, 0}};
+static const GenMakerEntry maker1_machines[] = {{"archimedes", 3000}, {"atom", 1}, {"bbc", 1}, {"bbc", 2}, {"bbc", 3}, {"bbc", 4}, {"bbc", 129}, {"bbc", 5}, {"bbc", 128}, {"electron", 1}, {"acornsys", 3}, {"acornsys", 5}, {nullptr, 0}};
 static const GenMakerEntry maker2_machines[] = {{"cpc", 6128}, {"cpc", 464}, {"pc1512", 1}, {"pc1640", 1}, {"pcw", 8256}, {"pcw", 8512}, {"pcw", 9512}, {nullptr, 0}};
 static const GenMakerEntry maker3_machines[] = {{"apple2", 6}, {"apple2", 5}, {"apple2", 3}, {"apple2", 2}, {"apple2", 7}, {"apple2gs", 3}, {"lisa", 2}, {"mac", 1}, {"mac", 2}, {nullptr, 0}};
 static const GenMakerEntry maker4_machines[] = {{"atari800", 64}, {"atarist", 104}, {"atarist", 102}, {"atarist", 100}, {"atarist", 200}, {nullptr, 0}};
@@ -26483,7 +26878,7 @@ static const GenMakerEntry maker27_machines[] = {{"victor9k", 1}, {nullptr, 0}};
 
 static const GenMaker GEN_MAKERS[] = {
     {"ACT", "Apricot PC / Xi", maker0_machines},
-    {"Acorn", "Archimedes A3000, Atom, BBC Micro, BBC Master, Electron", maker1_machines},
+    {"Acorn", "Archimedes A3000, Atom, BBC Micro, BBC Master, Electron, System 3, System 5", maker1_machines},
     {"Amstrad", "CPC 464, CPC 6128", maker2_machines},
     {"Apple", "Apple II family, IIGS, Lisa, Macintosh", maker3_machines},
     {"Atari", "800XL, ST", maker4_machines},

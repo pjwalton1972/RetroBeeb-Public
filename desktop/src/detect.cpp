@@ -49,6 +49,13 @@ int pcwBootSum(const Bytes& d) {
 // A PCW start-up disc: track 0 sector 1 adds up to FFh, as the PCW's loader wants
 // (01h for the 9512's).
 bool isPcwBootDisk(const Bytes& d) { int s = pcwBootSum(d); return s == 0xFF || s == 0x01; }
+// An Acorn System's DOS disc: something in its catalogue starts at System BASIC's entry, &C2B2.
+bool isAcornSystemDisc(const Bytes& d) {
+    if (d.size() < 512 || (d[0x105] & 7)) return false;
+    for (int i = 0; i < d[0x105] / 8; i++) if (d[size_t(0x10A + i * 8)] == 0xB2 && d[size_t(0x10B + i * 8)] == 0xC2) return true;
+    return false;
+}
+
 // A NewBrain tape file: blocks of 00, a 16-bit length, the data and a 12-byte trailer, the first naming the file.
 bool isNewBrainTape(const Bytes& d) {
     if (d.size() < 16 || d.size() > 1000000 || d[0] != 0) return false;
@@ -218,6 +225,7 @@ const char* detectFamily(const std::string& ext, const std::vector<uint8_t>& d, 
     }
     if (ext == "do" || ext == "woz") return is("apple2gs") ? "apple2gs" : "apple2";
     if (ext == "atm" || ext == "40t" || ext == "atd") return "atom";
+    if (ext == "ssd" && !is("electron") && (is("acornsys") || isAcornSystemDisc(d))) return "acornsys";
     if (ext == "ssd" || ext == "dsd") return is("electron") ? "electron" : "bbc";
     if (ext == "t42") return "bbc";
 #ifdef KB_RETROBEEB

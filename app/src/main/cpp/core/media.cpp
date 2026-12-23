@@ -261,6 +261,8 @@ std::vector<BlankKind> blankKinds(const std::string& f) {
                             K{"ADFS S, 40 track (.ADF, 160K)", "adf", "Formatted for ADFS: *ADFS, then SAVE \"NAME\"", "", ADFS40},
                             K{"ADFS M, 80 track (.ADF, 320K)", "adf", "Formatted for ADFS: *ADFS, then SAVE \"NAME\"", "", ADFS1},
                             K{"ADFS L, double sided (.ADL, 640K)", "adl", "Formatted for ADFS: *ADFS, then SAVE \"NAME\"", "", ADFS2}};
+    if (f == "acornsys") return {K{"Acorn DOS 40 track (.SSD, 100K)", "ssd", "SAVE \"NAME\" writes to it", "", DFS40},
+                                 K{"Acorn DOS 80 track (.SSD, 200K)", "ssd", "SAVE \"NAME\" writes to it", "", DFS80}};
     if (f == "atom") return {K{"Atom DOS disk (.DSK, 100K)", "dsk", "*SAVE writes to it", "", ATOM}};
     if (f == "msx") return {K{"720K disk (.DSK)", "dsk", "SAVE \"NAME\" writes to it", "", MSX720}, K{"360K disk (.DSK)", "dsk", "SAVE \"NAME\" writes to it", "", MSX360}};
     if (f == "pc" || f == "pc1512" || f == "pc1640") return {K{"1.44 MB (.IMG)", "img", "Formatted: ready to use", "", PC144}, K{"720K (.IMG)", "img", "Formatted: ready to use", "", PC720},
@@ -412,7 +414,7 @@ bool cbm(const Img& m, const std::string& family, int model, Catalog& out) {
     return true;
 }
 
-bool dfs(const Img& m, bool atom, Catalog& out) {
+bool dfs(const Img& m, bool atom, Catalog& out, bool system = false) {
     if (m.d.size() < 512) return false;
     int n = m.u8(0x105) / 8;
     if (m.u8(0x105) % 8 != 0 || n > 31) return false;
@@ -425,11 +427,13 @@ bool dfs(const Img& m, bool atom, Catalog& out) {
         int mixed = m.u8(mo + 6);
         int load = m.le16(mo) | (((mixed >> 2) & 3) << 16);
         int exec = m.le16(mo + 2) | (((mixed >> 6) & 3) << 16);
-        std::string full = dir == '$' ? name : std::string(1, dir) + "." + name;
+        std::string full = dir == '$' || (system && dir == ' ') ? name : std::string(1, dir) + "." + name;
         std::string cmd;
         bool has = typable(full);
         if (has) {
-            if (atom) cmd = exec == 0xC2B2 ? "LOAD\"" + full + "\"\nRUN\n" : "*RUN\"" + full + "\"\n";
+            // the Acorn System's DOS runs a file by its name; BASIC's programs load at &3000
+            if (system) cmd = exec == 0xC2B2 && load < 0xC000 ? "GO C2B2\nLOAD \"" + full + "\"\nRUN\n" : full + "\n";
+            else if (atom) cmd = exec == 0xC2B2 ? "LOAD\"" + full + "\"\nRUN\n" : "*RUN\"" + full + "\"\n";
             else {
                 int e16 = exec & 0xFFFF;
                 std::string lname = upper(name);
@@ -440,7 +444,7 @@ bool dfs(const Img& m, bool atom, Catalog& out) {
             }
         }
         int e16 = exec & 0xFFFF;
-        std::string kind = (!atom && e16 >= 0x8000 && e16 <= 0x80FF) ? "BASIC" : (atom && exec == 0xC2B2) ? "BASIC" : hexs(load & 0xFFFF) + "/" + hexs(e16);
+        std::string kind = (!atom && e16 >= 0x8000 && e16 <= 0x80FF) ? "BASIC" : ((atom || (system && load < 0xC000)) && exec == 0xC2B2) ? "BASIC" : hexs(load & 0xFFFF) + "/" + hexs(e16);
         out.entries.push_back(entry(full, kind, cmd, has));
     }
     // the title, trimmed both ends
@@ -716,6 +720,7 @@ bool readCatalog(const std::string& f, int model, const Bytes& d, Catalog& out) 
         if (f == "c64" || f == "c128" || f == "vic20" || f == "plus4" || f == "pet") return cbm(m, f, model, out);
         if (f == "bbc" || f == "electron") return dfs(m, false, out);
         if (f == "atom") return dfs(m, true, out);
+        if (f == "acornsys") return dfs(m, false, out, true);
         if (f == "apple2") return apple(m, out);
         if (f == "cpc") return cpm(m, false, out);
         if (f == "spectrum") return cpm(m, true, out);

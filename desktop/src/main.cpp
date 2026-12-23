@@ -2970,7 +2970,7 @@ void App::drawWindows() {
             ImGui::Separator();
             ImGui::TextUnformatted(
                 "Computers: BBC Micro Model A, B, B+ and B+ 128; BBC Master 128 and Master Compact;\n"
-                "Acorn Electron (with Plus 1 and Plus 3) and Atom; Cambridge Workstation (32016, Panos);\n"
+                "Acorn Electron (with Plus 1 and Plus 3), Atom, System 3 and System 5; Cambridge Workstation (32016, Panos);\n"
                 "Torch CF240 (Z80, CPN).\n"
                 "Second processors: 6502; Master Turbo (65C102); 32016 (Panos); Z80 (CP/M, ZNOS);\n"
                 "80186 (Master 512, DOS Plus); ARM (ARM Evaluation System); Torch Z80 Communicator.\n"
@@ -2989,7 +2989,7 @@ void App::drawWindows() {
             ImGui::Text("An emulator of classic home computers.");
             ImGui::Separator();
             ImGui::PushTextWrapPos(ImGui::GetFontSize() * 40);
-            ImGui::TextWrapped("%s", "Sinclair: ZX81 (1K or 16K), ZX Spectrum 16K, 48K, 128K, +2, +2A/+2B and +3, Pentagon 128, QL (also 512K and Minerva).\nAmstrad: CPC 464 and 6128, PCW8256, PCW8512 and PCW9512, PC1512, PC1640.\nAcorn: Atom, Electron, BBC Micro Model A, B, B+ and B+ 128, BBC Master 128 and Master Compact, Torch CF240, Cambridge Workstation, Archimedes A3000 (RISC OS 3.11).\nCommodore: PET 2001, 3032 and 4032, CBM 8032, 8096 and 8296, SuperPET SP9000, VIC-20, Commodore 64 (with 1541 drive), 16, Plus/4 and 128, Amiga 500, 500+ and 1200.\nApple: Apple ][, ][ plus, //e, enhanced //e and //c, Apple IIGS (ROM 3, GS/OS), Lisa 2/5, Macintosh 512Ke and Plus.\nAtari: 800XL, 520 ST, 520 STFM and 1040 STF.\nTandy and Dragon: TRS-80 Model I and III, Color Computer 2, Dragon 32 and 64.\nPCs: IBM PC/XT, Tandy 1000 SX, 486 PCs (DX-33, DX2-66, DX4-100), DEC Rainbow 100.\nResearch Machines: RM 380Z, LINK 480Z, Nimbus PC-186.\nCP/M and business: Osborne 1 and Executive, Kaypro II, Victor 9000 / Sirius 1, ACT Apricot PC / Xi, LOBO MAX-80, Plexus P/20 (UNIX System V).\nS-100: MITS Altair 8800 and IMSAI 8080 (with front panels), Processor Technology Sol-20.\nOthers: Camputers Lynx 48K, 96K and 128K, Grundy NewBrain, Oric-1 and Atmos, MSX1 and MSX2, TI-99/4 and 4A.");
+            ImGui::TextWrapped("%s", "Sinclair: ZX81 (1K or 16K), ZX Spectrum 16K, 48K, 128K, +2, +2A/+2B and +3, Pentagon 128, QL (also 512K and Minerva).\nAmstrad: CPC 464 and 6128, PCW8256, PCW8512 and PCW9512, PC1512, PC1640.\nAcorn: System 3 and System 5, Atom, Electron, BBC Micro Model A, B, B+ and B+ 128, BBC Master 128 and Master Compact, Torch CF240, Cambridge Workstation, Archimedes A3000 (RISC OS 3.11).\nCommodore: PET 2001, 3032 and 4032, CBM 8032, 8096 and 8296, SuperPET SP9000, VIC-20, Commodore 64 (with 1541 drive), 16, Plus/4 and 128, Amiga 500, 500+ and 1200.\nApple: Apple ][, ][ plus, //e, enhanced //e and //c, Apple IIGS (ROM 3, GS/OS), Lisa 2/5, Macintosh 512Ke and Plus.\nAtari: 800XL, 520 ST, 520 STFM and 1040 STF.\nTandy and Dragon: TRS-80 Model I and III, Color Computer 2, Dragon 32 and 64.\nPCs: IBM PC/XT, Tandy 1000 SX, 486 PCs (DX-33, DX2-66, DX4-100), DEC Rainbow 100.\nResearch Machines: RM 380Z, LINK 480Z, Nimbus PC-186.\nCP/M and business: Osborne 1 and Executive, Kaypro II, Victor 9000 / Sirius 1, ACT Apricot PC / Xi, LOBO MAX-80, Plexus P/20 (UNIX System V).\nS-100: MITS Altair 8800 and IMSAI 8080 (with front panels), Processor Technology Sol-20.\nOthers: Camputers Lynx 48K, 96K and 128K, Grundy NewBrain, Oric-1 and Atmos, MSX1 and MSX2, TI-99/4 and 4A.");
             ImGui::PopTextWrapPos();
             ImGui::Separator();
 #endif

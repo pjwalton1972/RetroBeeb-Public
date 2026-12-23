@@ -21,8 +21,8 @@ android {
         applicationId = "uk.kilobyteduo"
         minSdk = 30
         targetSdk = 36
-        versionCode = 262
-        versionName = "0.99.94"
+        versionCode = 263
+        versionName = "0.99.95"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
@@ -33,7 +33,7 @@ android {
         buildConfigField("String", "APP_NAME", if (retrobeeb) "\"RetroBeeb\"" else "\"Kilobyte\"")
         buildConfigField("String", "APP_FOLDER", if (retrobeeb) "\"RetroBeeb\"" else "\"KilobyteDuo\"")
         buildConfigField("String", "APP_SITE", if (retrobeeb) "\"github.com/pjwalton1972/RetroBeeb\"" else "\"github.com/pjwalton1972/Kilobyte\"")
-        buildConfigField("String", "ONLY_MACHINES", if (retrobeeb) "\"bbc,electron,atom\"" else "\"\"")
+        buildConfigField("String", "ONLY_MACHINES", if (retrobeeb) "\"bbc,electron,atom,acornsys\"" else "\"\"")
         buildConfigField("String", "FIRST_MACHINE", if (retrobeeb) "\"bbc\"" else "\"spectrum\"")
         buildConfigField("String", "FIRST_LOOK", if (retrobeeb) "\"BBC\"" else "\"DARK\"")
     }

@@ -1231,6 +1231,49 @@ object AtomProfile : MachineProfile() {
     }
 }
 
+object AcornSystemProfile : MachineProfile() {
+    override val family = "acornsys"
+    override val nativeId = NativeMachine.ACORNSYS
+    override val familyName = "Acorn System"
+    // The System 3's DOS and the System 5's (4K each), the 80-column character ROM, System BASIC
+    // and its floating point; the teletext characters are the BBC's.
+    override val roms = listOf("acornsys-dos3.rom", "acornsys-dos5.rom", "acornsys-char80.rom", "acornsys-basic.rom", "acornsys-float.rom", "bbc-teletext.rom")
+    override val models = listOf(
+        ModelInfo(3, "Acorn System 3", "the 1980 rack computer: 6502 at 1 MHz, teletext screen, Acorn DOS (GO C2B2 for BASIC)"),
+        ModelInfo(5, "Acorn System 5", "the last of them, 1982: 6502A at 2 MHz, 80 columns, Acorn DOS (GO C2B2 for BASIC)"),
+    )
+    override val fileTypes = setOf("ssd")
+    override fun layoutFor(model: Int) = AcornSystemLayout.layout
+    override fun physicalKey(keyCode: Int, model: Int): IntArray? = when (keyCode) {
+        KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> intArrayOf(AcornSystemLayout.RETURN)
+        KeyEvent.KEYCODE_SPACE -> intArrayOf(AcornSystemLayout.SPACE)
+        KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> intArrayOf(AcornSystemLayout.SHIFT)
+        KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT -> intArrayOf(AcornSystemLayout.CTRL)
+        KeyEvent.KEYCODE_CAPS_LOCK -> intArrayOf(AcornSystemLayout.CAPS)
+        KeyEvent.KEYCODE_ESCAPE -> intArrayOf(AcornSystemLayout.ESC)
+        KeyEvent.KEYCODE_DEL -> intArrayOf(AcornSystemLayout.DELETE)
+        KeyEvent.KEYCODE_TAB -> intArrayOf(AcornSystemLayout.TAB)
+        KeyEvent.KEYCODE_MOVE_END -> intArrayOf(AcornSystemLayout.COPY)
+        KeyEvent.KEYCODE_DPAD_UP -> intArrayOf(AcornSystemLayout.UP)
+        KeyEvent.KEYCODE_DPAD_DOWN -> intArrayOf(AcornSystemLayout.DOWN)
+        KeyEvent.KEYCODE_DPAD_LEFT -> intArrayOf(AcornSystemLayout.LEFT)
+        KeyEvent.KEYCODE_DPAD_RIGHT -> intArrayOf(AcornSystemLayout.RIGHT)
+        KeyEvent.KEYCODE_F12 -> intArrayOf(AcornSystemLayout.BREAK)
+        else -> byLabel(keyCode, AcornSystemLayout.layout)
+    }
+    override fun defaultAction(b: PadButton) = when (b) {
+        PadButton.B -> "key:${AcornSystemLayout.SPACE}"
+        PadButton.X -> "key:${AcornSystemLayout.RETURN}"
+        PadButton.Y -> "key:${AcornSystemLayout.ESC}"
+        else -> commonDefault(b)
+    }
+    /** An Acorn DOS disc by its catalogue: something that starts at System BASIC's entry, &C2B2. */
+    fun isSystemDisc(d: ByteArray): Boolean {
+        if (d.size < 512 || d[0x105].toInt() and 7 != 0) return false
+        return (0 until (d[0x105].toInt() and 0xFF) / 8).any { d[0x10A + it * 8] == 0xB2.toByte() && d[0x10B + it * 8] == 0xC2.toByte() }
+    }
+}
+
 object OricProfile : MachineProfile() {
     override val family = "oric"
     override val nativeId = NativeMachine.ORIC
@@ -2486,7 +2529,7 @@ object Machines {
         return sz == 1 && (ns == 10 || ns == 16)
     }
 
-    private val everything: List<MachineProfile> = listOf(SpectrumProfile, CpcProfile, C64Profile, Vic20Profile, BbcProfile, Apple2Profile, Zx81Profile, AtariProfile, ElectronProfile, OricProfile, DragonProfile, CocoProfile, Trs80Profile, PcProfile, AtariStProfile, MacProfile, AmigaProfile, MsxProfile, AtomProfile, Plus4Profile, C128Profile, Victor9kProfile, Max80Profile, ApricotProfile, PlexusProfile, ArchimedesProfile, Apple2gsProfile, LisaProfile, Ti99Profile, PetProfile, RainbowProfile, QlProfile, Pc486Profile, Rm380zProfile, Rm480zProfile, NimbusProfile, Osborne1Profile, OsborneExecProfile, KayproProfile, LynxProfile, NewBrainProfile, Pc1512Profile, Pc1640Profile, PcwProfile, AltairProfile, Sol20Profile)
+    private val everything: List<MachineProfile> = listOf(SpectrumProfile, CpcProfile, C64Profile, Vic20Profile, BbcProfile, Apple2Profile, Zx81Profile, AtariProfile, ElectronProfile, OricProfile, DragonProfile, CocoProfile, Trs80Profile, PcProfile, AtariStProfile, MacProfile, AmigaProfile, MsxProfile, AtomProfile, AcornSystemProfile, Plus4Profile, C128Profile, Victor9kProfile, Max80Profile, ApricotProfile, PlexusProfile, ArchimedesProfile, Apple2gsProfile, LisaProfile, Ti99Profile, PetProfile, RainbowProfile, QlProfile, Pc486Profile, Rm380zProfile, Rm480zProfile, NimbusProfile, Osborne1Profile, OsborneExecProfile, KayproProfile, LynxProfile, NewBrainProfile, Pc1512Profile, Pc1640Profile, PcwProfile, AltairProfile, Sol20Profile)
 
     fun forFamily(family: String): MachineProfile = all.firstOrNull { it.family == family } ?: SpectrumProfile
 
@@ -2495,7 +2538,7 @@ object Machines {
 
     private fun makerOf(p: MachineProfile, model: Int): String = when (p) {
         BbcProfile -> if (model == 6) "Torch" else "Acorn"
-        ElectronProfile, AtomProfile, ArchimedesProfile -> "Acorn"
+        ElectronProfile, AtomProfile, AcornSystemProfile, ArchimedesProfile -> "Acorn"
         CpcProfile -> "Amstrad"
         Apple2Profile, MacProfile, Apple2gsProfile, LisaProfile -> "Apple"
         AtariProfile, AtariStProfile -> "Atari"
@@ -2525,7 +2568,7 @@ object Machines {
     }
 
     private val LINEUPS = mapOf(
-        "Acorn" to "Archimedes A3000, Atom, BBC Micro, BBC Master, Electron",
+        "Acorn" to "Archimedes A3000, Atom, BBC Micro, BBC Master, Electron, System 3, System 5",
         "ACT" to "Apricot PC / Xi",
         "Amstrad" to "CPC 464, CPC 6128",
         "Apple" to "Apple II family, IIGS, Lisa, Macintosh",
@@ -2555,7 +2598,7 @@ object Machines {
     private fun modelShown(p: MachineProfile, model: Int) = true
 
     // Within a maker: families in this order, then each family's own model order.
-    private val ORDER = listOf(ArchimedesProfile, AtomProfile, BbcProfile, ElectronProfile, CpcProfile, Apple2Profile, Apple2gsProfile, LisaProfile, MacProfile, AtariProfile, AtariStProfile,
+    private val ORDER = listOf(ArchimedesProfile, AtomProfile, BbcProfile, ElectronProfile, AcornSystemProfile, CpcProfile, Apple2Profile, Apple2gsProfile, LisaProfile, MacProfile, AtariProfile, AtariStProfile,
         C64Profile, C128Profile, Vic20Profile, Plus4Profile, PetProfile, AmigaProfile, DragonProfile, PcProfile, Pc1512Profile, Pc1640Profile, PcwProfile, Pc486Profile, MsxProfile, OricProfile, SpectrumProfile, Zx81Profile, QlProfile,
         Trs80Profile, CocoProfile, Ti99Profile, RainbowProfile, Victor9kProfile, Max80Profile, ApricotProfile, PlexusProfile, Rm380zProfile, Rm480zProfile, NimbusProfile,
         Osborne1Profile, OsborneExecProfile, KayproProfile, LynxProfile, NewBrainProfile, AltairProfile, Sol20Profile)
@@ -2565,7 +2608,7 @@ object Machines {
         ORDER.filter(::isAvailable).flatMap { p -> p.models.filter { modelShown(p, it.id) }.map { p to it } }
             .groupBy { makerOf(it.first, it.second.id) }
             .toSortedMap()
-            .map { (name, list) -> Maker(name, (LINEUPS[name] ?: "").let { if (isAvailable(LisaProfile)) it else it.replace(", Lisa", "") }.let { if (Product.RETROBEEB && name == "Acorn") "BBC Micro, BBC Master, Electron, Atom" else it }, list) }
+            .map { (name, list) -> Maker(name, (LINEUPS[name] ?: "").let { if (isAvailable(LisaProfile)) it else it.replace(", Lisa", "") }.let { if (Product.RETROBEEB && name == "Acorn") "BBC Micro, BBC Master, Electron, Atom, System 3, System 5" else it }, list) }
     }
 
     /** Which computer a file is for. .SNA is used by both, so look inside. */
@@ -2609,7 +2652,7 @@ object Machines {
                 else if (hint === Apple2gsProfile || Apple2gsProfile.isVolume(ext, data.size)) Apple2gsProfile else Apple2Profile
             "do", "woz" -> if (hint === Apple2gsProfile) Apple2gsProfile else Apple2Profile
             "atm", "40t", "atd" -> AtomProfile
-            "ssd", "dsd" -> if (hint === ElectronProfile) ElectronProfile else BbcProfile
+            "ssd", "dsd" -> if (hint === ElectronProfile) ElectronProfile else if (ext == "ssd" && (hint === AcornSystemProfile || AcornSystemProfile.isSystemDisc(data))) AcornSystemProfile else BbcProfile
             "t42" -> BbcProfile
             // ADFS discs: the BBC's when a BBC is running
             "adf", "adl" -> if (hint === ElectronProfile) ElectronProfile

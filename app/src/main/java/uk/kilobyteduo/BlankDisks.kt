@@ -53,6 +53,10 @@ object BlankDisks {
             Kind("ADFS M, 80 track (.ADF, 320K)", "adf", "Formatted for ADFS: *ADFS, then SAVE \"NAME\"") { adfs(80, 1) },
             Kind("ADFS L, double sided (.ADL, 640K)", "adl", "Formatted for ADFS: *ADFS, then SAVE \"NAME\"") { adfs(80, 2) },
         )
+        AcornSystemProfile -> listOf(
+            Kind("Acorn DOS 40 track (.SSD, 100K)", "ssd", "SAVE \"NAME\" writes to it") { dfs(40, it) },
+            Kind("Acorn DOS 80 track (.SSD, 200K)", "ssd", "SAVE \"NAME\" writes to it") { dfs(80, it) },
+        )
         AtomProfile -> listOf(Kind("Atom DOS disk (.DSK, 100K)", "dsk", "*SAVE writes to it") { dfs(40, it) })
         MsxProfile -> listOf(
             Kind("720K disk (.DSK)", "dsk", "SAVE \"NAME\" writes to it") { fat12(1440, 2, 112, 3, 9, 2, 0xF9, msx = true) },

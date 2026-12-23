@@ -53,6 +53,7 @@ object NativeMachine {
     const val NEWBRAIN = 43
     const val ALTAIR = 44
     const val SOL20 = 45
+    const val ACORNSYS = 46
     const val TRS80 = 11
 
     const val OPT_FAST_LOAD = 0

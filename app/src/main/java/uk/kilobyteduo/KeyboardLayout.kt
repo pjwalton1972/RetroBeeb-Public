@@ -513,6 +513,15 @@ object Themes {
         brand = "Acorn ", brandColor = 0xFF1E1D1B.toInt(), brandAccent = "Atom",
         brandAccentColor = 0xFFB3261E.toInt(),
     )
+    // Acorn System 3 and 5: the keyboard the Atom's case came from.
+    val ACORN_SYSTEM = KeyTheme(
+        case = 0xFFE3DCC8.toInt(), key = 0xFF1E1D1B.toInt(), label = 0xFFF4F1EA.toInt(),
+        special = 0xFF1E1D1B.toInt(), specialLabel = 0xFFF4F1EA.toInt(),
+        function = 0xFFB3261E.toInt(), functionLabel = 0xFFFFFFFF.toInt(),
+        keyword = 0xFFE7C35A.toInt(), symbol = 0xFFF4F1EA.toInt(),
+        brand = "Acorn ", brandColor = 0xFF1E1D1B.toInt(), brandAccent = "System",
+        brandAccentColor = 0xFFB3261E.toInt(),
+    )
     // Acorn Electron: cream case, dark grey keys, red BREAK.
     val ELECTRON = KeyTheme(
         case = 0xFFD9D1BF.toInt(), key = 0xFF3B3936.toInt(), label = 0xFFF4F1EA.toInt(),
@@ -1939,6 +1948,49 @@ object AtomLayout {
             listOf(s("LOCK", k(4, 0), 1.4f), s("RPT", REPT, 1.2f, true), KeyDef("", SPACE, weight = 8f), s("COPY", COPY, 1.4f)),
         ),
         theme = Themes.ATOM,
+    )
+}
+
+/**
+ * Acorn System keyboard: it sends ASCII, so a key's code is its character on its own, the cursor
+ * and COPY keys are CTRL codes plus 0xC0, and SHIFT and the rest are above them.
+ */
+object AcornSystemLayout {
+    const val RETURN = 0x0D
+    const val SPACE = 0x20
+    const val ESC = 0x1B
+    const val TAB = 0x09
+    const val DELETE = 0x7F
+    const val BREAK = 0x80
+    const val SHIFT = 0xE0
+    const val CTRL = 0xE1
+    const val CAPS = 0xE2
+    const val REPT = 0xE3
+    const val COPY = 0xC0 + 0x11
+    const val LEFT = 0xC0 + 0x01
+    const val RIGHT = 0xC0 + 0x13
+    const val UP = 0xC0 + 0x17
+    const val DOWN = 0xC0 + 0x1A
+
+    private fun s(label: String, code: Int, w: Float = 1f, mod: Boolean = false) =
+        KeyDef(label, code, weight = w, modifier = mod, style = KeyDef.SPECIAL)
+    private fun n(c: Char, sym: String = "") = KeyDef(c.toString(), c.code, symbol = sym)
+
+    val layout = KeyboardLayout(
+        "Acorn System",
+        listOf(
+            listOf(s("ESC", ESC, 1.2f), n('1', "!"), n('2', "\""), n('3', "#"), n('4', "$"), n('5', "%"), n('6', "&"), n('7', "'"),
+                n('8', "("), n('9', ")"), n('0'), n('-', "="), n(':', "*"), n('^', "~"),
+                KeyDef("BREAK", BREAK, weight = 1.2f, style = KeyDef.FUNCTION)),
+            listOf(s("TAB", TAB, 1.4f), n('Q'), n('W'), n('E'), n('R'), n('T'), n('Y'), n('U'), n('I'), n('O'), n('P'),
+                n('@'), n('\\', "|"), s("DELETE", DELETE, 1.4f)),
+            listOf(s("CTRL", CTRL, 1.7f, true), n('A'), n('S'), n('D'), n('F'), n('G'), n('H'), n('J'), n('K'), n('L'),
+                n(';', "+"), n('['), n(']'), s("RETURN", RETURN, 1.8f)),
+            listOf(s("SHIFT", SHIFT, 2.0f, true), n('Z'), n('X'), n('C'), n('V'), n('B'), n('N'), n('M'), n(',', "<"), n('.', ">"),
+                n('/', "?"), s("SHIFT", SHIFT, 1.6f, true), s("▲", UP), s("COPY", COPY, 1.2f)),
+            listOf(s("CAPS", CAPS, 1.4f), s("RPT", REPT, 1.2f, true), KeyDef("", SPACE, weight = 8f), s("◀", LEFT), s("▼", DOWN), s("▶", RIGHT)),
+        ),
+        theme = Themes.ACORN_SYSTEM,
     )
 }
 

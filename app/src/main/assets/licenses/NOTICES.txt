@@ -142,6 +142,9 @@ licence (github.com/mamedev/mame):
   from MAME's victor9k_fdc.cpp (copyright holders: Curt Coder).
 - Grundy NewBrain: the COP420's instruction behaviour was checked against
   MAME's cop400.cpp (copyright holders: Curt Coder).
+- Acorn System 3 and 5: the memory map, cards and keyboard were checked
+  against MAME's acrnsys.cpp and its Acorn bus cards
+  (copyright holders: Nigel Barnes).
 - 80186 (Master 512, Nimbus): the 80186's timers, DMA and interrupt
   controller behaviour was checked against MAME's i186.cpp
   (copyright holders: Carl).

@@ -82,7 +82,7 @@ static int kindFor(const std::string& family, const std::string& fileName) {
     if (ext == "st" || ext == "msa" || ext == "adf" || f == "mac" || f == "amiga" || f == "lisa") return DISK35;
     if (!ext.empty() && ext.size() <= 4 && !std::isdigit(static_cast<unsigned char>(ext[0])) && ext != "img" && ext != "ima") return DISK525;
     // what the computer's games usually came on
-    if (f == "pc" || f == "apple2" || f == "bbc" || f == "c64" || f == "atari800" || f == "pet" || f == "rainbow") return DISK525;
+    if (f == "pc" || f == "apple2" || f == "bbc" || f == "acornsys" || f == "c64" || f == "atari800" || f == "pet" || f == "rainbow") return DISK525;
     if (f == "ti99") return CARTRIDGE;
     if (f == "cpc" || f == "atarist" || f == "pc486") return DISK35;
     return TAPE;
