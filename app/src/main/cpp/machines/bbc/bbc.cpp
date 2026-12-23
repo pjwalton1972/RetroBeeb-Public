@@ -946,10 +946,25 @@ void Bbc::drawUpToNow() {
                 continue;
             }
         }
+        // Characters with nothing particular about them: all together.
+        if (hdisp && !cursorDraw && !(ulaCtrl & 2)) {
+            int k = std::min(n, std::min((crtc[1] - hc) & 0xFF, std::min((crtc[2] - hc) & 0xFF, (crtc[0] - hc) & 0xFF)));
+            if (cursorLine && cursorBlinkOn) {
+                int to = int(((crtc[14] << 8) | crtc[15]) & 0x3FFF) - int(ma);
+                if (to >= 0) k = std::min(k, to);
+            }
+            if (k > 0 && renderRun(k)) {
+                lineX += k * cw;
+                hc = (hc + k) & 0xFF;
+                n -= k;
+                continue;
+            }
+        }
         crtcTick();
         n--;
     }
 }
+
 
 void Bbc::service() {
     int n = int(cycles - served);
@@ -1155,6 +1170,37 @@ void Bbc::ttxRender(int x, uint8_t in) {
     }
     if (holdOff) { ttxHold = false; ttxHeld = 0x20; }
     if (holdClear) ttxHeld = 0x20;
+}
+
+// This many characters of a graphics mode, all displayed. False: draw them one by one.
+bool Bbc::renderRun(int k) {
+    int cw = (ulaCtrl & 0x10) ? 8 : 16, x = lineX - XSTART, y = beamLine - YSTART;
+    if (x < 0 || x + k * cw > W || ((ma | (ma + k)) & 0x2000) || ma + k > 0x3FFF) return false;
+    if ((crtc[8] & 0x30) == 0x30 || (sc & 8)) {      // the gaps between text rows in modes 3 and 6
+        if (redrawn) putPixels(x, k * cw, COLOURS[0]);
+        ma += k;
+        return true;
+    }
+    if (y < 0 || y >= fbLines) { ma += k; return true; }
+    uint32_t* o = fb + y * W + x;
+    const int row = (crtc[8] & 3) == 3 ? (sc & 3) << 1 : sc & 7, wrap = SCREEN_LEN[((ic32 & 0x10) ? 2 : 0) | ((ic32 & 0x20) ? 1 : 0)];
+    const int pw = 8 >> ((ulaCtrl >> 2) & 3);
+    uint32_t c[16];
+    memcpy(c, colour, sizeof c);
+    for (; k > 0; k--, ma++, o += cw) {
+        int addr = (ma << 3) | row;
+        if (addr & 0x8000) addr -= wrap;
+        const uint8_t* at = SHIFTED.at[vram(uint16_t(addr & 0x7FFF))];
+        if (pw == 1) {
+            o[0] = c[at[0]]; o[1] = c[at[1]]; o[2] = c[at[2]]; o[3] = c[at[3]];
+            o[4] = c[at[4]]; o[5] = c[at[5]]; o[6] = c[at[6]]; o[7] = c[at[7]];
+            for (int i = 8; i < cw; i++) o[i] = c[15];
+        } else for (int i = 0; i < cw; i += pw) {
+            uint32_t rgb = c[i < 8 * pw ? *at++ : 15];
+            for (int j = 0; j < pw; j += 2) o[i + j] = o[i + j + 1] = rgb;
+        }
+    }
+    return true;
 }
 
 void Bbc::renderChar(bool displayed) {

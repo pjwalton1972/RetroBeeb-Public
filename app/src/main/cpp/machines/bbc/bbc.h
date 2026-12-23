@@ -303,6 +303,7 @@ private:
     int fbLines = 0;                    // (none between frames)
     void crtcTick();
     void renderChar(bool displayed);
+    bool renderRun(int k);
     void putPixels(int x, int n, uint32_t c);
 
     // SAA5050
