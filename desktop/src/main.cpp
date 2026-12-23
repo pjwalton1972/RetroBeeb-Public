@@ -4327,10 +4327,10 @@ void App::logSpeed() {
     uint64_t now = SDL_GetTicksNS();
     shownFrames++;
     static int late = 0;                    // pictures that came more than two of the screen's refreshes after the one before
+    static int pauses = 0;                  // ...and much more
     static double worst = 0;
     if (!from) { from = now; speedFrames = 0; speedNs = 0; shownFrames = 0; late = pauses = 0; worst = 0; last = now; }
     double gap = double(now - last) / 1e6;
-    static int pauses = 0;                  // ...and much more
     if (gap > 36) late++;
     if (gap > 150) pauses++;
     worst = std::max(worst, gap);
