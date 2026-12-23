@@ -26,6 +26,11 @@ unzip it to the top of the SD card and start RetroBeeb from the Homebrew Menu.
 **+** opens the menu and **-** the BBC keyboard; the touch screen works too.
 Discs go in `switch/RetroBeeb/BBC Micro`, or anywhere on the card.
 
+`RetroBeeb-Vita.vpk` is for a PlayStation Vita that already runs homebrew:
+copy it over with VitaShell and install it. **START** opens the menu and
+**SELECT** the BBC keyboard; the touch screen works too. Discs go in
+`ux0:data/RetroBeeb/BBC Micro`.
+
 RetroBeeb comes with the ROMs every model and expansion needs, as other BBC
 emulators do (your own copies, from its ROM files settings, are used in their
 place). It also comes with discs, put in an "Included discs" folder in its BBC

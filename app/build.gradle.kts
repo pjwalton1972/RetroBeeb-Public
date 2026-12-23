@@ -10,8 +10,8 @@ plugins {
 // identifiers, folder and version.
 val product = (project.findProperty("product") as String?) ?: "kilobyte"
 val retrobeeb = product == "retrobeeb"
-val retrobeebVersion = "0.4.48"
-val retrobeebVersionCode = 55
+val retrobeebVersion = "0.4.49"
+val retrobeebVersionCode = 56
 
 android {
     namespace = "uk.kilobyteduo"

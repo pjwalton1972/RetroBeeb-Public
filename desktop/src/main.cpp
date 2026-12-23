@@ -350,6 +350,8 @@ private:
     std::atomic<bool> ttxBusy{false};
     Uint64 ttxNext = 0;
     void ttxRefresh();
+    void ttxLoad(int ch, const TtxService* t, bool again);
+    std::string ttxLoaded[4];
     void startMdfs(bool utility);
     void newEnetDisk(int mb, const std::string& pass);
     void newMdfsHd(int mb);
@@ -648,7 +650,7 @@ void App::applyTeletext() {
     bool on = settings.geti("bbcTeletext", 0), any = false;
     for (int ch = 0; ch < 4; ch++) {
         const TtxService* t = on ? ttxService(settings.get("teletextChannel" + std::to_string(ch))) : nullptr;
-        teletext::setService(ch, t ? ttxRoot() + t->path : "", t ? t->name : "");
+        ttxLoad(ch, t, false);
         any = any || t;
     }
     if (any) ttxNext = 0;                         // (fetch now)
@@ -657,6 +659,17 @@ void App::applyTeletext() {
     size_t c = s.rfind(':');
     int port = c != std::string::npos ? atoi(s.c_str() + c + 1) : 19761;
     teletext::setServer(c != std::string::npos ? s.substr(0, c) : s, port > 0 ? port : 19761);
+}
+
+// A service is thousands of small files, which take a Vita several seconds to
+// read: so not while anything waits, nor again if they're here already.
+void App::ttxLoad(int ch, const TtxService* t, bool again) {
+    std::string path = t ? t->path : "";
+    if (path == ttxLoaded[ch] && !again) return;
+    ttxLoaded[ch] = path;
+    if (!t) { teletext::setService(ch, "", ""); return; }
+    std::string folder = ttxRoot() + path, name = t->name;
+    if (!background::run([ch, folder, name] { teletext::setService(ch, folder, name); })) teletext::setService(ch, folder, name);
 }
 
 void App::ttxRefresh() {
@@ -682,7 +695,7 @@ void App::ttxRefresh() {
             for (int ch = 0; ch < 4; ch++) {
                 const TtxService* t = ttxService(settings.get("teletextChannel" + std::to_string(ch)));
                 if (t && std::find(changed.begin(), changed.end(), t->path) != changed.end())
-                    teletext::setService(ch, root + t->path, t->name);
+                    ttxLoad(ch, t, true);
             }
             if (!failed.empty()) {
                 std::string m = "Teletext: couldn't fetch ";
