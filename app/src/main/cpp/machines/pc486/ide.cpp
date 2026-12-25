@@ -807,6 +807,7 @@ void IdeChannel::atapiPacket(IdeDevice& d) {
         atapiReply(d, out, 8, p[7] << 8 | p[8]);
         return;
     }
+    case 0xBB: atapiDone(d); return;   // SET CD SPEED
     case 0x51: { // READ DISC INFORMATION
         if (!needMedia()) return;
         memset(out, 0, 34);
@@ -863,8 +864,8 @@ bool IdeChannel::prdNext(PrdWalk& w) {
     if (w.last) { w.end = true; return false; }
     uint8_t e[8];
     memRead(w.at, e, 8);
-    w.addr = (uint32_t(e[0]) | (uint32_t(e[1]) << 8) | (uint32_t(e[2]) << 16) | (uint32_t(e[3]) << 24)) & ~1u;
-    w.left = uint32_t(e[4] | (e[5] << 8)) & 0xFFFE;
+    w.addr = (uint32_t(e[0]) | (uint32_t(e[1]) << 8) | (uint32_t(e[2]) << 16) | (uint32_t(e[3]) << 24)) & (anyByte ? ~0u : ~1u);
+    w.left = uint32_t(e[4] | (e[5] << 8)) & (anyByte ? 0xFFFF : 0xFFFE);
     if (!w.left) w.left = 0x10000;
     w.last = (e[7] & 0x80) != 0;
     w.at = (w.at & 0xFFFF0000u) | ((w.at + 8) & 0xFFFF);      // the table doesn't cross 64K
@@ -959,6 +960,22 @@ void IdeChannel::runDma() {
     if (bad) bmStatus &= ~BM_ACTIVE;
     if (d.kind == IdeDevice::CDROM) { d.dma = IdeDevice::DMA_NONE; atapiDone(d); }
     else raise(d);
+}
+
+void IdeChannel::serialize(StateIO& s) {
+    s.v(control); s.v(irqLine); s.v(bmCmd); s.v(bmStatus); s.v(bmPrd);
+    for (auto& d : dev) {
+        s.v(d.cyls); s.v(d.heads); s.v(d.spt); s.v(d.curHeads); s.v(d.curSpt); s.v(d.multiple);
+        s.v(d.error); s.v(d.feature); s.v(d.nsect); s.v(d.sector); s.v(d.lcyl); s.v(d.hcyl); s.v(d.select); s.v(d.status);
+        s.v(d.hobNsect); s.v(d.hobSector); s.v(d.hobLcyl); s.v(d.hobHcyl);
+        s.v(d.bufPos); s.v(d.bufLen); s.v(d.cmd); s.v(d.remainingSectors); s.v(d.lba); s.v(d.irqPending);
+        if (d.bufLen < 0 || d.bufLen > int(sizeof d.buf)) { s.ok = false; return; }
+        s.raw(d.buf, size_t(d.bufLen));
+        s.arr(d.packet); s.v(d.senseKey); s.v(d.asc); s.v(d.ascq); s.v(d.mediaChanged); s.v(d.trayOpen);
+        s.v(d.atapiLba); s.v(d.atapiSectors); s.v(d.atapiChunk); s.v(d.byteLimit);
+        s.v(d.playing); s.v(d.paused); s.v(d.playLba); s.v(d.playEnd);
+        if (!s.saving) d.audioPos = 2352;
+    }
 }
 
 void IdeChannel::cdAudio(int32_t* out, int n) {
