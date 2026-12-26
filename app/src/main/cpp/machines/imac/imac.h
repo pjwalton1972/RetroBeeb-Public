@@ -7,15 +7,18 @@
 // looks for are here too (its settings port and a plain frame buffer).
 #pragma once
 #include "../../core/machine.h"
+#include "../../core/netstack.h"
 #include "../../core/ppc750.h"
 #include "../pc486/ide.h"
 #include <deque>
+#include <functional>
 #include <memory>
 
 // The interrupt controller in KeyLargo (OpenPIC), for one processor.
 struct OpenPic {
     static constexpr int SOURCES = 64, TIMERS = 4, IPIS = 4, ALL = SOURCES + TIMERS + IPIS;
     uint32_t vpr[ALL], dest[ALL];
+    bool inUse() const { for (int i = 0; i < SOURCES; i++) if (!(vpr[i] & 0x80000000u)) return true; return false; }      // is any device's interrupt switched on?
     bool level[ALL], pending[ALL], active[ALL];
     uint32_t ctpr, spurious, gcr, tfrr, tbase[TIMERS];
     std::vector<uint8_t> stack;          // sources being serviced
@@ -35,6 +38,50 @@ private:
     uint32_t ack();
     void eoi();
     int current() const { return stack.empty() ? -1 : int(vpr[stack.back()] >> 16 & 15); }
+};
+
+// The sound chip (sound.cpp).
+class Screamer {
+public:
+    uint32_t control = 0, codec = 0, byteSwap = 0, frames = 0;
+    uint16_t r[8] = {};
+    struct Stream { uint32_t addr = 0, left = 0; uint64_t at = ~0ull; } dma[2];     // playing and recording: the piece of memory in hand, and when more of it is due, in processor cycles
+    void reset();
+    int rate() const;
+    uint32_t read(uint32_t o);
+    void write(uint32_t o, uint32_t v);
+    void play(const uint8_t* p, int n);
+    void mix(int32_t* to, int n);        // adds to stereo pairs
+    void serialize(StateIO& s);
+private:
+    uint32_t phase = 0; int32_t last = 0; bool going = false;
+    std::vector<int16_t> out;
+    int gain(int side) const;
+};
+
+// The Ethernet controller (gem.cpp), and the private network it's on.
+class Gem {
+public:
+    std::function<uint8_t*(uint32_t, uint32_t)> memory;      // a piece of the Mac's memory, or null
+    std::function<void(uint32_t, uint32_t)> written;
+    uint64_t at = ~0ull;                 // when to look for frames next, in processor cycles
+    void reset(bool power);
+    bool listening() const { return r[0x4000 / 4] & r[0x6034 / 4] & 1; }
+    bool irq() const;
+    uint32_t read(uint32_t o);
+    void write(uint32_t o, uint32_t v);
+    void poll();
+    void serialize(StateIO& s);
+private:
+    NetStack net;
+    uint32_t r[0x9060 / 4] = {};
+    uint16_t phy[32] = {};
+    std::vector<uint8_t> frame; uint32_t sum = 0;            // the one being put together to send
+    void resetPhy();
+    uint32_t status() const;
+    void send();
+    bool wanted(const uint8_t* f) const;
+    bool receive(const uint8_t* f, size_t n);
 };
 
 // The USB controller (usb.cpp).
@@ -128,8 +175,13 @@ private:
 
     // PCI
     struct PciDev { int slot; uint8_t cfg[256]; uint32_t barSize[6]; uint32_t bar(int n) const; };
-    PciDev bridge, agp, internal, macio, vga, usbDev;
+    PciDev bridge, agp, internal, macio, vga, usbDev, netDev;
     Ohci usb;
+    Screamer snd;
+    Gem gem;
+    static constexpr int STATE_NOW = 2; int stateVersion = STATE_NOW;    // 0: up to 0.99.100, 1: with sound, 2: with a network
+    void addSound();
+    void soundStep(int recording);
     uint32_t cfgAddr[3];
     PciDev* pciAt(int bus, uint32_t addr, uint32_t& reg);
     uint32_t cfgRead(int bus, uint32_t off, int size);
@@ -153,6 +205,7 @@ private:
     void dmaRun(int ch);
     void ideDma(int i);
     void dmaInterrupt(int ch, uint16_t command);
+    void dmaDone(int ch, uint8_t* p);
     bool dmaCond(const Dma& d, uint32_t sel) const { return ((d.status ^ sel) & (sel >> 16) & 0xFF) == 0; }
     uint8_t* phys(uint32_t pa, uint32_t n) { return pa < ram.size() && n <= ram.size() - pa ? ram.data() + pa : nullptr; }
 
