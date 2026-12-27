@@ -14,6 +14,8 @@
 #include "imgui_impl_sdlrenderer3.h"
 
 #include "core/factory.h"
+#include "core/greaseweazle.h"
+#include "core/livedisc.h"
 #include "core/machine.h"
 #include "core/media.h"
 #include "core/netservices.h"
@@ -23,8 +25,6 @@
 #include "detect.h"
 #ifdef KB_RETROBEEB
 #include "../products/retrobeeb/icon_gen.h"
-#include "core/greaseweazle.h"
-#include "core/livedisc.h"
 #else
 #include "gen/icon_gen.h"
 #endif
@@ -285,11 +285,12 @@ private:
     ZipChoice zipChoice;
     bool showZipChoice = false;
     void newDiskInDrive(int d);
+    void newDiskInDrive(int d, const media::BlankKind& k);
     std::string driveName(int d);
     void ejectDrive(int d);
     void newBlankTape();
     void printoutAction(int what);       // 0 print, 1 save a PDF, 2 save text
-    void insertNewDisk(const std::string& ext, const std::function<Bytes(int)>& make, const std::string& message, bool eject = true);
+    void insertNewDisk(const std::string& ext, const std::function<Bytes(int)>& make, const std::string& message, bool eject = true, const char* stem = "Blank");
     void showDiskContents();
     void swapMedia(size_t i);
 
@@ -390,8 +391,10 @@ private:
     void restart() { if (prof) { const GenProfile* p = prof; prof = nullptr; switchTo(p, model); } }
     void applyOptions();
     void installIncludedDiscs();
-#ifdef KB_RETROBEEB
     MenuNode greaseweazleMenu();
+    int gwCopied = -1;                  // tracks of a real disk copied to an .ADF so far (-1: not copying)
+    void copyRealDisk();
+#ifdef KB_RETROBEEB
     MenuNode laserDiscMenu();
 #endif
     void openData(const std::string& name, const Bytes& data, const std::string& sourcePath);
@@ -849,10 +852,19 @@ void App::newBlankTape() {
 
 // A new disk (or cartridge) file, BlankN.ext in this computer's Documents
 // folder, put in the drive and written back as it's used.
-void App::insertNewDisk(const std::string& ext, const std::function<Bytes(int)>& make, const std::string& message, bool eject) {
+static const char* const CPM_BBC = "disks/cpm22-bbcz80.dsd";
+static const char* const CPM_CPC = "disks/cpm22-cpc.dsk";
+static const char* const CPM_PCW = "disks/cpm22-pcw.dsk";
+static const char* const CPM_PLUS3 = "disks/cpm22-plus3.dsk";
+static const char* const CPM_ALTAIR = "disks/cpm22-altair.dsk";
+static const char* const CPM_KAYPRO = "disks/cpm22-kaypro.imd";
+static const char* const CPM_OSBORNE1 = "disks/cpm22-osborne1.imd";
+static const char* const CPM_SORCERER = "disks/cpm22-sorcerer.dsk";
+static bool isCpm(const media::BlankKind& k) { return k.asset.compare(0, 9, "disks/cpm") == 0; }    // our CP/M system discs
+void App::insertNewDisk(const std::string& ext, const std::function<Bytes(int)>& make, const std::string& message, bool eject, const char* stem) {
     std::string dir = documentsDir(prof->familyName), path;
     int n = 1;
-    for (;; n++) { path = dir + "Blank" + std::to_string(n) + "." + ext; if (!SDL_GetPathInfo(path.c_str(), nullptr)) break; }
+    for (;; n++) { path = dir + stem + std::to_string(n) + "." + ext; if (!SDL_GetPathInfo(path.c_str(), nullptr)) break; }
     Bytes bytes = make(n);
     if (bytes.empty() || !writeFileAtomic(path, bytes)) { toast("Couldn't make " + baseName(path)); return; }
     writeBackDisk(true);
@@ -1018,7 +1030,19 @@ void App::putInDrive(int d, const std::string& name, const Bytes& data, const st
 
 std::string App::driveName(int d) {
     if (std::string(prof->family) == "amiga") return "DF" + std::to_string(d) + ":";
+    if (std::string(prof->family) == "bbc") return "drive " + std::to_string(d);       // (its other side is drive 3)
     return std::string("drive ") + char('A' + d);
+}
+
+// One of this computer's blank disks in a further drive.
+void App::newDiskInDrive(int d, const media::BlankKind& k) {
+    std::string dir = documentsDir(prof->familyName), path, stem = isCpm(k) ? "CPM" : "Blank";
+    int n = 1;
+    do path = dir + stem + std::to_string(n++) + "." + k.ext; while (SDL_GetPathInfo(path.c_str(), nullptr));
+    Bytes b;
+    if (k.asset.empty()) b = media::makeBlank(k.id, "BLANK" + std::to_string(n - 1)); else readFile(bundleDir + k.asset, b);
+    if (b.empty() || !writeFileAtomic(path, b)) { toast("Couldn't make " + baseName(path)); return; }
+    insertInDrive(d, path);
 }
 
 void App::newDiskInDrive(int d) {
@@ -1994,29 +2018,38 @@ static std::vector<MenuNode> retrobeebMenus(std::vector<MenuNode> in) {
 }
 #endif
 
-#ifdef KB_RETROBEEB
-// A real disc drive through a Greaseweazle, in place of drive 0's image.
+// A real disc drive through a Greaseweazle, in place of drive 0's image (or the Amiga's DF1:'s).
 MenuNode App::greaseweazleMenu() {
     using N = MenuNode;
     std::vector<N> g;
     bool on = m->liveDiscConnected();
+    const bool amiga = std::string(prof->family) == "amiga";
+    const int at = amiga && m->floppyDrives() > 1 && settings.geti("gwAmigaDrive", 0) ? 1 : 0;
     std::string bus = settings.get("gwDrive"), port = settings.get("gwPort");
     if (bus.empty()) bus = "A";
     bool forty = settings.get("gwTracks") == "40";
     std::string st = m->liveDiscStatus();
     if (!st.empty()) g.push_back(N::item(st, nullptr, 0, false, false));
     if (!on) {
-        g.push_back(N::item("Connect", [this, bus, port, forty] {
+        g.push_back(N::item(at ? "Connect as DF1:" : amiga ? "Connect as DF0:" : "Connect", [this, bus, port, forty, amiga, at] {
             int b = (bus == "A" || bus == "B") ? 1 : 2;
             int u = bus == "A" ? 0 : bus == "B" ? 1 : atoi(bus.c_str());
             std::string err;
-            if (m->liveDiscConnect(port, b, u, !forty, err)) {
-                drivePath[0].clear();
+            if (amiga) writeBackDisk(true);
+            if (m->liveDiscConnect(port, b, u, amiga || !forty, err, at)) {
+                drivePath[at].clear();
+                driveLast[at].clear();
+                if (amiga && !at) { diskPath.clear(); loadedDisk.clear(); }
                 toast("Greaseweazle: " + m->liveDiscStatus());
             } else toast("Greaseweazle: " + err);
         }));
     } else {
         g.push_back(N::item("Disc Changed (Read It Again)", [this] { m->liveDiscReread(); toast("The disc will be read again"); }));
+        if (amiga && gwCopied < 0) g.push_back(N::item("Copy the Disk to an .ADF File", [this] {
+            if (m->liveDiscCopy(true)) { gwCopied = 0; toast("Copying the disk: carry on, or wait"); }
+            else toast("There's no disk in the drive");
+        }));
+        if (gwCopied >= 0) g.push_back(N::item("Stop Copying (" + std::to_string(gwCopied) + " of 160 tracks done)", [this] { m->liveDiscCopy(false); gwCopied = -1; toast("Copying stopped"); }));
         g.push_back(N::item("Disconnect", [this] { m->liveDiscDisconnect(); toast("Greaseweazle disconnected"); }));
     }
     g.push_back(N::sep());
@@ -2027,7 +2060,11 @@ MenuNode App::greaseweazleMenu() {
         d.push_back(N::item(lab, [this, x] { settings.set("gwDrive", x); }, 0, bus == x, !on));
     }
     g.push_back(N::sub("Drive", d));
-    g.push_back(N::sub("Drive Type", {
+    if (amiga && m->floppyDrives() > 1) g.push_back(N::sub("Use It As", {
+        N::item("DF0:", [this] { settings.set("gwAmigaDrive", "0"); }, 0, !at, !on),
+        N::item("DF1:", [this] { settings.set("gwAmigaDrive", "1"); }, 0, at == 1, !on),
+    }));
+    if (!amiga) g.push_back(N::sub("Drive Type", {
         N::item("80 Track (40-track discs double-stepped)", [this] { settings.set("gwTracks", "80"); }, 0, !forty, !on),
         N::item("40 Track", [this] { settings.set("gwTracks", "40"); }, 0, forty, !on),
     }));
@@ -2049,7 +2086,27 @@ MenuNode App::greaseweazleMenu() {
     }));
     return N::sub("Greaseweazle", g);
 }
-#endif
+
+// The disk in the real drive has been read, or some more of it.
+void App::copyRealDisk() {
+    if (gwCopied < 0) return;
+    Bytes adf;
+    int bad = 0;
+    const int n = m->liveDiscConnected() ? m->liveDiscCopied(adf, bad) : -1;
+    if (n < 0) { gwCopied = -1; toast("The disk wasn't copied: the drive stopped, or the disk came out"); return; }
+    if (n < 160) {
+        if (n / 40 > gwCopied / 40) toast("Copying the disk: " + std::to_string(n / 2) + " of 80 cylinders");
+        gwCopied = n;
+        return;
+    }
+    m->liveDiscCopy(false);
+    gwCopied = -1;
+    const std::string dir = documentsDir(prof->familyName);
+    std::string path;
+    for (int i = 1;; i++) { path = dir + "Disk" + std::to_string(i) + ".adf"; if (!SDL_GetPathInfo(path.c_str(), nullptr)) break; }
+    if (!writeFileAtomic(path, adf)) { toast("Couldn't make " + baseName(path)); return; }
+    toast("Copied to " + path + (bad ? ". " + std::to_string(bad) + " of its 1760 sectors couldn't be read" : ""));
+}
 
 #ifdef KB_RETROBEEB
 // The Domesday system's LaserVision player (a Master with the VFS ROM): a disc
@@ -2133,12 +2190,24 @@ std::vector<MenuNode> App::buildMenus() {
         for (const media::BlankKind& k : media::blankKinds(fam)) {
             if (!k.asset.empty()) { Bytes b; if (!readFile(bundleDir + k.asset, b)) continue; }
             nd.push_back(N::item(k.label, [this, k] {
+                if (k.asset == CPM_CPC && model != 6128) switchTo(prof, 6128);        // (the 464 has no disc drive)
+                if (k.asset == CPM_PCW && model == 9512) switchTo(prof, 8256);        // (the 9512 can't start an 8256's discs)
+                if (k.asset == CPM_PLUS3 && model != 3) switchTo(prof, 3);            // (the one with a disk drive)
                 insertNewDisk(k.ext, [this, k](int n) {
                     if (k.asset.empty()) return media::makeBlank(k.id, "BLANK" + std::to_string(n));
                     Bytes b;
                     readFile(bundleDir + k.asset, b);
                     return b;
-                }, k.hint);
+                }, k.hint, true, isCpm(k) ? "CPM" : "Blank");
+                if ((k.asset == CPM_CPC || k.asset == CPM_PCW || k.asset == CPM_PLUS3 || k.asset == CPM_ALTAIR || k.asset == CPM_KAYPRO || k.asset == CPM_OSBORNE1 || k.asset == CPM_SORCERER) && m && !diskPath.empty()) {       // (as opening it does: a reset, and |CPM on the CPC)
+                    std::string err;
+                    m->load(lastDisk.data(), lastDisk.size(), k.ext, true, err);
+                }
+                if (k.asset != CPM_BBC || !m || diskPath.empty()) return;
+                // CP/M's computer is the Z80: fitting it resets the BBC, which starts the disc
+                if (m->getOption(OPT_FDC_8271) > 0) toast("CP/M needs the 1770 disc interface: turn the 8271 off, then choose the Z80 Second Processor");
+                else if (m->getOption(OPT_SECOND_PROCESSOR) < 0) toast("CP/M needs a BBC B, B+ or Master with the Z80 Second Processor");
+                else { settings.seti("bbcCopro", 3); m->setOption(OPT_SECOND_PROCESSOR, 3); }
             }));
         }
         if (fam == "max80")
@@ -2150,13 +2219,11 @@ std::vector<MenuNode> App::buildMenus() {
                 insertNewDisk("img", [](int) { return Bytes(409600, 0xE5); }, "in drive A: format it with FORMAT A:");
             }));
         if (!nd.empty()) file.push_back(N::sub("New Blank Disk", nd));
-#ifdef KB_RETROBEEB
-        if (fam == "bbc") {
-#if !defined(KB_IOS) && !defined(KB_CONSOLE)
-            file.push_back(greaseweazleMenu());   // no USB serial for it on an iPhone, iPad or console
+#if !defined(KB_IOS) && !defined(KB_CONSOLE)      // no USB serial for it on an iPhone, iPad or console
+        if (fam == "amiga" || (fam == "bbc" && std::string(APP_NAME) == "RetroBeeb")) file.push_back(greaseweazleMenu());
 #endif
-            file.push_back(laserDiscMenu());
-        }
+#ifdef KB_RETROBEEB
+        if (fam == "bbc") file.push_back(laserDiscMenu());
 #endif
         for (int d = 1; d < std::min(4, m->floppyDrives()); d++) {
             std::vector<N> dm;
@@ -2171,6 +2238,14 @@ std::vector<MenuNode> App::buildMenus() {
                 }, &driveDialog[d], win, nullptr, 0, dir.empty() ? nullptr : dir.c_str(), false);
             }));
             if (fam == "max80" || fam == "amiga") dm.push_back(N::item("New Blank Disk", [this, d] { newDiskInDrive(d); }));
+            else {
+                std::vector<N> nk;
+                for (const media::BlankKind& k : media::blankKinds(fam)) {
+                    if (!k.asset.empty()) { Bytes b; if (!readFile(bundleDir + k.asset, b)) continue; }
+                    nk.push_back(N::item(k.label, [this, d, k] { newDiskInDrive(d, k); }));
+                }
+                if (!nk.empty()) dm.push_back(N::sub("New Blank Disk", nk));
+            }
             bool zipSep = false;
             for (size_t i = 0; i < mediaSet.size(); i++) {
                 std::string x = extOf(mediaSet[i].first);
@@ -4334,9 +4409,7 @@ bool App::init() {
     library.ren = ren;
     library.win = win;
     library.prefDir = prefDir;
-#ifdef KB_RETROBEEB
     LiveDisc::setLogFile(prefDir + "greaseweazle.log");       // what the real disc drive did, for finding faults
-#endif
     library.openGame = [this](const std::string& p) { openPath(p); };
     library.openOther = [this] { showGames = false; showOpenDialog(); };
     library.toast = [this](const std::string& t) { toast(t); };
@@ -4405,6 +4478,7 @@ static void pushKey(char c, bool down) {
     else if (c >= '1' && c <= '9') { e.key.key = SDL_Keycode(c); e.key.scancode = SDL_Scancode(SDL_SCANCODE_1 + (c - '1')); }
     else if (c == '0') { e.key.key = SDLK_0; e.key.scancode = SDL_SCANCODE_0; }
     else if (c == '.') { e.key.key = SDLK_PERIOD; e.key.scancode = SDL_SCANCODE_PERIOD; }
+    else if (c == '\'') { e.key.key = SDLK_APOSTROPHE; e.key.scancode = SDL_SCANCODE_APOSTROPHE; }      // (the BBC's : by place)
     else if (c == '!') { e.key.key = SDLK_F1; e.key.scancode = SDL_SCANCODE_F1; }        // tests: F1
     else if (c == '^') { e.key.key = SDLK_F9; e.key.scancode = SDL_SCANCODE_F9; }        // tests: F9
     else if (c == '~') { e.key.key = SDLK_ESCAPE; e.key.scancode = SDL_SCANCODE_ESCAPE; } // tests: Escape
@@ -4569,14 +4643,13 @@ void App::run() {
                 std::string item;
                 while (std::getline(items, item, '+')) {
                     std::vector<MenuNode> nodes = buildMenus();
-                    std::stringstream ps(item);
-                    std::string part;
                     const MenuNode* found = nullptr;
                     const std::vector<MenuNode>* level = &nodes;
-                    while (std::getline(ps, part, '/')) {
+                    for (std::string left = item; !left.empty();) {       // (a name can have a / of its own)
                         found = nullptr;
-                        for (auto& n : *level) if (n.label == part) found = &n;
+                        for (auto& n : *level) if (!n.label.empty() && (left == n.label || left.compare(0, n.label.size() + 1, n.label + "/") == 0)) found = &n;
                         if (!found) break;
+                        left.erase(0, found->label.size() + 1);
                         level = &found->children;
                     }
                     if (found && found->action) found->action(); else SDL_Log("test: no menu item %s", item.c_str());
@@ -4675,6 +4748,7 @@ void App::run() {
         if (SDL_GetWindowFlags(win) & SDL_WINDOW_MINIMIZED) { SDL_Delay(10); lastTick = 0; continue; }
         if (!parallel) { framesRun = 0; runFrames(); }
         writeBackDisk(false);
+        copyRealDisk();
         writeBackTape(false);
         if (SDL_GetTicks() - lastHdFlush > 5000) { lastHdFlush = SDL_GetTicks(); flushHardDisk(); }
 

@@ -212,7 +212,7 @@ enum Id {
     D64 = 1, PLUS3, CPC, DFS40, DFS80, ATOM, MSX720, MSX360, PC144, PC720, PC360, ST720, ST360, ATR, TI99, APPLE2, IIGS,
     MAC800, MAC400, AMIGA, ARC, VICTOR, DRAGON1, DRAGON2, COCO, ADFS1, ADFS2, TRS1, TRS3, SEDORIC, ADFS40,
     PCW180, PCW720, NB800, NB400, NB200,
-    LYNXCPM, OSBSD, OSBDD, KAYPRO, RM380, RM480, NIMBUS, SORCERER, TRIPLEX, M20A, M20B, M20C, C900F
+    LYNXCPM, OSBSD, OSBDD, KAYPRO, RM380, RM480, NIMBUS, SORCERER, TRIPLEX, M20A, M20B, M20C, C900F, BBCCPM, ALTAIR8
 };
 
 }  // namespace
@@ -237,17 +237,22 @@ Bytes adfsMap(int secs) {
 std::vector<BlankKind> blankKinds(const std::string& f) {
     using K = BlankKind;
     if (f == "c64" || f == "c128" || f == "vic20" || f == "plus4") return {K{"1541 disk (.D64, 170K)", "d64", "SAVE \"NAME\",8 writes to it", "", D64}};
-    if (f == "spectrum") return {K{"+3 disk (.DSK, 180K)", "dsk", "Use it on the +3: SAVE \"NAME\"", "", PLUS3}};
-    if (f == "cpc") return {K{"Data format disk (.DSK, 180K)", "dsk", "SAVE \"NAME\" writes to it", "", CPC}};
+    if (f == "spectrum") return {K{"+3 disk (.DSK, 180K)", "dsk", "Use it on the +3: SAVE \"NAME\"", "", PLUS3},
+                                 K{"CP/M 2.2 system disk (.DSK)", "dsk", "Starts by itself, with a drive M: in memory. CAPS LOCK is capitals, both shifts with a letter are CTRL", "disks/cpm22-plus3.dsk", 0}};
+    if (f == "cpc") return {K{"Data format disk (.DSK, 180K)", "dsk", "SAVE \"NAME\" writes to it", "", CPC},
+                            K{"CP/M 2.2 system disc (.DSK)", "dsk", "Starts by itself: DIR lists it, and |CPM starts it again", "disks/cpm22-cpc.dsk", 0}};
     if (f == "pcw") return {K{"180K disc (.DSK, CF2)", "dsk", "Formatted: drive A, or B on the 8256", "", PCW180},
-                            K{"720K disc (.DSK, CF2DD)", "dsk", "Formatted: drive B on the 8512", "", PCW720}};
+                            K{"720K disc (.DSK, CF2DD)", "dsk", "Formatted: drive B on the 8512", "", PCW720},
+                            K{"CP/M 2.2 system disc (.DSK)", "dsk", "Starts by itself, with a drive M: in memory. PIP copies files, SHIFT LOCK is capitals", "disks/cpm22-pcw.dsk", 0}};
     if (f == "lynx") return {K{"Lynx DOS disc (.LDF, 800K)", "ldf", "Formatted by Lynx DOS: XROM, then EXT SAVE writes to it", "disks/lynxdos.ldf", 0},
                              K{"CP/M disc (.LDF, 200K)", "ldf", "Formatted for CP/M on the Lynx 128K", "", LYNXCPM}};
     if (f == "osborne1") return {K{"Single density (.IMD, 100K)", "imd", "Formatted for CP/M: drive B", "", OSBSD},
-                                 K{"Double density (.IMD, 185K)", "imd", "Formatted for CP/M, with the double density upgrade", "", OSBDD}};
+                                 K{"Double density (.IMD, 185K)", "imd", "Formatted for CP/M, with the double density upgrade", "", OSBDD},
+                                 K{"CP/M 2.2 system disc (.IMD)", "imd", "Starts by itself, in double density. It uses the Osborne's own ROM. WIDTH 80 makes lines longer than the screen", "disks/cpm22-osborne1.imd", 0}};
     if (f == "osbexec") return {K{"Double density (.IMD, 185K)", "imd", "Formatted for CP/M: drive B", "", OSBDD},
                                 K{"Single density (.IMD, 100K)", "imd", "Formatted for CP/M, Osborne 1 style", "", OSBSD}};
-    if (f == "kaypro") return {K{"Single sided (.IMD, 191K)", "imd", "Formatted for CP/M: drive B", "", KAYPRO}};
+    if (f == "kaypro") return {K{"Single sided (.IMD, 191K)", "imd", "Formatted for CP/M: drive B", "", KAYPRO},
+                               K{"CP/M 2.2 system disc (.IMD)", "imd", "Starts by itself. It uses the Kaypro's own ROM, and its 191K discs", "disks/cpm22-kaypro.imd", 0}};
     if (f == "rm380z") return {K{"Single density (.IMD, 80K)", "imd", "Formatted for CP/M: drive B", "", RM380}};
     if (f == "rm480z") return {K{"MQ2 disc (.IMD, 40 track double sided)", "imd", "Formatted for CP/M: drive B", "", RM480}};
     if (f == "nimbus") return {K{"720K (.IMG)", "img", "Formatted for MS-DOS: ready to use", "", NIMBUS}};
@@ -260,13 +265,18 @@ std::vector<BlankKind> blankKinds(const std::string& f) {
                             K{"DFS 80 track (.SSD, 200K)", "ssd", "SAVE \"NAME\" writes to it", "", DFS80},
                             K{"ADFS S, 40 track (.ADF, 160K)", "adf", "Formatted for ADFS: *ADFS, then SAVE \"NAME\"", "", ADFS40},
                             K{"ADFS M, 80 track (.ADF, 320K)", "adf", "Formatted for ADFS: *ADFS, then SAVE \"NAME\"", "", ADFS1},
-                            K{"ADFS L, double sided (.ADL, 640K)", "adl", "Formatted for ADFS: *ADFS, then SAVE \"NAME\"", "", ADFS2}};
+                            K{"ADFS L, double sided (.ADL, 640K)", "adl", "Formatted for ADFS: *ADFS, then SAVE \"NAME\"", "", ADFS2},
+                            K{"CP/M 2.2 system disc (.DSD, for the Z80 Second Processor)", "dsd", "Starts by itself: DIR lists it, and *CPM starts it again", "disks/cpm22-bbcz80.dsd", 0},
+                            K{"CP/M data disc (.DSD, 400K)", "dsd", "Empty, for files: best in drive B, with the CP/M system disc in A", "", BBCCPM}};
     if (f == "c900") return {K{"1.2M floppy (.IMG)", "img", "Blank: /etc/mkfs /dev/fd1 2392 prepares it", "", C900F}};
     if (f == "m20") return {K{"320K disc (.IMG)", "img", "Formatted for CP/M-8000; PCOS's VFORMAT prepares it for PCOS", "", M20A},
                             K{"160K disc, one side (.IMG)", "img", "For the first M20s", "", M20B},
                             K{"640K disc, 80 tracks (.IMG)", "img", "For the later drives", "", M20C}};
     if (f == "triplex") return {K{"720K floppy (.IMG)", "img", "Unformatted: /etc/mkfs /dev/fdsk/0 1440 prepares it", "", TRIPLEX}};
-    if (f == "sorcerer") return {K{"Micropolis disc (.DSK, 325K)", "dsk", "Formatted for CP/M: drive B", "", SORCERER}};
+    if (f == "altair") return {K{"8-inch disc (.DSK, 330K)", "dsk", "Formatted for CP/M: drive B", "", ALTAIR8},
+                               K{"CP/M 2.2 system disc (.DSK)", "dsk", "Starts by itself. For the Altair and the IMSAI, with the disc cards they both have here", "disks/cpm22-altair.dsk", 0}};
+    if (f == "sorcerer") return {K{"Micropolis disc (.DSK, 325K)", "dsk", "Formatted for CP/M: drive B", "", SORCERER},
+                                 K{"CP/M 2.2 system disc (.DSK)", "dsk", "Starts by itself. Exidy's own CP/M discs work in the other drives. SHIFT LOCK is capitals", "disks/cpm22-sorcerer.dsk", 0}};
     if (f == "acornsys") return {K{"Acorn DOS 40 track (.SSD, 100K)", "ssd", "SAVE \"NAME\" writes to it", "", DFS40},
                                  K{"Acorn DOS 80 track (.SSD, 200K)", "ssd", "SAVE \"NAME\" writes to it", "", DFS80}};
     if (f == "atom") return {K{"Atom DOS disk (.DSK, 100K)", "dsk", "*SAVE writes to it", "", ATOM}};
@@ -332,12 +342,25 @@ Bytes makeBlank(int id, const std::string& name) {
         case NB400: return edsk(43, 2, 10, {1, 6, 2, 7, 3, 8, 4, 9, 5, 10});
         case NB200: return edsk(43, 1, 10, {1, 6, 2, 7, 3, 8, 4, 9, 5, 10});
         case C900F: return Bytes(1224704);
+        case BBCCPM: return Bytes(409600, 0xE5);
         case M20A: case M20B: case M20C: {
             Bytes d(id == M20A ? 286720 : id == M20B ? 143360 : 655360, 0xE5);
             for (size_t i = 0; i < 4096; i++) if (i & 0x80) d[i] = 0;                // the first track's sectors: 128 bytes, each in 256
             return d;
         }
         case TRIPLEX: return Bytes(737280);
+        case ALTAIR8: {
+            // 77 tracks of 32 sectors of 137 bytes, as CP/M has them (tools/cpm/altair.asm says how), all E5
+            Bytes o(77 * 32 * 137);
+            for (int t = 0; t < 77; t++) for (int s = 0; s < 32; s++) {
+                uint8_t* p = &o[size_t(t * 32 + (t < 6 ? s : s * 17 % 32)) * 137];
+                p[0] = uint8_t(0x80 | t);
+                const uint8_t sum = uint8_t(128 * 0xE5);
+                if (t < 6) { p[2] = 1; memset(p + 3, 0xE5, 128); p[131] = 0xFF; p[132] = sum; }
+                else { p[1] = uint8_t(s); p[2] = 1; p[4] = uint8_t(sum + 1); memset(p + 7, 0xE5, 128); p[135] = 0xFF; }
+            }
+            return o;
+        }
         case SORCERER: {
             // 77 tracks of 16 sectors: FF, track, sector, 10 zeroes, the data, a checksum
             Bytes o(77 * 16 * 270);

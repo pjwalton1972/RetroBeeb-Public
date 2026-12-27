@@ -10,8 +10,8 @@ plugins {
 // identifiers, folder and version.
 val product = (project.findProperty("product") as String?) ?: "kilobyte"
 val retrobeeb = product == "retrobeeb"
-val retrobeebVersion = "0.4.53"
-val retrobeebVersionCode = 60
+val retrobeebVersion = "0.4.54"
+val retrobeebVersionCode = 61
 
 android {
     namespace = "uk.kilobyteduo"
@@ -21,8 +21,8 @@ android {
         applicationId = "uk.kilobyteduo"
         minSdk = 30
         targetSdk = 36
-        versionCode = 272
-        versionName = "0.99.104"
+        versionCode = 276
+        versionName = "0.99.108"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
@@ -127,7 +127,7 @@ android {
     // (and not the Commodore 900's system disc; the first line is aapt's own default list)
     if (retrobeeb) androidResources {
         ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~" +
-            ":!c900*:!opencoherent.txt"
+            ":!c900*:!cpm22-cpc*:!cpm22-pcw*:!cpm22-plus3*:!cpm22-altair*:!cpm22-kaypro*:!cpm22-osborne1*:!cpm22-sorcerer*:!opencoherent.txt"
     }
 
     buildFeatures {

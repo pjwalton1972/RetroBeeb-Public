@@ -10,16 +10,34 @@ package uk.kilobyteduo
 object BlankDisks {
     class Kind(val label: String, val ext: String, val hint: String, val asset: String? = null, val make: (String) -> ByteArray)
 
+    const val CPM_BBC = "disks/cpm22-bbcz80.dsd"
+    const val CPM_CPC = "disks/cpm22-cpc.dsk"
+    const val CPM_PCW = "disks/cpm22-pcw.dsk"
+    const val CPM_PLUS3 = "disks/cpm22-plus3.dsk"
+    const val CPM_ALTAIR = "disks/cpm22-altair.dsk"
+    const val CPM_KAYPRO = "disks/cpm22-kaypro.imd"
+    const val CPM_OSBORNE1 = "disks/cpm22-osborne1.imd"
+    const val CPM_SORCERER = "disks/cpm22-sorcerer.dsk"
+    /** Our CP/M system discs, one for each computer: named CPM1 and so on. */
+    fun isCpm(k: Kind) = k.asset?.startsWith("disks/cpm") == true
+
     fun kindsFor(p: MachineProfile): List<Kind> = when (p) {
         C64Profile, C128Profile, Vic20Profile, Plus4Profile ->
             listOf(Kind("1541 disk (.D64, 170K)", "d64", "SAVE \"NAME\",8 writes to it") { d64(it) })
-        SpectrumProfile -> listOf(Kind("+3 disk (.DSK, 180K)", "dsk", "Use it on the +3: SAVE \"NAME\"") { cpcDsk(0x01) })
-        CpcProfile -> listOf(Kind("Data format disk (.DSK, 180K)", "dsk", "SAVE \"NAME\" writes to it") { cpcDsk(0xC1) })
+        SpectrumProfile -> listOf(
+            Kind("+3 disk (.DSK, 180K)", "dsk", "Use it on the +3: SAVE \"NAME\"") { cpcDsk(0x01) },
+            Kind("CP/M 2.2 system disk (.DSK)", "dsk", "Starts by itself, with a drive M: in memory. CAPS LOCK is capitals, both shifts with a letter are CTRL", CPM_PLUS3) { ByteArray(0) },
+        )
+        CpcProfile -> listOf(
+            Kind("Data format disk (.DSK, 180K)", "dsk", "SAVE \"NAME\" writes to it") { cpcDsk(0xC1) },
+            Kind("CP/M 2.2 system disc (.DSK)", "dsk", "Starts by itself: DIR lists it, and |CPM starts it again", CPM_CPC) { ByteArray(0) },
+        )
         PcwProfile -> listOf(
             Kind("180K disc (.DSK, CF2)", "dsk", "Formatted: drive A, or B on the 8256") { edsk(40, 1, 9, (1..9).toList()) },
             Kind("720K disc (.DSK, CF2DD)", "dsk", "Formatted: drive B on the 8512") {
                 edsk(80, 2, 9, (1..9).toList(), byteArrayOf(3, 0x81.toByte(), 80, 9, 2, 1, 4, 4, 0x2A, 0x52, 0, 0, 0, 0, 0, 0))
             },
+            Kind("CP/M 2.2 system disc (.DSK)", "dsk", "Starts by itself, with a drive M: in memory. PIP copies files, SHIFT LOCK is capitals", CPM_PCW) { ByteArray(0) },
         )
         LynxProfile -> listOf(
             Kind("Lynx DOS disc (.LDF, 800K)", "ldf", "Formatted by Lynx DOS: XROM, then EXT SAVE writes to it", "disks/lynxdos.ldf") { ByteArray(0) },
@@ -28,12 +46,16 @@ object BlankDisks {
         Osborne1Profile -> listOf(
             Kind("Single density (.IMD, 100K)", "imd", "Formatted for CP/M: drive B") { imd(40, 1, 2, (1..10).toList(), 256) },
             Kind("Double density (.IMD, 185K)", "imd", "Formatted for CP/M, with the double density upgrade") { imd(40, 1, 5, (1..5).toList(), 1024) },
+            Kind("CP/M 2.2 system disc (.IMD)", "imd", "Starts by itself, in double density. It uses the Osborne's own ROM. WIDTH 80 makes lines longer than the screen", CPM_OSBORNE1) { ByteArray(0) },
         )
         OsborneExecProfile -> listOf(
             Kind("Double density (.IMD, 185K)", "imd", "Formatted for CP/M: drive B") { imd(40, 1, 5, (1..5).toList(), 1024) },
             Kind("Single density (.IMD, 100K)", "imd", "Formatted for CP/M, Osborne 1 style") { imd(40, 1, 2, (1..10).toList(), 256) },
         )
-        KayproProfile -> listOf(Kind("Single sided (.IMD, 191K)", "imd", "Formatted for CP/M: drive B") { imd(40, 1, 5, (0..9).toList(), 512) })
+        KayproProfile -> listOf(
+            Kind("Single sided (.IMD, 191K)", "imd", "Formatted for CP/M: drive B") { imd(40, 1, 5, (0..9).toList(), 512) },
+            Kind("CP/M 2.2 system disc (.IMD)", "imd", "Starts by itself. It uses the Kaypro's own ROM, and its 191K discs", CPM_KAYPRO) { ByteArray(0) },
+        )
         Rm380zProfile -> listOf(Kind("Single density (.IMD, 80K)", "imd", "Formatted for CP/M: drive B") { imd(40, 1, 2, (1..16).toList(), 128) })
         Rm480zProfile -> listOf(Kind("MQ2 disc (.IMD, 40 track double sided)", "imd", "Formatted for CP/M: drive B") { imd480z() })
         NimbusProfile -> listOf(Kind("720K (.IMG)", "img", "Formatted for MS-DOS: ready to use") { fat12(1440, 2, 112, 3, 9, 2, 0xF9) })
@@ -52,6 +74,8 @@ object BlankDisks {
             Kind("ADFS S, 40 track (.ADF, 160K)", "adf", "Formatted for ADFS: *ADFS, then SAVE \"NAME\"") { adfs(40, 1) },
             Kind("ADFS M, 80 track (.ADF, 320K)", "adf", "Formatted for ADFS: *ADFS, then SAVE \"NAME\"") { adfs(80, 1) },
             Kind("ADFS L, double sided (.ADL, 640K)", "adl", "Formatted for ADFS: *ADFS, then SAVE \"NAME\"") { adfs(80, 2) },
+            Kind("CP/M 2.2 system disc (.DSD, for the Z80 Second Processor)", "dsd", "Starts by itself: DIR lists it, and *CPM starts it again", CPM_BBC) { ByteArray(0) },
+            Kind("CP/M data disc (.DSD, 400K)", "dsd", "Empty, for files: best in drive B, with the CP/M system disc in A") { ByteArray(409600) { 0xE5.toByte() } },
         )
         C900Profile -> listOf(Kind("1.2M floppy (.IMG)", "img", "Blank: /etc/mkfs /dev/fd1 2392 prepares it") { ByteArray(1224704) })
         M20Profile -> listOf(
@@ -59,7 +83,14 @@ object BlankDisks {
             Kind("160K disc, one side (.IMG)", "img", "For the first M20s") { m20(35, 1) },
             Kind("640K disc, 80 tracks (.IMG)", "img", "For the later drives") { m20(80, 2) })
         TriplexProfile -> listOf(Kind("720K floppy (.IMG)", "img", "Unformatted: /etc/mkfs /dev/fdsk/0 1440 prepares it") { ByteArray(737280) })
-        SorcererProfile -> listOf(Kind("Micropolis disc (.DSK, 325K)", "dsk", "Formatted for CP/M: drive B") { sorcerer() })
+        AltairProfile -> listOf(
+            Kind("8-inch disc (.DSK, 330K)", "dsk", "Formatted for CP/M: drive B") { altair() },
+            Kind("CP/M 2.2 system disc (.DSK)", "dsk", "Starts by itself. For the Altair and the IMSAI, with the disc cards they both have here", CPM_ALTAIR) { ByteArray(0) },
+        )
+        SorcererProfile -> listOf(
+            Kind("Micropolis disc (.DSK, 325K)", "dsk", "Formatted for CP/M: drive B") { sorcerer() },
+            Kind("CP/M 2.2 system disc (.DSK)", "dsk", "Starts by itself. Exidy's own CP/M discs work in the other drives. SHIFT LOCK is capitals", CPM_SORCERER) { ByteArray(0) },
+        )
         AcornSystemProfile -> listOf(
             Kind("Acorn DOS 40 track (.SSD, 100K)", "ssd", "SAVE \"NAME\" writes to it") { dfs(40, it) },
             Kind("Acorn DOS 80 track (.SSD, 200K)", "ssd", "SAVE \"NAME\" writes to it") { dfs(80, it) },
@@ -172,6 +203,22 @@ object BlankDisks {
 
     /** Olivetti M20: E5h throughout, but the first track's sectors are 128 bytes, each in 256. */
     private fun m20(tracks: Int, sides: Int) = ByteArray(tracks * sides * 4096) { i -> if (i < 4096 && i and 0x80 != 0) 0 else 0xE5.toByte() }
+
+    /** The Altair's 8-inch discs: 77 tracks of 32 sectors of 137 bytes, as CP/M has them (tools/cpm/altair.asm says how). */
+    private fun altair(): ByteArray {
+        val out = ByteArray(77 * 32 * 137)
+        val sum = 128 * 0xE5
+        for (t in 0 until 77) for (s in 0 until 32) {
+            val o = (t * 32 + (if (t < 6) s else s * 17 % 32)) * 137
+            val data = if (t < 6) 3 else 7
+            out[o] = (0x80 or t).toByte()
+            out[o + 2] = 1
+            out.fill(0xE5.toByte(), o + data, o + data + 128)
+            out[o + data + 128] = 0xFF.toByte()
+            if (t < 6) out[o + 132] = sum.toByte() else { out[o + 1] = s.toByte(); out[o + 4] = (sum + 1).toByte() }
+        }
+        return out
+    }
 
     /** The Sorcerer's Micropolis discs: 77 tracks of 16 sectors: FF, track, sector, 10 zeroes, the data, a checksum. */
     private fun sorcerer(): ByteArray {
