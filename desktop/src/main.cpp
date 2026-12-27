@@ -6,6 +6,7 @@
 #include <SDL3/SDL_main.h>
 #include "core/background.h"
 #include "platform.h"
+#include "launchnames.h"
 #include "library.h"
 #include "imgui.h"
 #include "filebrowser.h"
@@ -214,8 +215,15 @@ public:
     void run();
     void shutdown();
     void openPath(const std::string& path);
+    void launch(int argc, char** argv);
 
 private:
+    // for front-ends (docs/frontends.md)
+    bool padQuits = false;
+    uint64_t mouseMovedAt = 0;          // full screen: the pointer goes when it's left alone
+    uint64_t padQuitAt = 0;             // when Select and Start have been held long enough
+    SDL_Keycode quitKey = 0;
+    SDL_Keymod quitMods = 0;
     SDL_Window* win = nullptr;
     SDL_Renderer* ren = nullptr;
     SDL_Texture* tex = nullptr;
@@ -306,6 +314,16 @@ private:
     bool mouseCaptured = false;
     float mouseDx = 0, mouseDy = 0;
     int mouseButtons = 0;
+    // A trackpad's tap is down and up again at once, too quick for the computer to see: each change of the
+    // buttons waits its turn, so that every one lasts a few frames.
+    std::vector<int> buttonChanges;
+    int buttonAge = 0;
+    void buttonChange(int bit, bool down);
+    // The Amiga's menus are only there while the right button's held, so a tap of it holds it until the next.
+    bool menuHeld = false, menuTold = false;
+    int swallowUp = 0;                  // a button whose release says nothing: its press let the menu go
+    uint64_t rightDownAt = 0;
+    void mouseButton(int bit, bool down, uint64_t when);
     // controller buttons (A B X Y L1 R1 L2 R2 L3 R3 Start Select), each with an action
     int padMouseButtons = 0;            // mouse buttons held on the controller
     bool padHeld[12] = {};
@@ -406,6 +424,13 @@ private:
     bool attachHardDisk(const std::string& path, bool reset);
     void attachRememberedMedia();
     void removeHardDisk();
+    // Each Amiga has its own disk: one's Workbench is no use to another.
+    std::string hdKey() const { std::string f = prof->family; return "hd_" + f + (f == "amiga" && model != 1200 ? std::to_string(model) : ""); }
+    std::string hdHint() {
+        if (m->getOption(OPT_HD_UNREADABLE) > 0) return "this Kickstart can't read some or all of it, as it needs a newer file system";
+        const HardDiskKind* k = hardDiskKind(prof->family, model);
+        return k ? k->hint : "";
+    }
     void newHardDisk(const HardDiskNew& n);
     bool insertCd(const std::string& path);
     Bytes asset(const std::string& name) { if (name.compare(0, 6, "disks/") == 0) { Bytes d; readFile(bundleDir + name, d); return d; } bool f; Bytes b = romFile(name, f); return f ? b : Bytes(); }
@@ -721,6 +746,72 @@ void App::ttxRefresh() {
     });
 }
 
+// What to do, from the command line: a file to open, and what a front-end wants. (docs/frontends.md)
+void App::launch(int argc, char** argv) {
+    std::string file, machine, mdl, wrong;
+    int full = -1;
+    bool named = false;                 // after "--": a file, whatever it looks like
+    for (int i = 1; i < argc; i++) {
+        std::string a = argv[i];
+        if (named || a.empty() || a[0] != '-') { if (!a.empty() && file.empty()) file = a; continue; }
+        if (a == "--") { named = true; continue; }
+        if (a.compare(0, 4, "-psn") == 0) continue;                             // (an old macOS adds it)
+        if (a.compare(0, 3, "-NS") == 0 || a.compare(0, 6, "-Apple") == 0) { i++; continue; }
+        std::string value;
+        bool given = false;
+        size_t eq = a.find('=');
+        if (eq != std::string::npos) { value = a.substr(eq + 1); a.erase(eq); given = true; }
+        if (a.compare(0, 2, "--") == 0) a.erase(0, 1);
+        auto take = [&] { if (!given && i + 1 < argc) { value = argv[++i]; given = true; } return given && !value.empty(); };
+        if (a == "-f" || a == "-fullscreen") full = 1;
+        else if (a == "-windowed") full = 0;
+        else if (a == "-frontend") { if (full < 0) full = 1; padQuits = true; }
+        else if (a == "-pad-quit") padQuits = true;
+        else if (a == "-machine" || a == "-system") { if (take()) machine = value; else wrong = "--machine needs a computer's name"; }
+        else if (a == "-model") { if (take()) mdl = value; else wrong = "--model needs a model"; }
+        else if (a == "-quit-key") {
+            if (!take()) { wrong = "--quit-key needs a key's name"; continue; }
+            std::string k = value;
+            quitMods = 0;
+            for (size_t p; (p = k.find('+')) != std::string::npos && p + 1 < k.size() && p; k.erase(0, p + 1)) {
+                const std::string w = lower(k.substr(0, p));
+                quitMods |= w == "ctrl" || w == "control" ? SDL_KMOD_CTRL : w == "alt" || w == "option" ? SDL_KMOD_ALT : w == "shift" ? SDL_KMOD_SHIFT : w == "cmd" || w == "win" || w == "gui" ? SDL_KMOD_GUI : 0;
+            }
+            if (lower(k) == "esc") k = "Escape";
+            quitKey = SDL_GetKeyFromName(k.c_str());
+            if (!quitKey) wrong = "There's no key called " + value;
+        }
+        else wrong = "Unknown option: " + std::string(argv[i]);
+    }
+    const GenProfile* p = nullptr;
+    if (!machine.empty()) {
+        std::string k;
+        for (char c : lower(machine)) if (isalnum(uint8_t(c))) k += c;
+        const char* fam = k.c_str();
+        for (auto& n : LAUNCH_NAMES) if (k == n.name) fam = n.family;
+        p = findProfile(fam);
+        if (!p) wrong = "There's no computer called " + machine + " here";
+    }
+    if (p || !mdl.empty()) {
+        if (!p) p = prof;
+        int want = p == prof ? model : settings.geti("model_" + std::string(p->family), defaultModel(p));
+        if (!mdl.empty()) {                                     // its number, or its name or part of it
+            const GenModel* found = nullptr;
+            if (mdl.find_first_not_of("0123456789") == std::string::npos) found = findModel(p, atoi(mdl.c_str()));
+            for (int exact = 1; exact >= 0 && !found; exact--)
+                for (const GenModel* q = p->models; q->name; q++)              // (the shortest: "Master" is the Master 128, not the Compact)
+                    if ((exact ? lower(q->name) == lower(mdl) : lower(q->name).find(lower(mdl)) != std::string::npos) &&
+                        (!found || strlen(q->name) < strlen(found->name))) found = q;
+            if (found) want = found->id;
+            else wrong = std::string(p->familyName) + " has no model " + mdl;
+        }
+        if (p != prof || want != model) switchTo(p, want);
+    }
+    if (full >= 0) SDL_SetWindowFullscreen(win, full);
+    if (!file.empty()) openPath(file);
+    if (!wrong.empty()) { SDL_Log("%s", wrong.c_str()); toast(wrong); }
+}
+
 void App::switchTo(const GenProfile* p, int mdl) {
     if (!findModel(p, mdl)) mdl = defaultModel(p);
     bool changed = p != prof || mdl != model;
@@ -762,7 +853,7 @@ void App::switchTo(const GenProfile* p, int mdl) {
     if (hdBefore && model != mdl) { flushHardDisk(); hardDiskPath.clear(); }
     bool fresh = hardDiskPath.empty();
     model = mdl;
-    if (changed && !missingNow().empty()) showMissing = true;
+    if (changed) showMissing = !missingNow().empty();
     m->setOption(OPT_MODEL, mdl);
     if (std::string(p->family) == "pc") applyTurbo();
     if (std::string(p->family) == "pentium" || std::string(p->family) == "imac") applyPentiumClock();
@@ -1156,7 +1247,7 @@ bool App::attachHardDisk(const std::string& path, bool reset) {
         reset = true;
     } else if (r != 0) { toast("Couldn't open " + baseName(path)); return false; }
     hardDiskPath = path;
-    settings.set("hd_" + std::string(prof->family), path);
+    settings.set(hdKey(), path);
     if (reset) m->reset();
     return true;
 }
@@ -1166,7 +1257,7 @@ void App::removeHardDisk() {
     m->removeHardDisk();
     hardDiskPath.clear();
     hdWhole = false;
-    settings.set("hd_" + std::string(prof->family), "-");
+    settings.set(hdKey(), "-");
     m->reset();
     toast("Hard disk removed");
 }
@@ -1206,7 +1297,7 @@ bool App::insertCd(const std::string& path) {
 void App::attachRememberedMedia() {
     std::string fam = prof->family;
     if (!hardDiskKind(fam, model)) return;
-    std::string hd = settings.get("hd_" + fam);
+    std::string hd = settings.get(hdKey());
     if (fam == "lisa" && hd.empty()) {
         Bytes office = asset("lisa-office.dc42");
         if (!office.empty()) {
@@ -1276,12 +1367,12 @@ void App::openPath(const std::string& path) {
             if (ext == "dat") fam = "bbc";
             const GenProfile* p = fam ? findProfile(fam) : nullptr;
             int mdl = p ? (p == prof ? model : settings.geti("model_" + std::string(fam), defaultModel(p))) : 0;
-            if (p && std::string(fam) == "amiga") mdl = 1200;
+            if (p && p != prof && std::string(fam) == "amiga") mdl = settings.geti("model_amiga", 1200);
             const HardDiskKind* k = p ? hardDiskKind(fam, mdl) : nullptr;
             if (k && std::find(k->exts.begin(), k->exts.end(), ext) != k->exts.end()) {
                 if (p != prof || mdl != model) switchTo(p, mdl);
                 if (attachHardDisk(path, std::string(fam) != "bbc" && std::string(fam) != "archimedes")) {
-                    toast(baseName(path) + " is the hard disk" + (k->hint.empty() ? "" : ": " + k->hint));
+                    toast(baseName(path) + " is the hard disk" + (hdHint().empty() ? "" : ": " + hdHint()));
                     addRecent(path);
                 }
                 return;
@@ -1428,6 +1519,11 @@ void App::runOne(bool withAudio) {
     typeStep();
     int w = m->width(), h = m->height();
     if (size_t(w) * size_t(h) != pixels.size()) pixels.assign(size_t(w) * size_t(h), 0xFF000000u);
+    if (++buttonAge >= 3 && !buttonChanges.empty()) {
+        mouseButtons = buttonChanges.front();
+        buttonChanges.erase(buttonChanges.begin());
+        buttonAge = 0;
+    }
 #ifdef KB_IOS
     if (touching && !(mouseButtons & 1) && touchMoved < 10 && SDL_GetTicks() - touchStart > 450) mouseButtons |= 1;
     if (clickFrames > 0 && --clickFrames == 0) mouseButtons &= ~1;
@@ -1836,6 +1932,28 @@ void App::updateJoystick() {
     } else m->setJoystick(bits);
 }
 
+void App::buttonChange(int bit, bool down) {
+    const int was = buttonChanges.empty() ? mouseButtons : buttonChanges.back();
+    const int now = down ? was | bit : was & ~bit;
+    if (now != was) buttonChanges.push_back(now);
+}
+
+void App::mouseButton(int bit, bool down, uint64_t when) {
+    if (!bit) return;
+    if (!down && (swallowUp & bit)) { swallowUp &= ~bit; return; }
+    if (down && menuHeld) { menuHeld = false; swallowUp |= bit; buttonChange(2, false); return; }     // chooses what's under the pointer
+    if (bit == 2 && std::string(prof->family) == "amiga" && settings.geti("amigaMenuTap", 1)) {
+        if (down) rightDownAt = when;
+        else if (when - rightDownAt < 60000000ull) {                 // a tap: a button on a real mouse takes longer
+            menuHeld = true;
+            if (!menuTold) toast("Right button held for the menus: tap again to choose");
+            menuTold = true;
+            return;
+        }
+    }
+    buttonChange(bit, down);
+}
+
 void App::setMouseCapture(bool on) {
     if (on && (!prof || !machineMouse())) return;
     mouseCaptured = on;
@@ -1847,6 +1965,8 @@ void App::setMouseCapture(bool on) {
     if (on) toast("Mouse captured: press Ctrl+Alt to release it");
 #endif
     mouseButtons = 0;
+    buttonChanges.clear();
+    menuHeld = false; swallowUp = 0;
 }
 
 void App::handleEvent(const SDL_Event& e) {
@@ -1872,6 +1992,12 @@ void App::handleEvent(const SDL_Event& e) {
                 keyEvent(e.key, true);
                 setMouseCapture(false);
                 break;
+            }
+            if (quitKey && e.key.key == quitKey) {
+                auto has = [](SDL_Keymod all, SDL_Keymod which) { return (all & which) != 0; };
+                bool same = true;
+                for (SDL_Keymod k : {SDL_KMOD_CTRL, SDL_KMOD_ALT, SDL_KMOD_SHIFT, SDL_KMOD_GUI}) same = same && has(e.key.mod, k) == has(quitMods, k);
+                if (same) { quit = true; break; }
             }
             if (shortcut(e.key)) break;
             if (!io.WantCaptureKeyboard || mouseCaptured) keyEvent(e.key, true);
@@ -1901,6 +2027,7 @@ void App::handleEvent(const SDL_Event& e) {
             if (pad && SDL_GetGamepadID(pad) == e.gdevice.which) { SDL_CloseGamepad(pad); pad = nullptr; }
             break;
         case SDL_EVENT_MOUSE_MOTION:
+            mouseMovedAt = SDL_GetTicks();
             if (mouseCaptured) { mouseDx += e.motion.xrel; mouseDy += e.motion.yrel; }
 #ifdef KB_IOS
             if (touching) {
@@ -1929,7 +2056,7 @@ void App::handleEvent(const SDL_Event& e) {
 #endif
             if (mouseCaptured) {
                 int bit = e.button.button == SDL_BUTTON_LEFT ? 1 : e.button.button == SDL_BUTTON_RIGHT ? 2 : 0;
-                mouseButtons = down ? mouseButtons | bit : mouseButtons & ~bit;
+                mouseButton(bit, down, e.button.timestamp);
             } else if (down && !io.WantCaptureMouse && prof && machineMouse() && e.button.button == SDL_BUTTON_LEFT &&
                        e.button.y < io.DisplaySize.y - kbHeight) setMouseCapture(true);
             break;
@@ -2618,6 +2745,10 @@ std::vector<MenuNode> App::buildMenus() {
 #endif
                 [this] { setMouseCapture(false); }, 0, false, mouseCaptured);
             comp.push_back(rel);
+            if (std::string(prof->family) == "amiga") {
+                const bool tap = settings.geti("amigaMenuTap", 1);
+                comp.push_back(N::item("Right Tap Holds Menus Open", [this, tap] { settings.seti("amigaMenuTap", !tap); }, 0, tap));
+            }
         }
     }
     std::vector<N> mo;
@@ -4607,6 +4738,23 @@ void App::run() {
                     SDL_PushEvent(&e);
                 }
             }
+            if (const char* mouse = SDL_getenv("KILOBYTE_MOUSE")) {     // "frame:dx,dy/frame:L/frame:R/...": moves and taps of a captured mouse
+                for (const char* q = mouse; q; q = strchr(q, '/') ? strchr(q, '/') + 1 : nullptr) {
+                    const char* c = strchr(q, ':');
+                    if (!c || atoi(q) != test.frame) continue;
+                    SDL_Event e{};
+                    e.common.timestamp = SDL_GetTicksNS();
+                    if (c[1] == 'L' || c[1] == 'R') {
+                        e.button.windowID = SDL_GetWindowID(win);
+                        e.button.button = c[1] == 'L' ? SDL_BUTTON_LEFT : SDL_BUTTON_RIGHT;
+                        for (bool down : {true, false}) { e.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP; e.button.down = down; SDL_PushEvent(&e); }
+                    } else {
+                        e.type = SDL_EVENT_MOUSE_MOTION; e.motion.windowID = SDL_GetWindowID(win);
+                        e.motion.xrel = float(atof(c + 1)); e.motion.yrel = strchr(c, ',') ? float(atof(strchr(c, ',') + 1)) : 0;
+                        SDL_PushEvent(&e);
+                    }
+                }
+            }
             if (const char* drag = SDL_getenv("KILOBYTE_DRAG")) {       // "x,y,x2,y2,frame,frames[/...]": a finger drags from there to there
                 for (const char* d = drag; d; d = strchr(d, '/') ? strchr(d, '/') + 1 : nullptr) {
                     float x1, y1, x2, y2;
@@ -4723,7 +4871,7 @@ void App::run() {
             } else if (purpose > DLG_DRIVE && purpose < DLG_DRIVE + 4 && m) {
                 insertInDrive(purpose - DLG_DRIVE, path);
             } else if (purpose == DLG_HD && m) {
-                if (attachHardDisk(path, true)) toast(baseName(path) + " is the hard disk");
+                if (attachHardDisk(path, true)) toast(baseName(path) + " is the hard disk" + (m->getOption(OPT_HD_UNREADABLE) > 0 ? ": " + hdHint() : ""));
             } else if (purpose == DLG_MDFS_ROM) {
                 Bytes b;
                 if (readFile(path, b) && writeFileAtomic(userRomDir + "sj-mdfs103.rom", b)) { toast("MDFS boot ROM installed"); mdfsRunningKey = "-"; applyEconet(); }
@@ -4767,6 +4915,13 @@ void App::run() {
         }
         ImGui::NewFrame();
         bool fs = !KB_TOUCH && (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN);
+        if (fs && !mouseCaptured && SDL_GetTicks() > mouseMovedAt + 3000) ImGui::SetMouseCursor(ImGuiMouseCursor_None);
+        if (padQuits) {                 // Select and Start held together for a second
+            const bool both = pad && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK) && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_START);
+            if (!both) padQuitAt = 0;
+            else if (!padQuitAt) padQuitAt = SDL_GetTicks() + 1000;
+            else if (SDL_GetTicks() >= padQuitAt) quit = true;
+        }
         // in full screen the menu bar appears when the mouse is at the top
         float mx, my;
         SDL_GetMouseState(&mx, &my);
@@ -4843,7 +4998,7 @@ void App::shutdown() {
 int main(int argc, char** argv) {
     static App app;                     // (static: it's large for the Switch's stack)
     if (!app.init()) { kbSystemEnd(); return 1; }
-    if (argc > 1) app.openPath(argv[1]);
+    app.launch(argc, argv);
     app.run();
     app.shutdown();
     return 0;
